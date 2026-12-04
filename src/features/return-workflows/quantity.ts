@@ -56,7 +56,7 @@ export function returnRequestUnits(source?: ReturnQuantitySource): (UnitDescript
 export function normalizeReturnRequestQuantity(value: string | undefined, unitCode: string | undefined, source?: ReturnQuantitySource) {
   const unit = returnRequestUnits(source).find(entry => entry.code === (unitCode ?? 'BASE'));
   if (!unit) return { qtyBase: '', error: 'Chọn đơn vị của dòng chứng từ nguồn.' };
-  const normalized = normalizeQuantity(value, unit, source?.wholeBaseUnits ?? false);
+  const normalized = normalizeQuantity(value, unit, source?.wholeBaseUnits ?? false, { legacy: true });
   return {
     qtyBase: normalized.qtyBase,
     error: normalized.error || quantityError(normalized.qtyBase, source?.availableQty ?? undefined, false, source?.wholeBaseUnits),

@@ -88,9 +88,12 @@ describe('CreatePurchaseOrderModal', () => {
 
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
 
-    // Submit button is disabled when supplier is not chosen
     const submitBtn = screen.getByRole('button', { name: /Tạo đơn/ });
-    expect(submitBtn).toBeDisabled();
+    await waitFor(() => expect(submitBtn).not.toBeDisabled());
+    fireEvent.click(screen.getByLabelText('Chọn mặt hàng TILE-PRIM-80'));
+    fireEvent.click(submitBtn);
+    expect(screen.getByText('Vui lòng chọn nhà cung cấp nhận đơn.')).toBeInTheDocument();
+    expect(screen.getByText('Vui lòng chọn ít nhất một mặt hàng để lập đơn mua hàng.')).toBeInTheDocument();
   });
 
   it('allows entering valid quantity and submits order successfully', async () => {
@@ -115,7 +118,7 @@ describe('CreatePurchaseOrderModal', () => {
     const qtyInput = screen.getByLabelText(/Số lượng đặt mua TILE-PRIM-80/i);
     expect(qtyInput).toBeInTheDocument();
     fireEvent.change(qtyInput, { target: { value: '25' } });
-    expect(qtyInput).toHaveValue(25);
+    expect(qtyInput).toHaveValue('25');
   });
 
   it('suggests whole boxes, rejects larger and fractional overages, and sends the picked unit', async () => {
@@ -164,15 +167,16 @@ describe('CreatePurchaseOrderModal', () => {
     const qty = screen.getByLabelText('Số lượng đặt mua TILE-PRIM-80');
     // Lots are split at inspection and receipt, not on the PO.
     expect(screen.queryByRole('button', { name: /Tách dòng/ })).not.toBeInTheDocument();
-    expect(qty).toHaveValue(10);
+    expect(qty).toHaveValue('10');
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Đơn vị đặt TILE-PRIM-80' }));
     fireEvent.click(await screen.findByText('Hộp', { selector: '.ant-select-item-option-content' }));
-    expect(qty).toHaveValue(4);
+    expect(qty).toHaveValue('4');
     expect(screen.getByText(/Tối đa 4 Hộp/)).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Đơn giá mua TILE-PRIM-80'), { target: { value: '125000.5' } });
     for (const enteredQty of ['5', '3.5']) {
       fireEvent.change(qty, { target: { value: enteredQty } });
+      fireEvent.blur(qty);
       expect(qty).toHaveAttribute('aria-invalid', 'true');
       fireEvent.click(screen.getByRole('button', { name: /Tạo đơn/ }));
       expect(
@@ -190,16 +194,16 @@ describe('CreatePurchaseOrderModal', () => {
     expect(payloads).toHaveLength(0);
 
     fireEvent.change(screen.getByLabelText('Đơn giá mua TILE-PRIM-80'), { target: { value: '125000.5' } });
-    expect(screen.getByLabelText('Đơn giá mua TILE-PRIM-80')).toHaveValue('125,000.5');
-    fireEvent.change(screen.getByLabelText('Đơn giá mua TILE-PRIM-80'), { target: { value: '125,000.50' } });
-    expect(screen.getByLabelText('Đơn giá mua TILE-PRIM-80')).toHaveValue('125,000.50');
+    expect(screen.getByLabelText('Đơn giá mua TILE-PRIM-80')).toHaveValue('125000.5');
+    fireEvent.change(screen.getByLabelText('Đơn giá mua TILE-PRIM-80'), { target: { value: '125000,50' } });
+    expect(screen.getByLabelText('Đơn giá mua TILE-PRIM-80')).toHaveValue('125000,50');
     expect(screen.getAllByText(/1\.500\.006 VNĐ/).length).toBeGreaterThanOrEqual(2);
     fireEvent.click(screen.getByRole('button', { name: /Tạo đơn/ }));
     await waitFor(() => expect(payloads).toHaveLength(1));
     const sentLines = payloads[0].lines as Array<Record<string, unknown>>;
     expect(sentLines).toHaveLength(1);
     expect(sentLines[0]).toMatchObject({
-      rrLineId: 'rr-line-1', approvalId: 'approval-1', enteredQty: '4', uomCode: 'BOX', priceUnit: 'PIECE', unitPurchasePrice: '125000.50',
+      rrLineId: 'rr-line-1', approvalId: 'approval-1', enteredQty: '4', uomCode: 'BOX', priceUnit: 'PIECE', unitPurchasePrice: '125000.5',
     });
     expect(sentLines[0]).not.toHaveProperty('note');
     expect(onSuccess).toHaveBeenCalledWith('po-1');
@@ -232,15 +236,15 @@ describe('CreatePurchaseOrderModal', () => {
     renderModal({ open: true, onClose: vi.fn(), replenishmentId: rrDetail.id, initialReplenishment: rrDetail });
 
     const qty = await screen.findByLabelText('Số lượng đặt mua TILE-PRIM-80');
-    expect(qty).toHaveValue(3);
+    expect(qty).toHaveValue('3');
     const unit = screen.getByRole('combobox', { name: 'Đơn vị đặt TILE-PRIM-80' });
     fireEvent.mouseDown(unit);
     fireEvent.click(await screen.findByText('Viên', { selector: '.ant-select-item-option-content' }));
-    expect(qty).toHaveValue(15);
+    expect(qty).toHaveValue('15');
     fireEvent.mouseDown(unit);
     fireEvent.click(await screen.findByText('Hộp', { selector: '.ant-select-item-option-content' }));
     // 15 pieces at the lot's 5 per carton, not ceil(15 / 4) = 4 at the product default.
-    expect(qty).toHaveValue(3);
+    expect(qty).toHaveValue('3');
   });
 
   it('prefills the expected date from the RR needed date in Vietnam time, not UTC', async () => {
@@ -273,13 +277,14 @@ describe('CreatePurchaseOrderModal', () => {
 
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
     const qty = screen.getByLabelText('Số lượng đặt mua TILE-PRIM-80');
-    expect(qty).toHaveValue(4.32);
+    expect(qty).toHaveValue('4.32');
     expect(screen.getByText('4,32 m²')).toBeInTheDocument();
     expect(screen.getByText('12 Viên')).toBeInTheDocument();
     expect(screen.getByText('= 12 Viên')).toBeInTheDocument();
     expect(screen.getByText('Tối đa 4.32 m²')).toBeInTheDocument();
 
     fireEvent.change(qty, { target: { value: '5' } });
+    fireEvent.blur(qty);
     expect(qty).toHaveAttribute('aria-invalid', 'true');
   });
 
@@ -333,7 +338,7 @@ describe('CreatePurchaseOrderModal', () => {
     await waitFor(() => expect(screen.getByLabelText('Đơn giá mua TILE-PRIM-80')).not.toBeDisabled());
     expect(await screen.findByText('VNĐ/m²')).toBeInTheDocument();
     // 278 approved pieces = 100.08 m2; the BE rounds 100.08 m2 back up to 278 pieces.
-    expect(qty).toHaveValue(100.08);
+    expect(qty).toHaveValue('100.08');
     fireEvent.change(qty, { target: { value: '100.09' } });
     fireEvent.click(screen.getByRole('button', { name: /Tạo đơn/ }));
     expect((await screen.findAllByText(/Tối đa 100\.08 m²/)).length).toBeGreaterThan(0);
@@ -446,17 +451,17 @@ describe('CreatePurchaseOrderModal', () => {
     const qty = screen.getByLabelText('Số lượng đặt mua TILE-PRIM-80');
     fireEvent.change(qty, { target: { value: '10' } });
     fireEvent.blur(qty);
-    await waitFor(() => expect(qty).toHaveValue(10.08));
+    await waitFor(() => expect(qty).toHaveValue('10.08'));
     fireEvent.change(screen.getByLabelText('Đơn giá mua TILE-PRIM-80'), { target: { value: '100000' } });
     expect(screen.getAllByText(/1\.008\.000 VNĐ/).length).toBeGreaterThanOrEqual(2);
 
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Đơn vị đặt TILE-PRIM-80' }));
     fireEvent.click(await screen.findByText('Thùng', { selector: '.ant-select-item-option-content' }));
     // 30 approved pieces at 4/carton -> 8 cartons (32 pieces) allowed, 9 cartons blocked.
-    expect(qty).toHaveValue(8);
+    expect(qty).toHaveValue('8');
     expect(screen.getByText(/Tối đa 8 Thùng/)).toBeInTheDocument();
     const price = screen.getByLabelText('Đơn giá mua TILE-PRIM-80');
-    expect(price).toHaveValue('100,000');
+    expect(price).toHaveValue('100000');
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Tính giá theo TILE-PRIM-80' }));
     const baseOptions = await screen.findAllByText('Viên', { selector: '.ant-select-item-option-content' });
     fireEvent.click(baseOptions.at(-1)!);
@@ -517,7 +522,7 @@ describe('CreatePurchaseOrderModal', () => {
     expect(screen.getByText('Đã đặt: 66 Viên')).toBeInTheDocument();
     expect(screen.getByText('Còn lại: 6 Viên')).toBeInTheDocument();
     expect(screen.getByLabelText('Chọn mặt hàng TV3601')).not.toBeDisabled();
-    expect(screen.getByLabelText('Số lượng đặt mua TV3601')).toHaveValue(6);
+    expect(screen.getByLabelText('Số lượng đặt mua TV3601')).toHaveValue('6');
     expect(screen.getByText('Tối đa 6 Viên')).toBeInTheDocument();
   });
 });

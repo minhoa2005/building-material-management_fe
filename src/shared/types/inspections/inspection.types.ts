@@ -68,6 +68,7 @@ export interface InspectionCommandLinePayload {
 
 export type InspectionDraftLine = InspectionLineItem & {
   quantityTouched?: boolean;
+  savedConversion?: { lotId: string; enteredUnit?: string; baseUnitsPerUnit: string; piecesPerCarton?: string };
   uiKey?: string;
 };
 

@@ -244,6 +244,7 @@ export const {
   useCloseReplenishmentMutation,
   useGetReplenishmentsQuery,
   useGetReplenishmentByIdQuery,
+  useLazyGetReplenishmentByIdQuery,
   useGetReplenishmentOptionsQuery,
   useSearchReplenishmentProductsQuery,
   useLazyGetReplenishmentProductOptionsQuery,

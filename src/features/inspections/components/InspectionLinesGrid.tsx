@@ -468,10 +468,10 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
                 status={quantityError ? "error" : undefined}
                 className="w-full text-right tabular-nums"
                 value={line.enteredQty}
+                onBlur={() => handleUpdateLine(idx, { quantityTouched: true })}
                 onChange={(e) =>
                   handleUpdateLine(idx, {
                     enteredQty: e.target.value,
-                    quantityTouched: true,
                   })
                 }
               />}</FieldError>

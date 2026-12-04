@@ -39,7 +39,7 @@ export function InspectionQuantityInput({ line, label, index, limit, limitLabel,
           const text = event.target.value;
           const cleaned = text.trim().replace(',', '.');
           const normalized = unitCode === 'CARTON' && !/^0(?:\.0+)?$/.test(cleaned)
-            ? normalizeQuantity(cleaned, selected, line?.wholeBaseUnits ?? false) : undefined;
+            ? normalizeQuantity(cleaned, selected, line?.wholeBaseUnits ?? false, { legacy: true }) : undefined;
           const base = normalized?.error ? '' : normalized?.qtyBase ?? cleaned;
           setTyped({ text, base });
           setSwitchError('');
@@ -50,7 +50,7 @@ export function InspectionQuantityInput({ line, label, index, limit, limitLabel,
         onChange={next => {
           if (next === 'CARTON' && quantityUnits(value) !== undefined && quantityUnits(value) !== 0n) {
             const carton = units.find(option => option.code === next);
-            const converted = normalizeQuantity(baseToUnitQty(value, carton), carton, line?.wholeBaseUnits ?? false);
+            const converted = normalizeQuantity(baseToUnitQty(value, carton), carton, line?.wholeBaseUnits ?? false, { legacy: true });
             if (converted.error || quantityUnits(value) !== quantityUnits(converted.qtyBase)) {
               setSwitchError('Giữ đơn vị gốc vì số lượng có phần lẻ thùng.');
               return;

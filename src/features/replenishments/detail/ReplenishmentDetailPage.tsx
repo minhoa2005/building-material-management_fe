@@ -1,5 +1,5 @@
 import { focusFirstFieldError } from '@shared/components/FieldError';
-import { ExactDecimal, exactOrZero, parseExactDecimal } from '@shared/lib/exactDecimal';
+import { ExactDecimal, exactOrZero } from '@shared/lib/exactDecimal';
 import React, { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
@@ -94,15 +94,9 @@ const ReplenishmentDetailContent: React.FC<{
   const [selectedModalLine, setSelectedModalLine] = useState<ReplenishmentLineDetail | null>(null);
   const [sourceModalOpen, setSourceModalOpen] = useState(false);
 
-  const [approvedQtys, setApprovedQtys] = useState<Record<string, string>>(() =>
-    Object.fromEntries(
-      (storeOrder?.items || []).map((line) => [line.id, String(line.approvedQty ?? line.requestedQty)]),
-    ),
-  );
   const [notes, setNotes] = useState('');
   const [reviewValidated, setReviewValidated] = useState(false);
   const [submitValidation, setSubmitValidation] = useState(0);
-  const [lineReasons, setLineReasons] = useState<Record<string, string>>({});
   const [rejectionReason, setRejectionReason] = useState('');
   const [rejectionError, setRejectionError] = useState('');
   const [approveOpen, setApproveOpen] = useState(false);
@@ -250,31 +244,8 @@ const ReplenishmentDetailContent: React.FC<{
         (isWarehouseOrSales && hasUpdate && detailData.workflowStatus === 'SUBMITTED')),
   );
 
-  const reviewErrors = () => {
-    const lines: Record<string, { quantity?: string; reason?: string }> = {};
-    let hasApprovedQuantity = false;
-    for (const line of detailData?.lines ?? []) {
-      const requested = line.qtyBase ?? '0';
-      const quantity = parseExactDecimal(approvedQtys[line.id] ?? requested);
-      if (!quantity || quantity.lt(0) || quantity.gt(requested) || quantity.decimalPlaces() > 6) {
-        lines[line.id] = { quantity: 'Nhập lượng duyệt từ 0 đến lượng đề nghị.' };
-        continue;
-      }
-      if (quantity.gt(0)) hasApprovedQuantity = true;
-      const reason = lineReasons[line.id]?.trim() ?? '';
-      if (quantity.lt(requested) && (!reason || reason.length > 2000)) {
-        lines[line.id] = { reason: 'Nhập lý do duyệt giảm số lượng (tối đa 2.000 ký tự).' };
-      }
-    }
-    return {
-      lines,
-      notes: notes.trim().length > 2000 ? 'Ghi chú tối đa 2.000 ký tự.' : undefined,
-      selection: !hasApprovedQuantity && !Object.keys(lines).length
-        ? 'Duyệt số lượng lớn hơn 0 cho ít nhất một dòng, hoặc chọn Từ chối.'
-        : undefined,
-    };
-  };
-  const reviewFieldErrors = reviewValidated ? reviewErrors() : undefined;
+  const approvalNoteError =
+    reviewValidated && notes.trim().length > 2000 ? 'Ghi chú tối đa 2.000 ký tự.' : undefined;
 
   const handleApprove = async () => {
     if (!canApprove) return;
@@ -282,30 +253,15 @@ const ReplenishmentDetailContent: React.FC<{
     if (detailData) {
       try {
         const generalReason = notes.trim() || 'Phê duyệt yêu cầu bổ sung hàng theo đề xuất';
-        const sourceLines = detailData.lines || [];
         if (pendingKind !== 'review') {
           setReviewValidated(true);
-          const errors = reviewErrors();
-          if (errors.notes || errors.selection) { focusFirstFieldError(); return; }
-          if (Object.keys(errors.lines).length) {
-            setActiveTab('lines');
-            setApproveOpen(false);
-            focusFirstFieldError(document.body);
-            return;
-          }
+          if (notes.trim().length > 2000) { focusFirstFieldError(); return; }
         }
-        const lines = sourceLines.map((line) => {
-          const reqBase = line.qtyBase ?? '0';
-          const approvedBase = approvedQtys[line.id] ?? reqBase;
-          return {
-            lineId: line.id,
-            approvedQtyBase: exactOrZero(approvedBase).toFixed(),
-            reason:
-              exactOrZero(approvedBase).lt(reqBase)
-                ? lineReasons[line.id]?.trim() || ''
-                : undefined,
-          };
-        });
+        // 03/12/2026: approval is all-or-nothing; changing quantities goes through "Yêu cầu sửa".
+        const lines = (detailData.lines || []).map((line) => ({
+          lineId: line.id,
+          approvedQtyBase: line.qtyBase,
+        }));
         await runStableCommand(
           'review',
           {
@@ -322,7 +278,6 @@ const ReplenishmentDetailContent: React.FC<{
         setApproveOpen(false);
         setNotes('');
         setReviewValidated(false);
-        setLineReasons({});
         reloadOrder();
         message.success('Đã duyệt yêu cầu và chuyển cho kế toán lập đơn mua hàng.');
       } catch (cause: unknown) {
@@ -334,10 +289,10 @@ const ReplenishmentDetailContent: React.FC<{
 
     try {
       if (storeOrder) {
-        const legacyQuantities = Object.fromEntries(
-          Object.entries(approvedQtys).map(([id, qty]) => [id, Number(qty)]),
+        const requested = Object.fromEntries(
+          storeOrder.items.map((item) => [item.id, item.requestedQty]),
         );
-        ownerStore.approveReplenishment(storeOrder.id, notes.trim(), legacyQuantities);
+        ownerStore.approveReplenishment(storeOrder.id, notes.trim(), requested);
       }
       reloadOrder();
       setApproveOpen(false);
@@ -547,36 +502,6 @@ const ReplenishmentDetailContent: React.FC<{
     }
   };
 
-  const handleMatchAll = () => {
-    if (detailData?.lines) {
-      const next: Record<string, string> = {};
-      detailData.lines.forEach((l) => {
-        next[l.id] = l.qtyBase ?? '0';
-      });
-      setApprovedQtys(next);
-      message.success('Đã khớp toàn bộ số lượng duyệt theo đề xuất.');
-    } else if (storeOrder?.items) {
-      const next: Record<string, string> = {};
-      storeOrder.items.forEach((item) => {
-        next[item.id] = String(item.requestedQty);
-      });
-      setApprovedQtys(next);
-      message.success('Đã khớp toàn bộ số lượng duyệt theo đề xuất.');
-    }
-  };
-
-  const handleResetAllToZero = () => {
-    const keys = detailData?.lines
-      ? detailData.lines.map((l) => l.id)
-      : (storeOrder?.items || []).map((i) => i.id);
-    const next: Record<string, string> = {};
-    keys.forEach((k) => {
-      next[k] = '0';
-    });
-    setApprovedQtys(next);
-    message.info('Đã đặt toàn bộ số lượng duyệt về 0.');
-  };
-
   const isLoading = isApiLoading && !storeOrder;
   if (isLoading) {
     return (
@@ -619,22 +544,6 @@ const ReplenishmentDetailContent: React.FC<{
         (sum, item) => sum.plus(exactOrZero(item.requestedQty).mul(item.sqmPerBox || 1)),
         new ExactDecimal(0),
       ).toFixed();
-
-  const approvedLineBase = (l: ReplenishmentLineDetail) =>
-    exactOrZero(approvedQtys[l.id] ?? l.approvedQtyBase ??
-      (normalizedStatus === 'APPROVED' || canApprove ? l.qtyBase : '0')).toFixed();
-
-  const totalApprovedQtyBase = detailData?.lines
-    ? detailData.lines.reduce((sum, l) => sum.plus(approvedLineBase(l)), new ExactDecimal(0)).toFixed()
-    : (storeOrder?.items ?? []).reduce((sum, item) => {
-        const approved = approvedQtys[item.id] ?? item.approvedQty ??
-          (storeOrder?.status === 'approved' ? item.requestedQty : 0);
-        return sum.plus(exactOrZero(approved).mul(item.sqmPerBox || 1));
-      }, new ExactDecimal(0)).toFixed();
-
-  const approvedLinesCount = detailData?.lines
-    ? detailData.lines.filter((l) => exactOrZero(approvedQtys[l.id] ?? l.approvedQtyBase).gt(0)).length
-    : (storeOrder?.items ?? []).filter((item) => exactOrZero(approvedQtys[item.id] ?? item.approvedQty).gt(0)).length;
 
   const purchaseOrdersCount =
     detailData?.purchaseReferences?.filter(
@@ -934,8 +843,6 @@ const ReplenishmentDetailContent: React.FC<{
       <ReplenishmentSmartCards
         totalLines={totalLines}
         totalRequestedQtyBase={totalRequestedQtyBase}
-        totalApprovedQtyBase={totalApprovedQtyBase}
-        approvedLinesCount={approvedLinesCount}
         purchaseOrdersCount={purchaseOrdersCount}
         baseUomName={baseUomName}
         onViewPurchaseOrders={() => setActiveTab('references')}
@@ -972,17 +879,8 @@ const ReplenishmentDetailContent: React.FC<{
                   detailData={detailData}
                   storeOrder={storeOrder}
                   normalizedStatus={normalizedStatus}
-                  canApprove={canApprove}
-                  approvedQtys={approvedQtys}
-                  approvalErrors={reviewFieldErrors?.lines}
-                  setApprovedQtys={setApprovedQtys}
-                  lineReasons={lineReasons}
-                  setLineReasons={setLineReasons}
                   productLookupMap={productLookupMap}
                   baseUomName={baseUomName}
-                  approvedLineBase={approvedLineBase}
-                  onMatchAll={handleMatchAll}
-                  onResetAllToZero={handleResetAllToZero}
                   onOpenSourceModal={handleOpenSourceModal}
                   onNavigatePurchaseOrder={(poId) => navigate(`/purchase-orders/${poId}`)}
                 />
@@ -1050,8 +948,7 @@ const ReplenishmentDetailContent: React.FC<{
         approveOpen={approveOpen}
         onCloseApprove={() => { if (!actionUncertain && !isReviewingApi) setApproveOpen(false); }}
         notes={notes}
-        approvalNoteError={reviewFieldErrors?.notes}
-        approvalSelectionError={reviewFieldErrors?.selection}
+        approvalNoteError={approvalNoteError}
         onNotesChange={setNotes}
         onApprove={handleApprove}
         rejectOpen={rejectOpen}

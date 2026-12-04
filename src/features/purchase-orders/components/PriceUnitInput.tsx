@@ -9,7 +9,7 @@ export interface PriceUnitOption {
 }
 
 export interface PriceUnitInputProps {
-  /** Raw decimal string for unit purchase price (without thousand commas). */
+  /** Raw text currently entered for the unit purchase price. */
   price: string;
   /** Currently selected price unit code, if any. */
   priceUnitCode?: string;
@@ -25,12 +25,9 @@ export interface PriceUnitInputProps {
   priceError?: string;
   unitError?: string;
   compactErrors?: boolean;
+  onPriceBlur: () => void;
   onPriceChange: (rawValue: string) => void;
   onPriceUnitChange: (unitCode: string) => void;
-}
-
-function formatPriceWithCommas(raw: string): string {
-  return raw.replace(/^(\d+)/, (digits) => digits.replace(/\B(?=(\d{3})+(?!\d))/g, ','));
 }
 
 /**
@@ -50,6 +47,7 @@ export const PriceUnitInput: React.FC<PriceUnitInputProps> = ({
   priceError,
   unitError,
   compactErrors,
+  onPriceBlur,
   onPriceChange,
   onPriceUnitChange,
 }) => {
@@ -70,9 +68,10 @@ export const PriceUnitInput: React.FC<PriceUnitInputProps> = ({
         status={priceError ? "error" : priceStatus}
         aria-invalid={Boolean(priceError) || undefined}
         aria-describedby={priceError ? priceId : undefined}
-        value={formatPriceWithCommas(price)}
+        value={price}
         disabled={priceDisabled}
-        onChange={(e) => onPriceChange(e.target.value.replace(/,/g, ''))}
+        onChange={(e) => onPriceChange(e.target.value)}
+        onBlur={onPriceBlur}
         className="min-w-0 flex-1 text-right font-medium tabular-nums"
       />
       <Select

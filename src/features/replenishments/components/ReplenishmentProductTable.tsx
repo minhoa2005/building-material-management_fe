@@ -19,6 +19,7 @@ import { ReplenishmentLotSelect } from "./ReplenishmentLotSelect";
 import {
   formatDecimalNumber,
   normalizeQuantity,
+  normalizedDraftQuantity,
   quantityBreakdown,
   savedFactor,
 } from "./replenishmentUtils";
@@ -215,7 +216,7 @@ export interface ReplenishmentProductTableProps {
   disabled?: boolean;
   errors?: Record<string, Partial<Record<DraftLineField, string>>>;
   onChange: (lines: DraftLine[]) => void;
-  onQtyInteraction?: (key: string) => void;
+  onQtyBlur?: (key: string) => void;
 }
 
 export const ReplenishmentProductTable = ({
@@ -230,7 +231,7 @@ export const ReplenishmentProductTable = ({
   disabled = false,
   errors = {},
   onChange,
-  onQtyInteraction,
+  onQtyBlur,
 }: ReplenishmentProductTableProps) => {
   const [selectedRowKey, setSelectedRowKey] = useState<string>();
   const rowKey = (line: DraftLine, index: number) =>
@@ -503,29 +504,11 @@ export const ReplenishmentProductTable = ({
                   disabled={disabled}
                   status={error ? "error" : undefined}
                   onChange={(event) => {
-                    onQtyInteraction?.(key);
                     updateLine(key, { enteredQty: event.target.value });
                   }}
                   onBlur={() => {
-                    onQtyInteraction?.(key);
-                    const unit = product?.units?.find(
-                      (u) => u.code === line.enteredUnit,
-                    );
-                    if (!unit || !line.enteredQty.trim()) return;
-                    const result = normalizeQuantity(
-                      line.enteredQty,
-                      {
-                        ...unit,
-                        basePerUnit:
-                          savedFactor(line) ??
-                          (unit.isCarton
-                            ? line.selectedLotPiecesPerCarton
-                            : undefined) ??
-                          unit.basePerUnit,
-                        isBase: unit.code === product?.baseUnit,
-                      },
-                      product?.wholeBaseUnits,
-                    );
+                    onQtyBlur?.(key);
+                    const result = normalizedDraftQuantity(line, product);
                     if (!result.error && result.enteredQty !== line.enteredQty)
                       updateLine(key, { enteredQty: result.enteredQty });
                   }}
@@ -613,27 +596,9 @@ export const ReplenishmentProductTable = ({
                 disabled={disabled || !line.productId}
                 status={error ? "error" : undefined}
                 onChange={(enteredUnit) => {
-                  const nextUnit = availableUnits.find(
-                    (unit) => unit.code === enteredUnit,
-                  );
                   const next = { ...line, enteredUnit };
-                  if (nextUnit && line.enteredQty.trim()) {
-                    const result = normalizeQuantity(
-                      line.enteredQty,
-                      {
-                        ...nextUnit,
-                        basePerUnit:
-                          savedFactor(next) ??
-                          (nextUnit.isCarton
-                            ? line.selectedLotPiecesPerCarton
-                            : undefined) ??
-                          nextUnit.basePerUnit,
-                        isBase: nextUnit.code === product?.baseUnit,
-                      },
-                      product?.wholeBaseUnits,
-                    );
-                    if (!result.error) next.enteredQty = result.enteredQty;
-                  }
+                  const result = normalizedDraftQuantity(next, product);
+                  if (!result.error) next.enteredQty = result.enteredQty;
                   updateLine(rowKey(line, index), next);
                 }}
               />

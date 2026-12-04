@@ -1,5 +1,5 @@
 import { cleanup, render, screen, fireEvent, within, waitFor } from '@testing-library/react';
-import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { Provider } from 'react-redux';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { http, HttpResponse } from 'msw';
@@ -198,7 +198,11 @@ describe('UC-02 View replenishment request details (ReplenishmentDetailPage)', (
       decision: 'APPROVE',
     });
     expect(capturedReviewBody).not.toHaveProperty('evaluations');
-    expect(capturedReviewBody).not.toHaveProperty('lines');
+    const { mockReplenishmentDetail } = await import('@test/msw/handlers');
+    expect(capturedReviewBody).toHaveProperty(
+      'lines',
+      mockReplenishmentDetail.lines.map((line) => ({ lineId: line.id, approvedQtyBase: line.qtyBase })),
+    );
   });
 
   it('navigates back to the previous page or falls back to /replenishments when opened directly', async () => {
@@ -237,7 +241,7 @@ describe('UC-02 View replenishment request details (ReplenishmentDetailPage)', (
     expect(await screen.findByText('Replenishments List Page')).toBeInTheDocument();
   });
 
-  it('shows requested quantities read-only and approves without line quantities', async () => {
+  it('shows requested quantities read-only and sends each requested quantity on approval', async () => {
     let capturedReviewBody: Record<string, unknown> | null = null;
     const { mockReplenishmentDetail } = await import('@test/msw/handlers');
     server.use(
@@ -294,7 +298,7 @@ describe('UC-02 View replenishment request details (ReplenishmentDetailPage)', (
 
     await waitFor(() => expect(capturedReviewBody).not.toBeNull());
     expect(capturedReviewBody).toMatchObject({ decision: 'APPROVE', expectedVersion: expect.any(Number) });
-    expect(capturedReviewBody).not.toHaveProperty('lines');
+    expect(capturedReviewBody).toHaveProperty('lines', [{ lineId: 'line-area-1', approvedQtyBase: '278' }]);
   });
 
   it('displays rejection reason alert banner at the top when API status is REJECTED', async () => {

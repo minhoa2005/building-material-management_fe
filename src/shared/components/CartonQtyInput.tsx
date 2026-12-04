@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { ExactDecimal } from '../lib/exactDecimal';
+import { isDocumentDecimal, readDocumentDecimal } from '../lib/unitQuantity';
 import { Input } from '../ui/Input';
 
 // Quantities use the API's six-decimal contract; BigInt keeps the maths exact (no float rounding).
@@ -73,12 +75,14 @@ type CartonQtyFieldProps = Omit<CartonQtyInputProps, 'onChange'> & {
   onChange: (qtyBase: string, invalidText: boolean) => void;
   'aria-describedby'?: string;
   'aria-invalid'?: true;
+  documentQuantity?: { whole?: boolean };
+  onQuantityBlur?: () => void;
 };
 
 /** Exposes invalid typed parts separately from a cleared quantity. */
 export function CartonQtyField({
   value, perCarton, baseUnit, cartonUnit = 'Thùng', onChange, disabled, invalid, label, cartonOnly,
-  allowFractionalCartons = false, ...aria
+  allowFractionalCartons = false, documentQuantity, onQuantityBlur, ...aria
 }: CartonQtyFieldProps) {
   const hasCarton = Boolean(cartonSize(perCarton));
   const [parts, setParts] = useState(() => splitCartons(value, perCarton));
@@ -96,6 +100,20 @@ export function CartonQtyField({
 
   const update = (next: { cartons: string; loose: string }) => {
     setParts(next);
+    if (documentQuantity) {
+      const options = { allowZero: true, optional: true };
+      const cartons = readDocumentDecimal(hasCarton ? next.cartons : '', { ...options, whole: !allowFractionalCartons });
+      const loose = readDocumentDecimal(next.loose, { ...options, whole: documentQuantity.whole });
+      const sum = cartons.value || loose.value
+        ? (cartons.value ?? new ExactDecimal(0)).mul(hasCarton ? String(perCarton) : '0').plus(loose.value ?? 0)
+        : undefined;
+      const invalid = Boolean(cartons.error || loose.error || (sum && (!isDocumentDecimal(sum) ||
+        (documentQuantity.whole && !sum.isInteger()))));
+      const total = invalid ? (hasCarton ? '' : next.loose) : sum?.toFixed() ?? '';
+      emitted.current = total;
+      onChange(total, invalid);
+      return;
+    }
     const total = hasCarton ? joinCartons(next.cartons, next.loose, perCarton, allowFractionalCartons) : next.loose;
     emitted.current = total;
     onChange(total, total === "" && Boolean(next.cartons.trim() || next.loose.trim()));
@@ -106,12 +124,12 @@ export function CartonQtyField({
       {hasCarton && (
         <Input {...aria} aria-label={`${label} - số ${cartonUnit}`} inputMode={allowFractionalCartons ? 'decimal' : 'numeric'} size="small" disabled={disabled}
           status={invalid || aria['aria-invalid'] ? 'error' : undefined} className="w-24 text-right tabular-nums" suffix={<span className="text-xs">{cartonUnit}</span>}
-          value={parts.cartons} onChange={e => update({ ...parts, cartons: e.target.value })} />
+          value={parts.cartons} onBlur={onQuantityBlur} onChange={e => update({ ...parts, cartons: e.target.value })} />
       )}
       {!(cartonOnly && hasCarton && (parts.loose === '' || parts.loose === '0')) && (
         <Input {...aria} aria-label={`${label} - số ${baseUnit} lẻ`} inputMode="decimal" size="small" disabled={disabled}
           status={invalid || aria['aria-invalid'] ? 'error' : undefined} className="w-24 text-right tabular-nums" suffix={<span className="text-xs">{baseUnit}</span>}
-          value={parts.loose} onChange={e => update({ ...parts, loose: e.target.value })} />
+          value={parts.loose} onBlur={onQuantityBlur} onChange={e => update({ ...parts, loose: e.target.value })} />
       )}
     </div>
   );

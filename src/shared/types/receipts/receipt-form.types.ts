@@ -19,6 +19,7 @@ export type EligibleLine = {
 export type Entry = {
   quantity: string;
   invalidQuantity?: boolean;
+  quantityTouched?: boolean;
   quality: SourceQuality;
   locationId?: string;
   packaging: ReceiptPackaging;
@@ -36,11 +37,12 @@ export type TransferGroup = {
   lot: string;
   unit: string;
   perPackage?: string;
+  wholeBaseUnits?: boolean;
   lines: { id: string; remaining: string }[];
   remaining: string;
 };
 
-export type TransferGood = { quantity: string; invalidQuantity?: boolean; locationId?: string };
+export type TransferGood = { quantity: string; invalidQuantity?: boolean; quantityTouched?: boolean; locationId?: string };
 
 export type DamageUnit = 'CARTON' | 'PIECE';
 
@@ -49,6 +51,7 @@ export type DamageRow = {
   productId?: string;
   groupKey?: string;
   amount: string;
+  quantityTouched?: boolean;
   unit: DamageUnit;
   locationId?: string;
   note: string;

@@ -124,7 +124,7 @@ it('keeps errors attached to their own rows when removing one of two splits', as
   fireEvent.click(screen.getByTitle('Tách dòng hàng'));
   const [, second] = screen.getAllByLabelText('Thực nhận');
   fireEvent.change(second, { target: { value: '4' } });
-  fireEvent.click(screen.getByRole('button', { name: /Lưu nháp/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Chốt kiểm/ }));
   expect(first).toHaveAccessibleDescription('Tổng nhận vượt số lượng đơn mua còn lại');
   expect(second).toHaveAccessibleDescription('Tổng nhận vượt số lượng đơn mua còn lại');
 
@@ -289,7 +289,7 @@ it('blocks a fractional carton count on save before the debounce fires', async (
   expect(qtyInput).toHaveAccessibleDescription(/Số thùng phải là số nguyên/);
 });
 
-it('shows the detailed quantity error after typing pauses and clears it after a valid edit', async () => {
+it('shows the detailed quantity error after leaving the quantity field and clears it after a valid edit', async () => {
   user();
   server.use(
     http.get('*/purchase-orders/po', () => wrap({ id: 'po', documentNo: 'PO-1', version: 5, workflowStatus: 'OPEN' })),
@@ -297,25 +297,26 @@ it('shows the detailed quantity error after typing pauses and clears it after a 
   );
   renderForm('/inspections/create?poId=po');
   const qtyInput = await screen.findByLabelText('Thực nhận');
-  await pickLot('lô a');
   const qtyCell = within(qtyInput.closest('td')!);
   expect(qtyInput).not.toHaveAttribute('aria-invalid');
   fireEvent.change(qtyInput, { target: { value: '3' } });
   expect(qtyInput).not.toHaveAttribute('aria-invalid');
 
-  await waitFor(() => expect(qtyInput).toHaveAttribute('aria-invalid', 'true'), { timeout: 5000 });
+  fireEvent.blur(qtyInput);
+  expect(qtyInput).toHaveAttribute('aria-invalid', 'true');
   expect(qtyInput).toHaveAccessibleDescription(/Hàng nguyên thùng phải đủ số viên/);
   const warning = qtyCell.getByRole('button', { name: 'Giá trị không hợp lệ' });
   fireEvent.mouseEnter(warning);
   expect(await screen.findByRole('tooltip', {}, { timeout: 3000 })).toHaveTextContent(/Hàng nguyên thùng phải đủ số viên/);
 
   fireEvent.change(qtyInput, { target: { value: '4' } });
-  expect(qtyInput).toHaveAttribute('aria-invalid', 'true');
-  await waitFor(() => expect(qtyInput).not.toHaveAttribute('aria-invalid'), { timeout: 5000 });
+  expect(qtyInput).not.toHaveAttribute('aria-invalid');
   expect(qtyCell.queryByRole('button', { name: 'Giá trị không hợp lệ' })).not.toBeInTheDocument();
 
   fireEvent.change(qtyInput, { target: { value: '' } });
-  await waitFor(() => expect(qtyInput).toHaveAttribute('aria-invalid', 'true'), { timeout: 5000 });
+  expect(qtyInput).not.toHaveAttribute('aria-invalid');
+  fireEvent.blur(qtyInput);
+  expect(qtyInput).toHaveAttribute('aria-invalid', 'true');
   expect(qtyInput).toHaveAccessibleDescription(/Nhập số lớn hơn 0/);
 });
 

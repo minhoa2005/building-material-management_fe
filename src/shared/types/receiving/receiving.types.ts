@@ -50,6 +50,7 @@ export interface ReceivingDocumentLine {
   unitPurchasePrice?: string | null;
   poEnteredUnit?: string | null;
   receivedLineAmount?: string | null;
+  baseUnitsPerUnit?: string;
   enteredQty: string;
   qtyBase: string;
   lotId: string;
@@ -149,6 +150,7 @@ export interface ReceivingContext {
     color?: string | null;
     description?: string | null;
     baseUnit: string;
+    wholeBaseUnits?: boolean;
     lengthMm: string | null;
     widthMm: string | null;
     heightMm?: string | null;

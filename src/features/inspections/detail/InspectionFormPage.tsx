@@ -1,4 +1,5 @@
-import { exactOrZero } from "@shared/lib/exactDecimal";
+import { readDocumentDecimal } from "@shared/lib/unitQuantity";
+import { exactOrZero, parseExactDecimal } from "@shared/lib/exactDecimal";
 import React, { useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
@@ -35,7 +36,7 @@ import {
   focusFirstFieldError,
 } from "@shared/components/FieldError";
 import { ExcelDocumentExportButton } from "@shared/components/ExcelExportButton";
-import { useDebounce, useHasPermission, useNavigateBack } from "@shared/hooks";
+import { useHasPermission, useNavigateBack } from "@shared/hooks";
 import { CancelDraftModal } from "../components/CancelDraftModal";
 import {
   CorrectionBlockersModal,
@@ -192,8 +193,9 @@ function quantityErrorsByKey(
   context: InspectionContextResponse,
   lines: InspectionDraftLine[],
   includeUntouched: boolean,
+  confirm: boolean,
 ) {
-  const errors = inspectionQuantityErrors(context, lines, includeUntouched);
+  const errors = inspectionQuantityErrors(context, lines, includeUntouched, confirm);
   return Object.fromEntries(
     lines.flatMap((line, index) =>
       errors[index] ? [[inspectionRowKey(line, index), errors[index]]] : [],
@@ -407,15 +409,22 @@ const InspectionFormContent: React.FC = () => {
             (line.details?.disposition === "PENDING"
               ? "CUSTODY"
               : (line.details?.disposition ?? "ACCEPT"));
+          const storedQty = String(line.enteredQty ?? line.qtyBase ?? "0");
           return {
             ...line,
             id: correctionActive ? undefined : line._id,
             poLineId: line.details?.poLineId ?? "",
-            enteredQty: String(line.enteredQty ?? line.qtyBase ?? "0"),
+            enteredQty: parseExactDecimal(storedQty)?.toFixed() ?? storedQty,
             enteredUnit:
               line.enteredUnit ??
               line.baseUnitSnapshot ??
               line.enteredUomCodeSnapshot,
+            savedConversion: !correctionActive && line.baseUnitsPerUnit ? {
+              lotId: line.lotId,
+              enteredUnit: line.enteredUnit ?? line.enteredUomCodeSnapshot ?? line.baseUnitSnapshot,
+              baseUnitsPerUnit: line.baseUnitsPerUnit,
+              piecesPerCarton: line.packagingSnapshot?.baseUnitsPerPackage,
+            } : undefined,
             qualityCode: line.details?.qualityCode ?? "GOOD",
             ownershipDecision,
             packagingCondition: line.details?.packagingCondition ?? "SEALED",
@@ -441,12 +450,6 @@ const InspectionFormContent: React.FC = () => {
     form;
   const currentErrors =
     formErrors?.formKey === formKey ? formErrors : undefined;
-  const checkEditedQuantities = useDebounce((next?: InspectionDraftLine[]) => {
-    if (!context || !next || next !== editedForm?.lines) return;
-    const rows = currentErrors?.rows;
-    const quantities = quantityErrorsByKey(context, next, Boolean(rows));
-    setFormErrors({ ...currentErrors, formKey, quantities, rows });
-  });
   const change = (patch: Partial<Draft>) => {
     if (working || retry || commandBusy.current) return;
     const next = { ...form, ...patch };
@@ -468,31 +471,23 @@ const InspectionFormContent: React.FC = () => {
       });
   };
   const changeLines = (next: InspectionDraftLine[]) => {
-    change({ lines: next });
-    if (currentErrors) {
-      const keys = new Set(next.map(inspectionRowKey));
-      setFormErrors({
-        ...currentErrors,
-        selection: currentErrors.header
-          ? inspectionSelectionError(next)
-          : undefined,
-        quantities: Object.fromEntries(
-          Object.entries(currentErrors.quantities).filter(([key]) =>
-            keys.has(key),
-          ),
-        ),
-        rows:
-          currentErrors.rows && context
-            ? validateInspectionLines(
-                context,
-                next,
-                Boolean(currentErrors.confirm),
-                correctionActive,
-              )
-            : undefined,
-      });
-    }
-    checkEditedQuantities(next);
+    const confirm = Boolean(currentErrors?.confirm);
+    const detected = context ? quantityErrorsByKey(context, next, true, confirm) : {};
+    const quantities = Object.fromEntries(next.flatMap((line, index) => {
+      const key = inspectionRowKey(line, index);
+      return (line.quantityTouched || currentErrors?.quantities[key]) && detected[key]
+        ? [[key, detected[key]]] : [];
+    }));
+    change({ lines: next.map((line) => ({ ...line, quantityTouched: false })) });
+    setFormErrors({
+      ...currentErrors,
+      formKey,
+      selection: currentErrors?.header ? inspectionSelectionError(next) : undefined,
+      quantities,
+      rows: currentErrors?.rows && context
+        ? validateInspectionLines(context, next, confirm, correctionActive)
+        : undefined,
+    });
   };
   const isConfirmed = inspectionDoc?.workflowStatus === "CONFIRMED";
   const isCancelled = inspectionDoc?.workflowStatus === "CANCELLED";
@@ -515,7 +510,7 @@ const InspectionFormContent: React.FC = () => {
       expectedPoVersion,
     );
     const quantities = activeContext
-      ? quantityErrorsByKey(activeContext, lines, true)
+      ? quantityErrorsByKey(activeContext, lines, true, requireReceivingLocation)
       : {};
     const rows = activeContext
       ? validateInspectionLines(
@@ -557,7 +552,7 @@ const InspectionFormContent: React.FC = () => {
         id: row.id,
         poLineId: row.poLineId,
         lotId: row.lotId,
-        enteredQty: row.enteredQty,
+        enteredQty: readDocumentDecimal(row.enteredQty).value!.toFixed(),
         enteredUnit: row.enteredUnit,
         qualityCode: row.qualityCode,
         ownershipDecision: row.ownershipDecision,
@@ -571,6 +566,8 @@ const InspectionFormContent: React.FC = () => {
     };
   };
 
+  const savedOnCreate = useRef<{ id: string; version: number; poId: string } | null>(null);
+
   const run = async (confirm: boolean) => {
     if (
       commandBusy.current ||
@@ -579,6 +576,7 @@ const InspectionFormContent: React.FC = () => {
       return;
     commandBusy.current = true;
     let command = pending.current;
+    const savedDraft = savedOnCreate.current?.poId === targetPoId ? savedOnCreate.current : null;
     try {
       if (!command) {
         let activeContext = context;
@@ -589,8 +587,8 @@ const InspectionFormContent: React.FC = () => {
         if (!validated) return;
         command = {
           poId: targetPoId,
-          id: inspectionDoc?._id,
-          version: inspectionDoc?.version,
+          id: inspectionDoc?._id ?? savedDraft?.id,
+          version: inspectionDoc?.version ?? savedDraft?.version,
           key: crypto.randomUUID(),
           confirm,
           form: validated,
@@ -645,6 +643,32 @@ const InspectionFormContent: React.FC = () => {
                 message: "Phiếu đã thay đổi. Vui lòng kiểm tra lại bản nháp.",
               },
             };
+          }
+          const savedLines = lines.map((row, index) => {
+            const item = persisted[index];
+            return {
+              ...row, id: item?._id,
+              savedConversion: item?.baseUnitsPerUnit ? {
+                lotId: item.lotId, enteredUnit: item.enteredUnit, baseUnitsPerUnit: item.baseUnitsPerUnit,
+                piecesPerCarton: item.packagingSnapshot?.baseUnitsPerPackage,
+              } : row.savedConversion,
+            };
+          });
+          const quantities = quantityErrorsByKey(freshContext.data, savedLines, true, true);
+          if (Object.keys(quantities).length) {
+            if (isCreate) savedOnCreate.current = { ...saved, poId: command.poId };
+            else void inspectionDetailQuery.refetch();
+            setOverride({
+              key: formKey ?? "",
+              linesEdited: true,
+              form: { ...form, lines: savedLines },
+            });
+            pending.current = undefined;
+            setRetry(false);
+            setFormErrors({ formKey, quantities, confirm: true });
+            focusFirstFieldError(formRef.current);
+            message.warning("Đã lưu nháp. Kiểm tra lại số lượng trước khi chốt.");
+            return;
           }
           command.confirmation = {
             expectedVersion: saved.version,
@@ -767,6 +791,12 @@ const InspectionFormContent: React.FC = () => {
     setCorrectionSnapshot(null);
     setFormErrors(undefined);
     setOverride(undefined);
+  };
+
+  const refreshCorrectionForm = async () => {
+    const { data: freshContext } = await contextQuery.refetch().unwrap();
+    const validated = buildValidatedForm(freshContext, false);
+    return validated ? { ...validated, lines: validated.lines.map(({ id: _lineId, ...row }) => row) } : null;
   };
 
   const openCorrectionSubmit = async () => {
@@ -1339,6 +1369,12 @@ const InspectionFormContent: React.FC = () => {
             )}
             canAttachEvidence={canConfirm}
             formSnapshot={correctionSnapshot}
+            refreshFormSnapshot={refreshCorrectionForm}
+            onVersionConflict={() => {
+              setCorrectionSnapshot(null);
+              void inspectionDetailQuery.refetch();
+              void contextQuery.refetch();
+            }}
             onClose={() => setCorrectionSnapshot(null)}
             onSuccess={(newId) => {
               message.success("Đã tạo phiếu kiểm thay thế");

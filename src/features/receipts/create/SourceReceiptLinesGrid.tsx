@@ -19,8 +19,9 @@ export function allowedLocation(kind: SourceKind, quality: SourceQuality, locati
   return location.kind === 'RECEIVING' || (kind !== 'TRANSFER' && location.kind === 'STORAGE');
 }
 
-export function SourceReceiptLinesGrid({ kind, rows, entries, onChange, locations, disabled, errors }: {
+export function SourceReceiptLinesGrid({ kind, rows, entries, onChange, locations, disabled, errors, onQuantityBlur }: {
   kind: SourceKind; rows: EligibleLine[]; entries: Record<string, Entry>; onChange: (id: string, next: Entry) => void;
+  onQuantityBlur: (id: string) => void;
   locations: WarehouseLocationOption[]; disabled: boolean; errors?: Record<string, SourceLineErrors>;
 }) {
   const entry = (row: EligibleLine) => entries[row.id] ?? initialEntry(row, kind === 'CUSTOMER_RETURN');
@@ -34,7 +35,7 @@ export function SourceReceiptLinesGrid({ kind, rows, entries, onChange, location
     { title: 'SL nhận', align: 'right', render: (_, row) =>
       <div className="space-y-1">
         <FieldError error={errors?.[row.id]?.quantity} compact>{(aria) => <CartonQtyField {...aria} label={`SL nhận ${row.productName}`} perCarton={row.perPackage} baseUnit={row.unit ?? '(thiếu ĐVT)'} disabled={disabled}
-          value={entry(row).quantity} onChange={(quantity, invalidQuantity) => onChange(row.id, { ...entry(row), quantity, invalidQuantity })} />}</FieldError>
+          documentQuantity={{ whole: row.whole }} onQuantityBlur={() => onQuantityBlur(row.id)} value={entry(row).quantity} onChange={(quantity, invalidQuantity) => onChange(row.id, { ...entry(row), quantity, invalidQuantity })} />}</FieldError>
         {kind === 'CUSTOMER_RETURN' && row.perPackage && row.unit && <div className="text-sm text-text-secondary">
           1 thùng = {row.perPackage} {row.unit.toLocaleLowerCase('vi-VN')}
         </div>}

@@ -13,6 +13,8 @@ import type {
   ReplenishmentApprovalDecision,
   ReplenishmentTriggerType,
   ReplenishmentOptionUnit,
+  ReplenishmentOptionProduct,
+  DraftLine,
   SavedLineConversion,
 } from '@shared/types/replenishments/replenishment.types';
 
@@ -206,3 +208,28 @@ export function roundsUpToWhole(line: { enteredUom?: { areaMm2?: string | null; 
   );
 }
 
+
+export function normalizedDraftQuantity(
+  line: DraftLine,
+  product?: ReplenishmentOptionProduct,
+) {
+  const unit = product?.units?.find((item) => item.code === line.enteredUnit);
+  const storedFactor = savedFactor(line);
+  const isBase = product?.baseUnit ? line.enteredUnit === product.baseUnit : !unit;
+  const basePerUnit = storedFactor ??
+    (unit?.isCarton ? line.selectedLotPiecesPerCarton : undefined) ??
+    unit?.basePerUnit;
+  if (product && line.enteredUnit && !isBase && basePerUnit == null) {
+    return { enteredQty: line.enteredQty, qtyBase: '0', error: 'Thiếu hệ số quy đổi.' };
+  }
+  return normalizeQuantity(
+    line.enteredQty,
+    {
+      ...unit,
+      code: line.enteredUnit,
+      basePerUnit: basePerUnit ?? '1',
+      isBase,
+    },
+    product?.wholeBaseUnits,
+  );
+}

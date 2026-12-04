@@ -1,3 +1,4 @@
+import { parseExactDecimal } from '@shared/lib/exactDecimal';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeftOutlined, CheckSquareOutlined } from '@ant-design/icons';
 import { getCurrentUser, useHasPermission, useNavigateBack } from '@shared/hooks';
@@ -60,7 +61,7 @@ export const ReplenishmentCreatePage: React.FC = () => {
     );
   }
 
-  if (isEdit && (error || !detailData)) {
+  if (isEdit && !detailData) {
     return (
       <Result
         status={error ? 'error' : '404'}
@@ -117,7 +118,7 @@ export const ReplenishmentCreatePage: React.FC = () => {
             enteredUnit: l.enteredUnit || l.enteredUom?.code || '',
             lotId: l.lotId,
             source: l.sourceInput,
-            enteredQty: l.enteredQty,
+            enteredQty: parseExactDecimal(l.enteredQty)?.toFixed() ?? l.enteredQty,
             ...(l.conversionSnapshot && {
               savedConversion: {
                 productId: l.product.id,
@@ -158,8 +159,9 @@ export const ReplenishmentCreatePage: React.FC = () => {
         </Button>
       </div>
       <ReplenishmentDraftEditor
-        key={initialData ? `${initialData.id}:${initialData.version}` : 'create'}
+        key={initialData ? initialData.id : 'create'}
         initialData={initialData}
+        onVersionConflict={isEdit ? () => { void refetch(); } : undefined}
         onCancel={goBack}
         onSaved={({ id: savedId }) => {
           navigate(`/replenishments/${savedId}`);

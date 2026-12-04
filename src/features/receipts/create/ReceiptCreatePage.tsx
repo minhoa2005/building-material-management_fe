@@ -132,7 +132,7 @@ export function ReceiptCreatePage() {
         : editQuery.isFetching && !editing ? (
           <DetailPageSkeleton compact ariaLabel="Đang tải bản nháp phiếu nhập" tableRows={4} tableColumns={6} />
         )
-        : editing?.documentKind === 'OTHER' && editing.capabilities?.edit ? <OtherReceiptForm key={editId} receipt={editing} />
+        : editing?.documentKind === 'OTHER' && editing.capabilities?.edit ? <OtherReceiptForm key={editId} receipt={editing} onVersionConflict={() => { void editQuery.refetch(); }} />
         : <Alert type="warning" title="Không thể sửa phiếu này" />
         : <SourceReceiptForm key={`${kind}:${id}`} kind={kind} id={id} />}
     </PageContainer>

@@ -1,3 +1,4 @@
+import { parseExactDecimal } from '@shared/lib/exactDecimal';
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CloseOutlined, DeleteOutlined, PlusOutlined, SaveOutlined } from '@ant-design/icons';
@@ -9,12 +10,18 @@ import { CartonQtyField } from '@shared/components/CartonQtyInput';
 import { FieldError, focusFirstFieldError } from '@shared/components/FieldError';
 import { useGetProductsQuery } from '@features/products/api/productsApi';
 import { useGetLotsQuery } from '@features/lots/api/lotsApi';
-import { quantityError } from '@features/return-workflows/quantity';
+import { commandConflict } from '@shared/lib/commandReceipt';
+import { readDocumentDecimal } from '@shared/lib/unitQuantity';
 import { useCreateOtherReceiptMutation, useUpdateOtherReceiptMutation } from '../api/receiptsApi';
 import type { GenericReceiptDocument, OtherReceiptLine } from '@shared/types/receipts/receipt.types';
 
-type FormLine = OtherReceiptLine & { key: string; invalidQuantity?: boolean };
+type FormLine = OtherReceiptLine & { key: string; invalidQuantity?: boolean; wholeBaseUnits?: boolean; quantityTouched?: boolean };
 type LineErrors = Partial<Record<keyof OtherReceiptLine, string>>;
+function lineQuantity(row: FormLine) {
+  const result = readDocumentDecimal(row.enteredQty, { whole: row.wholeBaseUnits });
+  return { ...result, error: result.error ?? (row.invalidQuantity ? 'Nhập số lượng hợp lệ.' : undefined) };
+}
+
 const qualities = [{ value: 'GOOD', label: 'Đạt' }, { value: 'DAMAGED', label: 'Hư hỏng' }, { value: 'PENDING', label: 'Chờ kiểm' }, { value: 'BLOCKED', label: 'Cách ly' }];
 
 function LotSelect({ row, onChange, disabled, error }: { row: FormLine; onChange: (id: string) => void; disabled: boolean; error?: string }) {
@@ -26,14 +33,17 @@ function LotSelect({ row, onChange, disabled, error }: { row: FormLine; onChange
 }
 
 // Same query args as LotSelect, so RTK Query serves the cached lot list and exposes the lot's carton size.
-function QtyCell({ row, onChange, disabled, error }: { row: FormLine; onChange: (qty: string, invalidText: boolean) => void; disabled: boolean; error?: string }) {
+function QtyCell({ row, onChange, onBlur, disabled, error }: { row: FormLine; onChange: (qty: string, invalidText: boolean) => void; onBlur: () => void; disabled: boolean; error?: string }) {
   const lots = useGetLotsQuery({ productId: row.productId, identificationStatus: 'VERIFIED', limit: 100 }, { skip: !row.productId });
   const perCarton = lots.currentData?.data.items.find(lot => lot.id === row.lotId)?.piecesPerCarton;
   return <FieldError error={error} compact>{(aria) => <CartonQtyField {...aria} label="Số lượng nhập" value={row.enteredQty} perCarton={perCarton} baseUnit={row.enteredUnit || '(thiếu ĐVT)'}
-    disabled={disabled} onChange={onChange} />}</FieldError>;
+    disabled={disabled} documentQuantity={{ whole: row.wholeBaseUnits }} onQuantityBlur={onBlur} onChange={onChange} />}</FieldError>;
 }
 
-export function OtherReceiptForm({ receipt }: { receipt?: GenericReceiptDocument }) {
+export function OtherReceiptForm({ receipt, onVersionConflict }: {
+  receipt?: GenericReceiptDocument;
+  onVersionConflict?: () => void;
+}) {
   const navigate = useNavigate();
   const [warehouseId, setWarehouseId] = useState(receipt?.header.warehouseId ?? '');
   const [reason, setReason] = useState(receipt?.header.reason ?? '');
@@ -43,8 +53,8 @@ export function OtherReceiptForm({ receipt }: { receipt?: GenericReceiptDocument
   const [productSearch, setProductSearch] = useState('');
   const [lines, setLines] = useState<FormLine[]>(() => (receipt?.lines ?? []).map((row, i) => ({
     key: row._id ?? String(i), productId: row.productId, lotId: row.lotId ?? '',
-    enteredUnit: row.enteredUnit ?? row.enteredUomCodeSnapshot ?? row.baseUnitSnapshot ?? '',
-    enteredQty: row.enteredQty, destinationLocationId: row.destinationLocationId ?? '',
+    enteredUnit: row.baseUnitSnapshot ?? row.productSpec?.baseUnit ?? row.enteredUnit ?? row.enteredUomCodeSnapshot ?? '',
+    enteredQty: parseExactDecimal(row.qtyBase ?? row.enteredQty)?.toFixed() ?? row.qtyBase ?? row.enteredQty, wholeBaseUnits: row.productSpec?.wholeBaseUnits, destinationLocationId: row.destinationLocationId ?? '',
     qualityCode: row.qualityCode as OtherReceiptLine['qualityCode'],
   })));
   const warehouseQuery = useGetWarehouseOptionsQuery();
@@ -72,9 +82,8 @@ export function OtherReceiptForm({ receipt }: { receipt?: GenericReceiptDocument
       if (!row.productId) errors.productId = 'Chọn mặt hàng.';
       if (!row.lotId) errors.lotId = 'Chọn lô.';
       if (!row.enteredUnit?.trim() || row.enteredUnit.trim().length > 60) errors.enteredUnit = 'Thiếu đơn vị nhập hợp lệ.';
-      const qtyError = quantityError(row.enteredQty, undefined, false,
-        products.find((product) => product.id === row.productId)?.wholeBaseUnits);
-      if (row.invalidQuantity || qtyError) errors.enteredQty = qtyError ?? 'Nhập số lượng hợp lệ.';
+      const qtyError = lineQuantity(row).error;
+      if (qtyError) errors.enteredQty = qtyError;
       if (!qualities.some((item) => item.value === row.qualityCode)) errors.qualityCode = 'Chọn chất lượng.';
       if (!row.destinationLocationId || (!locationQuery.isFetching && !locationQuery.isError && !locations.some(
         (loc) => loc.id === row.destinationLocationId && loc.kind === (row.qualityCode === 'GOOD' ? 'RECEIVING' : 'QUARANTINE'),
@@ -94,6 +103,7 @@ export function OtherReceiptForm({ receipt }: { receipt?: GenericReceiptDocument
     if (busy) return;
     if (!command.retry) {
       setValidated(true);
+      setLines(rows => rows.map(row => ({ ...row, quantityTouched: Boolean(lineQuantity(row).error) })));
       const { lineErrors, ...fields } = validate();
       if (Object.keys(lineErrors).length || Object.values(fields).some(Boolean)) {
         focusFirstFieldError(formRef.current);
@@ -103,12 +113,19 @@ export function OtherReceiptForm({ receipt }: { receipt?: GenericReceiptDocument
     try {
       const { data } = await command.run(() => {
         const draft = { operationKey: crypto.randomUUID(), reason: reason.trim(), note: note.trim(),
-          lines: lines.map(({ key: _key, invalidQuantity: _invalid, ...row }) => row) };
+          lines: lines.map(({ key: _key, invalidQuantity: _invalid, wholeBaseUnits: _whole, quantityTouched: _touched, ...row }) => ({
+            ...row, enteredQty: readDocumentDecimal(row.enteredQty).value!.toFixed(),
+          })) };
         return receipt ? { ...draft, id: receipt._id, expectedVersion: receipt.version } : { ...draft, warehouseId };
       }, body => ('id' in body ? update(body) : create(body)).unwrap());
       message.success('Đã lưu nháp');
       navigate(`/receipts/${encodeURIComponent(data.id)}?kind=OTHER`, { replace: true });
     } catch (error) {
+      if (commandConflict(error)) {
+        if (warehouseId) void locationQuery.refetch();
+        onVersionConflict?.();
+        message.warning('Phiếu nhập đã thay đổi. Kiểm tra lại dữ liệu trước khi lưu.');
+      }
       if (error instanceof Error) message.error(error.message);
     }
   };
@@ -138,6 +155,7 @@ export function OtherReceiptForm({ receipt }: { receipt?: GenericReceiptDocument
               productId: value,
               lotId: '',
               enteredUnit: product?.baseUom.code ?? '',
+              wholeBaseUnits: product?.wholeBaseUnits,
             });
             setProductSearch('');
           }}
@@ -162,7 +180,12 @@ export function OtherReceiptForm({ receipt }: { receipt?: GenericReceiptDocument
       title: 'Số lượng',
       key: 'qty',
       width: 230,
-      render: (_, row) => <QtyCell row={row} disabled={locked} error={errors?.lineErrors[row.key]?.enteredQty} onChange={(enteredQty, invalidQuantity) => patch(row.key, { enteredQty, invalidQuantity })} />,
+      render: (_, row) => <QtyCell row={row} disabled={locked} error={row.quantityTouched ? lineQuantity(row).error : undefined}
+        onBlur={() => patch(row.key, { quantityTouched: Boolean(lineQuantity(row).error) })}
+        onChange={(enteredQty, invalidQuantity) => {
+          const next = { ...row, enteredQty, invalidQuantity };
+          patch(row.key, { enteredQty, invalidQuantity, quantityTouched: Boolean(row.quantityTouched && lineQuantity(next).error) });
+        }} />,
     },
     {
       title: 'Chất lượng',

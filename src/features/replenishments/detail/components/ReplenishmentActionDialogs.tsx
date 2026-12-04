@@ -47,7 +47,6 @@ export interface ReplenishmentActionDialogsProps {
   onCloseApprove: () => void;
   notes: string;
   approvalNoteError?: string;
-  approvalSelectionError?: string;
   onNotesChange: (value: string) => void;
   onApprove: () => void;
 
@@ -110,7 +109,6 @@ export const ReplenishmentActionDialogs: React.FC<ReplenishmentActionDialogsProp
   onCloseApprove,
   notes,
   approvalNoteError,
-  approvalSelectionError,
   onNotesChange,
   onApprove,
   rejectOpen,
@@ -212,7 +210,6 @@ export const ReplenishmentActionDialogs: React.FC<ReplenishmentActionDialogsProp
               className="text-sm"
             />}</FieldError>
           </div>
-          <FieldError error={approvalSelectionError} />
           {detailData && (
             <ReplenishmentActionAssessment
               disabled={actionUncertain}
