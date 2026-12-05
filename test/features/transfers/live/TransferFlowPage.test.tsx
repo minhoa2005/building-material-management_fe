@@ -2,6 +2,13 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { TransferFlowPage } from '@features/transfers/live/TransferFlowPage';
+vi.mock('@features/warehouse-stock/api', () => ({
+  useWarehouseDetailQuery: () => ({currentData:{layout3dApplied:{zones:[]},locations:mocks.locations}}),
+}));
+vi.mock('@features/warehouse-3d/Scene', () => ({
+  Scene: ({onSelectSlot}:{onSelectSlot:(zone:string,slot:string,id:string)=>void}) =>
+    <button onClick={()=>onSelectSlot('zone','slot','rack')}>Ô kệ trên sơ đồ</button>,
+}));
 vi.mock('@shared/components/ExcelExportButton', async () => {
   const { Button } = await import('@shared/ui');
   return { ExcelExportButton: () => null, ExcelDocumentExportButton: () => <Button>Xuất Excel</Button> };
@@ -68,10 +75,10 @@ beforeEach(() => {
 afterEach(cleanup);
 
 it('labels request and operational quantities with their own units and places date below destination', () => {
-  mocks.transfer={...defaultTransfer,status:'PENDING_APPROVAL',createdAt:'2026-11-17T03:00:00Z',reason:'Bổ sung hàng',lines:[{id:'line',lineNo:1,productId:'p',productName:'Gạch',enteredUnit:'Thùng',enteredQty:'2',baseUnit:'Viên',qtyBase:'8',approvedQtyBase:'8',sourceLocations:[{sourceBalanceId:'a',locationCode:'A-01',qtyBase:'3'},{sourceBalanceId:'b',locationCode:'B-02',qtyBase:'5'}]}],
+  mocks.transfer={...defaultTransfer,status:'PENDING_APPROVAL',createdAt:'2026-11-17T03:00:00Z',reason:'Bổ sung hàng',lines:[{id:'line',lineNo:1,productId:'p',productName:'Gạch',enteredUnit:'Hộp',enteredQty:'2',baseUnit:'Viên',qtyBase:'8',approvedQtyBase:'8',sourceLocations:[{sourceBalanceId:'a',locationCode:'A-01',qtyBase:'3'},{sourceBalanceId:'b',locationCode:'B-02',qtyBase:'5'}]}],
     lineProgress:[{lineId:'line',dispatchedQtyBase:'4',receivedGoodQtyBase:'4',receivedDamagedQtyBase:'0',transitQtyBase:'0'}]};
   render(<MemoryRouter initialEntries={['/transfers/one']}><Routes><Route path="/transfers/:id" element={<TransferFlowPage />} /></Routes></MemoryRouter>);
-  expect(screen.getByText('2 Thùng')).toBeInTheDocument();
+  expect(screen.getByText('2 Hộp')).toBeInTheDocument();
   expect(screen.getByText('8 Viên')).toBeInTheDocument();
   expect(screen.getByRole('list', { name: 'Vị trí lấy hàng' })).toHaveTextContent('A-01, 3 ViênB-02, 5 Viên');
   expect(screen.getAllByText('4 Viên')).toHaveLength(2);
@@ -79,20 +86,20 @@ it('labels request and operational quantities with their own units and places da
   expect(Array.from(screen.getByText('Ngày tạo').closest('dl')!.querySelectorAll('dt')).map(node=>node.textContent)).toEqual(['Kho nguồn','Kho đích','Lý do chuyển','Ngày tạo']);
 });
 
-const pending = { ...defaultTransfer, status: 'PENDING_APPROVAL', lines: [{ id: 'line', lineNo: 1, productId: 'p', productName: 'Gạch', enteredUnit: 'Thùng', enteredQty: '30', baseUnit: 'Viên', baseUnitsPerUnit: '6', qtyBase: '180', approvedQtyBase: null }] };
+const pending = { ...defaultTransfer, status: 'PENDING_APPROVAL', lines: [{ id: 'line', lineNo: 1, productId: 'p', productName: 'Gạch', enteredUnit: 'Hộp', enteredQty: '30', baseUnit: 'Viên', baseUnitsPerUnit: '6', qtyBase: '180', approvedQtyBase: null }] };
 const renderDetail = () => render(<MemoryRouter initialEntries={['/transfers/one']}><Routes><Route path="/transfers/:id" element={<TransferFlowPage />} /></Routes></MemoryRouter>);
 
 it('reviews in the item table: Duyệt warns until the approved quantity is entered, then approves', async () => {
   mocks.transfer = pending;
   renderDetail();
-  expect(screen.getByText('30 Thùng')).toBeInTheDocument();
+  expect(screen.getByText('30 Hộp')).toBeInTheDocument();
   expect(screen.getByText('180 Viên')).toBeInTheDocument();
   expect(screen.queryByRole('heading', { name: 'Duyệt yêu cầu' })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: /Duyệt/ }));
   expect(await screen.findByText('Nhập số lượng duyệt cho Gạch trước khi duyệt.')).toBeInTheDocument();
   expect(mocks.review).not.toHaveBeenCalled();
   expect(screen.queryByLabelText(/Lượng duyệt Gạch - số Viên lẻ/)).not.toBeInTheDocument();
-  fireEvent.change(screen.getByLabelText('Lượng duyệt Gạch - số Thùng'), { target: { value: '20' } });
+  fireEvent.change(screen.getByLabelText('Lượng duyệt Gạch - số Hộp'), { target: { value: '20' } });
   fireEvent.click(screen.getByRole('button', { name: /Duyệt/ }));
   await waitFor(() => expect(mocks.review).toHaveBeenCalledWith({ id: 'one', body: expect.objectContaining({ decision: 'APPROVE', lines: [{ lineId: 'line', approvedQtyBase: '120' }] }) }));
 });
@@ -102,14 +109,14 @@ it('shows source availability in cartons and warns in cartons when the approval 
   const check = (free: string) => [{ lineId: 'line', sourceFreeQtyBase: free, destinationQtyBase: '0', sourceLots: [] }];
   mocks.transfer = { ...pending, stockCheck: check('186') };
   const view = renderDetail();
-  expect(screen.getByText('Khả dụng kho nguồn: 31 Thùng')).toBeInTheDocument();
+  expect(screen.getByText('Khả dụng kho nguồn: 31 Hộp')).toBeInTheDocument();
   view.unmount();
   mocks.transfer = { ...pending, stockCheck: check('100') };
   renderDetail();
-  expect(screen.getByText('Khả dụng kho nguồn: 16 Thùng + 4 Viên')).toBeInTheDocument();
-  fireEvent.change(screen.getByLabelText('Lượng duyệt Gạch - số Thùng'), { target: { value: '17' } });
+  expect(screen.getByText('Khả dụng kho nguồn: 16 Hộp + 4 Viên')).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Lượng duyệt Gạch - số Hộp'), { target: { value: '17' } });
   fireEvent.click(screen.getByRole('button', { name: /Duyệt/ }));
-  expect(await screen.findByText('Gạch chỉ còn 16 Thùng + 4 Viên khả dụng tại kho nguồn.')).toBeInTheDocument();
+  expect(await screen.findByText('Gạch chỉ còn 16 Hộp + 4 Viên khả dụng tại kho nguồn.')).toBeInTheDocument();
   expect(mocks.review).not.toHaveBeenCalled();
 });
 
@@ -130,9 +137,9 @@ it('shows progress quantities as packs with pieces underneath', () => {
   mocks.transfer = { ...pending, status: 'APPROVED', lines: [{ ...pending.lines[0], approvedQtyBase: '120' }],
     lineProgress: [{ lineId: 'line', dispatchedQtyBase: '60', receivedGoodQtyBase: '0', receivedDamagedQtyBase: '0', transitQtyBase: '60', unresolvedQtyBase: '0' }] };
   renderDetail();
-  expect(screen.getByText('20 Thùng')).toBeInTheDocument();
+  expect(screen.getByText('20 Hộp')).toBeInTheDocument();
   expect(screen.getByText('120 Viên')).toBeInTheDocument();
-  expect(screen.getAllByText('10 Thùng')).toHaveLength(2);
+  expect(screen.getAllByText('10 Hộp')).toHaveLength(2);
   expect(screen.getAllByText('60 Viên')).toHaveLength(2);
 });
 
@@ -238,14 +245,14 @@ it('confirms the real picked quantity in the handover dialog and sends the chang
   fireEvent.change(within(dialog).getByLabelText('Người lấy hàng & bàn giao'), { target: { value: 'Nguyễn Văn An' } });
   fireEvent.change(within(dialog).getByLabelText('Biển số xe'), { target: { value: '29C-123.45' } });
   fireEvent.change(within(dialog).getByLabelText('Số điện thoại'), { target: { value: '0912345678' } });
-  fireEvent.change(within(dialog).getByLabelText('Lấy ở ô A-01 (Thùng)'), { target: { value: '29' } });
+  fireEvent.change(within(dialog).getByLabelText('Lấy ở ô A-01 (Hộp)'), { target: { value: '29' } });
   fireEvent.click(within(dialog).getByRole('button', { name: /^Xác nhận$/ }));
   expect(await within(dialog).findByText('Nhập lý do lấy thiếu.')).toBeInTheDocument();
   expect(mocks.confirmTask).not.toHaveBeenCalled();
-  fireEvent.change(within(dialog).getByLabelText('Lý do lấy thiếu'), { target: { value: 'Vỡ 1 thùng' } });
+  fireEvent.change(within(dialog).getByLabelText('Lý do lấy thiếu'), { target: { value: 'Vỡ 1 hộp' } });
   fireEvent.click(within(dialog).getByRole('button', { name: /^Xác nhận$/ }));
   await waitFor(() => expect(mocks.confirmTask).toHaveBeenCalledWith({ id: 'TO-1', body: expect.objectContaining({
-    expectedVersion: 4, recipientName: 'Nguyễn Văn An', shortReason: 'Vỡ 1 thùng',
+    expectedVersion: 4, recipientName: 'Nguyễn Văn An', shortReason: 'Vỡ 1 hộp',
     allocations: [{ requestLineId: 'line', sourceBalanceId: 'b1', qtyBase: '174' }] }) }));
 });
 
@@ -301,8 +308,8 @@ it('shows dispatch and receipt lines in the documents panel in cartons, not piec
   renderDetail();
   fireEvent.click(screen.getByRole('button', { name: /Đơn phiếu/ }));
   const panel = await screen.findByRole('dialog');
-  expect(within(panel).getAllByText('19 Thùng')).toHaveLength(2);
-  expect(within(panel).getByText('11 Thùng')).toBeInTheDocument();
+  expect(within(panel).getAllByText('19 Hộp')).toHaveLength(2);
+  expect(within(panel).getByText('11 Hộp')).toBeInTheDocument();
   expect(within(panel).queryByText(/114 Viên/)).not.toBeInTheDocument();
 });
 
@@ -347,7 +354,7 @@ it('shows a received transfer as "Đã nhập kho" and puts the merged lot row a
   expect(screen.queryByRole('button', { name: /Nhận hàng/ })).not.toBeInTheDocument();
   // Two receipt lines of the same product, lot and receiving bin are one row: 114 + 66 pieces = 30 cartons.
   expect(within(dialog).getAllByText('L-01')).toHaveLength(1);
-  expect(within(dialog).getByText('30 Thùng')).toBeInTheDocument();
+  expect(within(dialog).getByText('30 Hộp')).toBeInTheDocument();
   fireEvent.click(within(dialog).getByRole('button', { name: /Xác nhận cất hàng/ }));
   expect(await within(dialog).findByText('Chọn vị trí cất cho Gạch.')).toBeInTheDocument();
   expect(mocks.confirmTask).not.toHaveBeenCalled();
@@ -365,14 +372,14 @@ it('splits one putaway row across two bins in cartons and checks the total', asy
   fireEvent.click(within(dialog).getByRole('button', { name: /Chia thêm vị trí/ }));
   await pick(dialog, 'Vị trí cất Gạch 1', 'S-01');
   await pick(dialog, 'Vị trí cất Gạch 2', 'S-02');
-  fireEvent.change(within(dialog).getByLabelText('SL cất Gạch 1 - số Thùng'), { target: { value: '20' } });
-  fireEvent.change(within(dialog).getByLabelText('SL cất Gạch 2 - số Thùng'), { target: { value: '5' } });
-  expect(within(dialog).getByText('Còn 5 Thùng chưa chia')).toBeInTheDocument();
+  fireEvent.change(within(dialog).getByLabelText('SL cất Gạch 1 - số Hộp'), { target: { value: '20' } });
+  fireEvent.change(within(dialog).getByLabelText('SL cất Gạch 2 - số Hộp'), { target: { value: '5' } });
+  expect(within(dialog).getByText('Còn 5 Hộp chưa chia')).toBeInTheDocument();
   fireEvent.click(within(dialog).getByRole('button', { name: /Xác nhận cất hàng/ }));
-  expect(await within(dialog).findByText('Gạch, Tổng số lượng cất phải bằng 30 Thùng.')).toBeInTheDocument();
+  expect(await within(dialog).findByText('Gạch, Tổng số lượng cất phải bằng 30 Hộp.')).toBeInTheDocument();
   expect(mocks.confirmTask).not.toHaveBeenCalled();
 
-  fireEvent.change(within(dialog).getByLabelText('SL cất Gạch 2 - số Thùng'), { target: { value: '10' } });
+  fireEvent.change(within(dialog).getByLabelText('SL cất Gạch 2 - số Hộp'), { target: { value: '10' } });
   fireEvent.click(within(dialog).getByRole('button', { name: /Xác nhận cất hàng/ }));
   // 20 cartons (120) fill line r1 (114) and 6 pieces of r2; the other 10 cartons (60) finish r2.
   await waitFor(() => expect(mocks.confirmTask).toHaveBeenCalledWith(expect.objectContaining({
@@ -387,4 +394,24 @@ it('hides the current-step box once the transfer is completed', () => {
   renderDetail();
   expect(screen.queryByText(/Bước hiện tại/)).not.toBeInTheDocument();
   expect(screen.queryByText(/Đã hoàn thành, Xem chứng từ/)).not.toBeInTheDocument();
+});
+
+it('shows a 1 mm putaway deficit once and accepts the matching server warning', async () => {
+  mocks.transfer = receivedTransfer();
+  mocks.locations = [{ id: 'rack', code: 'K04-T01-O01', warehouseId:'dst', locationType:'STORAGE', isActive:true,
+    usableLengthMm:'1400', usableWidthMm:'1400', rack:{heightMm:'369', liftMm:'120'} }];
+  mocks.putawayTask = { id:'TO-PUT', documentNo:'TO-PUT', status:'OPEN', version:2, warehouseId:'dst', requestStatus:'APPROVED',
+    lines:[{...putawayLine('r1','48'),stacking:{cartonsPerLayer:4,maxLayers:2,lengthMm:'1240',widthMm:'1240',baseHeightMm:'150',layerHeightMm:'50'}}] };
+  mocks.confirmTask.mockReturnValueOnce({unwrap:async () => {throw {status:400,data:{code:'RACK_FIT_WARNING',
+    message:'Ô K04-T01-O01: pallet 1240 × 1240 × 250 mm; ô 1400 × 1400 mm, cao khả dụng 249 mm sau khi trừ khoảng nâng.',details:{token:'checked'}}};}});
+  renderDetail();
+  fireEvent.click(screen.getByRole('button',{name:/Cất hàng/}));
+  const dialog = await screen.findByRole('dialog');
+  expect(screen.queryByText('Ô kệ trên sơ đồ')).not.toBeInTheDocument();
+  fireEvent.click(within(dialog).getByRole('button',{name:'Chọn vị trí bằng bản đồ 3D'}));
+  fireEvent.click(await screen.findByRole('button',{name:'Ô kệ trên sơ đồ'}));
+  await waitFor(()=>expect(screen.queryByText('Ô kệ trên sơ đồ')).not.toBeInTheDocument());
+  expect(within(dialog).getAllByText(/thiếu 1 mm khoảng nâng/)).toHaveLength(1);
+  fireEvent.click(within(dialog).getByRole('button',{name:'Bỏ qua cảnh báo và cất hàng'}));
+  await waitFor(()=>expect(mocks.confirmTask).toHaveBeenCalledWith(expect.objectContaining({body:expect.objectContaining({acceptedRackFit:'checked'})})));
 });

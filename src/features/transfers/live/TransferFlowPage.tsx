@@ -1,3 +1,4 @@
+import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
@@ -68,7 +69,7 @@ const errorText = (error: unknown) => {
   return 'Không thực hiện được thao tác. Hãy tải lại dữ liệu và thử lại.';
 };
 
-// Every quantity on this page is shown in base units, with the entered pack unit in brackets (e.g. 120 Viên (10 Thùng)).
+// Every quantity on this page is shown in base units, with the entered pack unit in brackets (e.g. 120 Viên (10 Hộp)).
 const baseQuantity = (value: string | null | undefined, line: TransferLine) => {
   if (value == null) return '—';
   const base = `${value} ${line.baseUnit || (line.baseUnitsPerUnit === '1' && line.enteredUnit) || 'đơn vị gốc'}`;
@@ -103,6 +104,8 @@ function getTransferStep(transfer: TransferDetail): { current: number; status: '
 }
 
 export function TransferFlowPage() {
+  const {name: packagingName} = usePackagingUnit();
+
   const navigate = useNavigate();
   const { id } = useParams();
   const canCreate = useHasPermission('stock_transfer:create');
@@ -344,7 +347,7 @@ export function TransferFlowPage() {
       dataIndex: 'qtyBase',
       key: 'qtyBase',
       align: 'right',
-      // The amount as requested (e.g. 30 Thùng) leads; the base quantity sits underneath (30/11/2026).
+      // The amount as requested (e.g. 30 Hộp) leads; the base quantity sits underneath (30/11/2026).
       render: (val: string, line) => {
         const packed = line.enteredUnit && line.enteredQty && line.enteredUnit !== lineBaseUnit(line);
         return (
@@ -363,7 +366,7 @@ export function TransferFlowPage() {
       render: (val: string | null, line) => reviewing
         ? <ApprovalQtyCell transfer={transfer} line={line} edits={approvedEdits} onChange={setApprovedEdits} disabled={commandBusy}
             invalid={approveTried && !approvedFor(line, approvedEdits)} />
-        : stackedQuantity(val, line, 'tabular-nums text-text-main'),
+        : stackedQuantity(val, line, 'tabular-nums text-text-main', undefined, packagingName),
     },
     {
       title: 'Đã xuất',
@@ -371,7 +374,7 @@ export function TransferFlowPage() {
       align: 'right',
       render: (_val, line) => {
         const progress = transfer.lineProgress?.find((p) => p.lineId === line.id);
-        return stackedQuantity(progress?.dispatchedQtyBase, line, 'tabular-nums font-semibold text-text-main');
+        return stackedQuantity(progress?.dispatchedQtyBase, line, 'tabular-nums font-semibold text-text-main', undefined, packagingName);
       },
     },
     ...([
@@ -382,7 +385,7 @@ export function TransferFlowPage() {
             render: (_val: unknown, line: TransferLine) => {
               const progress = transfer.lineProgress?.find((p) => p.lineId === line.id);
               return (
-                stackedQuantity(progress?.receivedGoodQtyBase, line, 'tabular-nums font-medium text-text-main')
+                stackedQuantity(progress?.receivedGoodQtyBase, line, 'tabular-nums font-medium text-text-main', undefined, packagingName)
               );
             },
           },
@@ -393,7 +396,7 @@ export function TransferFlowPage() {
             render: (_val: unknown, line: TransferLine) => {
               const progress = transfer.lineProgress?.find((p) => p.lineId === line.id);
               return (
-                stackedQuantity(progress?.receivedDamagedQtyBase, line, 'tabular-nums text-text-danger')
+                stackedQuantity(progress?.receivedDamagedQtyBase, line, 'tabular-nums text-text-danger', undefined, packagingName)
               );
             },
           },
@@ -406,7 +409,7 @@ export function TransferFlowPage() {
             align: 'right' as const,
             render: (_val: unknown, line: TransferLine) => {
               const progress = transfer.lineProgress?.find((p) => p.lineId === line.id);
-              return stackedQuantity(progress?.writtenOffQtyBase ?? '0', line, 'tabular-nums text-text-danger');
+              return stackedQuantity(progress?.writtenOffQtyBase ?? '0', line, 'tabular-nums text-text-danger', undefined, packagingName);
             },
           },
         ]
@@ -417,7 +420,7 @@ export function TransferFlowPage() {
       align: 'right',
       render: (_val, line) => {
         const progress = transfer.lineProgress?.find((p) => p.lineId === line.id);
-        return stackedQuantity(progress?.transitQtyBase, line, 'tabular-nums');
+        return stackedQuantity(progress?.transitQtyBase, line, 'tabular-nums', undefined, packagingName);
       },
     },
     ...(hasUnresolvedDifference
@@ -428,7 +431,7 @@ export function TransferFlowPage() {
             align: 'right' as const,
             render: (_val: unknown, line: TransferLine) => {
               const progress = transfer.lineProgress?.find((p) => p.lineId === line.id);
-              return stackedQuantity(progress?.unresolvedQtyBase, line, 'tabular-nums font-semibold text-text-main');
+              return stackedQuantity(progress?.unresolvedQtyBase, line, 'tabular-nums font-semibold text-text-main', undefined, packagingName);
             },
           },
         ]
@@ -778,7 +781,7 @@ export function TransferFlowPage() {
                 <Button htmlType="button" variant="danger-outline" className="ml-auto" disabled={commandBusy} leftIcon={<CloseCircleOutlined aria-hidden="true" />}
                   onClick={() => setCancellingDispatch(document)}>Hủy đơn</Button>
               )}</div>
-            <ul className="m-0 list-none space-y-2 p-0">{document.lines.map(line => <li key={line.id} className="flex flex-wrap justify-between gap-2 text-sm"><span>{line.productName}</span><strong className="tabular-nums">{packText(line.qtyBase, requestLineOf(line))}{line.qualityCode === 'DAMAGED' ? ', Hàng hỏng' : ''}</strong></li>)}</ul>
+            <ul className="m-0 list-none space-y-2 p-0">{document.lines.map(line => <li key={line.id} className="flex flex-wrap justify-between gap-2 text-sm"><span>{line.productName}</span><strong className="tabular-nums">{packText(line.qtyBase, requestLineOf(line), undefined, packagingName)}{line.qualityCode === 'DAMAGED' ? ', Hàng hỏng' : ''}</strong></li>)}</ul>
           </SectionCard>)}
         </div>
       </Dialog>

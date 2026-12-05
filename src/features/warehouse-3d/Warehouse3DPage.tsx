@@ -1,3 +1,4 @@
+import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeftOutlined, CheckCircleOutlined, CloseOutlined, SaveOutlined, UndoOutlined } from '@ant-design/icons';
@@ -54,6 +55,8 @@ function Editor({
   warehouse: Warehouse & { locations: Location[]; layout3d?: Layout; layout3dApplied?: Layout; layout3dAppliedAt?: string };
   refreshWarehouse: () => Promise<unknown>;
 }) {
+  const {name: packagingName} = usePackagingUnit();
+
   const navigate = useNavigate();
   const editable = useHasPermission('warehouse_location:update');
   const canCreateLocation = useHasPermission('warehouse_location:create');
@@ -655,7 +658,7 @@ function Editor({
               </select></label>
               <p>Kệ {rackLocation.rack.code} · Tầng {rackLocation.rack.level} · Ô {rackLocation.rack.bay}</p>
               <p>{rackLocation.usableLengthMm} × {rackLocation.usableWidthMm} × {rackLocation.rack.heightMm} mm</p>
-              <p>{rackLocation.contents ? `Lô ${rackLocation.contents.lot} · ${rackLocation.contents.cartons} thùng nguyên` : 'Ô trống'}</p>
+              <p>{rackLocation.contents ? `Lô ${rackLocation.contents.lot} · ${rackLocation.contents.cartons} ${packagingName.toLocaleLowerCase('vi')} nguyên` : 'Ô trống'}</p>
             </section>}
             {selectedSlots.length > 1 && (
               <section className="design-multi" aria-label="Các ô đang chọn">

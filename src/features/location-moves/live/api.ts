@@ -95,7 +95,7 @@ export type LocationMoveOptions = {
       openQtyBase: string;
       looseQtyBase: string;
     };
-    units: { unit: string; basePerUnit: string; isCarton: boolean }[];
+    units: { unit: string; name?:string; basePerUnit: string; isCarton: boolean }[];
   }[];
 };
 export type LocationMoveFormLine = {

@@ -1,3 +1,4 @@
+import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { MeasuredLoadFields, type MeasuredLoad } from '@shared/components/MeasuredLoadFields';
 import { useState } from 'react';
 import { ArrowRightOutlined, CheckCircleOutlined, CloseCircleOutlined } from '@ant-design/icons';
@@ -7,8 +8,8 @@ import { formatQuantity } from '@shared/lib/format';
 import { useRetryableCommand } from '@shared/hooks/useRetryableCommand';
 import { useConfirmLiveLocationMoveMutation, useCancelLiveLocationMoveMutation, type LocationMoveDetail } from './api';
 
-const lineLabel = (line: LocationMoveDetail['lines'][number]) =>
-  `${line.productName}${line.packagingState==='SEALED'?', Thùng nguyên':line.packagingState==='LOOSE'?', Hàng rời':''}, Lô ${line.lot?.manufacturerLot || '—'}, ${line.fromLocationLabel} → ${line.toLocationLabel}`;
+const lineLabel = (line: LocationMoveDetail['lines'][number], packagingName:string) =>
+  `${line.productName}${line.packagingState==='SEALED'?`, ${packagingName} nguyên`:line.packagingState==='LOOSE'?', Hàng rời':''}, Lô ${line.lot?.manufacturerLot || '—'}, ${line.fromLocationLabel} → ${line.toLocationLabel}`;
 
 export function MoveActions({
   doc,
@@ -25,6 +26,8 @@ export function MoveActions({
   open?: boolean;
   onClose?: () => void;
 }) {
+  const {name: packagingName} = usePackagingUnit();
+
   const [loads,setLoads]=useState<Record<string,MeasuredLoad | undefined>>({});
   const [quantities, setQuantities] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -65,7 +68,7 @@ export function MoveActions({
       if (value && (!/^\d{1,14}$/.test(value) || BigInt(value) <= 0n || BigInt(value) > BigInt(line.remainingQtyBase))) {
         next[line.id] = `Nhập số nguyên lớn hơn 0, tối đa ${line.remainingQtyBase} ${line.baseUnit}.`;
       } else if(value&&line.packagingState==='SEALED'&&line.perCarton&&/^[1-9]\d*$/.test(line.perCarton)&&BigInt(value)%BigInt(line.perCarton)!==0n){
-        next[line.id]='Phần thùng nguyên phải chuyển đủ số viên mỗi thùng.';
+        next[line.id]=`Phần ${packagingName.toLocaleLowerCase('vi')} nguyên phải chuyển đủ số viên mỗi ${packagingName.toLocaleLowerCase('vi')}.`;
       }
     }
     if (!remaining.length) return;
@@ -116,12 +119,12 @@ export function MoveActions({
           className="m-0 min-w-0 space-y-3 rounded-md border border-border-divider bg-bg-surface/50 p-4"
           aria-describedby={errors[line.id] ? `move-error-${line.id}` : undefined}
         >
-          <legend className="sr-only">{lineLabel(line)}</legend>
+          <legend className="sr-only">{lineLabel(line, packagingName)}</legend>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-semibold text-text-main">{line.productName}</span>
               <Tag className="m-0">Lô {line.lot?.manufacturerLot || '—'}</Tag>
-              {line.packagingState&&<Tag className="m-0">{line.packagingState==='SEALED'?'Thùng nguyên':'Hàng rời'}</Tag>}
+              {line.packagingState&&<Tag className="m-0">{line.packagingState==='SEALED'?`${packagingName} nguyên`:'Hàng rời'}</Tag>}
             </div>
             <div className="inline-flex flex-wrap items-center gap-2">
               <Tag className="m-0 font-semibold">{line.fromLocationLabel}</Tag>
@@ -217,7 +220,7 @@ export function MoveActions({
           <div className="space-y-1">
             {remaining.map((line) => (
               <p key={line.id} className="m-0 text-sm text-text-secondary">
-                {lineLabel(line)}: hủy {line.remainingQtyBase} {line.baseUnit}
+                {lineLabel(line, packagingName)}: hủy {line.remainingQtyBase} {line.baseUnit}
               </p>
             ))}
           </div>

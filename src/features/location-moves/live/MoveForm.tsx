@@ -1,3 +1,4 @@
+import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { fitsSlot, slotSizeWarning } from '@shared/lib/rackFit';
 import { lazy, Suspense, useState, type FormEvent } from 'react';
 import {
@@ -67,6 +68,8 @@ export function MoveForm({
   onDone: (id: string) => void;
   onClose: () => void;
 }) {
+  const {name: packagingName} = usePackagingUnit();
+
   const [warehouse, setWarehouse] = useState(initial?.warehouseId ?? prefill?.warehouseId ?? '');
   const [source, setSource] = useState(initial?.lines[0]?.fromLocationId ?? prefill?.fromLocationId ?? '');
   const [destination, setDestination] = useState(initial?.lines[0]?.toLocationId ?? '');
@@ -200,10 +203,10 @@ export function MoveForm({
         if(choice.unit===MIXED_UNIT){
           const cartons=choice.cartons?.trim()||'0',loose=choice.loose?.trim()||'0';
           if(!balance?.packaging||!/^\d{1,14}$/.test(cartons)||!/^\d{1,14}$/.test(loose)||!(/^[1-9]\d*$/.test(balance.piecesPerCarton))){
-            throw Error('Nhập số thùng nguyên và viên rời bằng số nguyên không âm; cần đủ dữ liệu đóng gói.');
+            throw Error(`Nhập số ${packagingName.toLocaleLowerCase('vi')} nguyên và viên rời bằng số nguyên không âm; cần đủ dữ liệu đóng gói.`);
           }
-          if(BigInt(cartons)+BigInt(loose)===0n)throw Error(`${balance.productSku}: nhập ít nhất một thùng hoặc một viên rời.`);
-          if(BigInt(cartons)>BigInt(balance.packaging.sealedCartons))throw Error(`${balance.productSku}: số thùng chuyển vượt số thùng nguyên tại nguồn.`);
+          if(BigInt(cartons)+BigInt(loose)===0n)throw Error(`${balance.productSku}: nhập ít nhất một ${packagingName.toLocaleLowerCase('vi')} hoặc một viên rời.`);
+          if(BigInt(cartons)>BigInt(balance.packaging.sealedCartons))throw Error(`${balance.productSku}: số ${packagingName.toLocaleLowerCase('vi')} chuyển vượt số ${packagingName.toLocaleLowerCase('vi')} nguyên tại nguồn.`);
           if(BigInt(loose)>BigInt(balance.packaging.looseQtyBase))throw Error(`${balance.productSku}: số viên rời chuyển vượt hàng rời tại nguồn.`);
           const common={sourceBalanceId:id,sourceBalanceVersion:balance.version,toLocationId:destination,enteredUnit:balance.baseUnit};
           const parts:LocationMoveFormLine[]=[];
@@ -216,14 +219,14 @@ export function MoveForm({
           throw Error(`Vui lòng nhập số lượng chuyển cho mã hàng ${balance?.productSku || id}.`);
         }
         if (!balance || !unit || !/^[1-9]\d*$/.test(choice.quantity)) {
-          throw Error(`${balance?.productSku ? `${balance.productSku}: ` : ''}Số thùng hoặc viên phải là số nguyên dương.`);
+          throw Error(`${balance?.productSku ? `${balance.productSku}: ` : ''}Số ${packagingName.toLocaleLowerCase('vi')} hoặc viên phải là số nguyên dương.`);
         }
         const base = BigInt(choice.quantity) * BigInt(unit.basePerUnit);
         if (base > BigInt(balance.qtyBase)) {
           throw Error(`Lượng chuyển ${balance.productSku} vượt tồn tại vị trí nguồn.`);
         }
         if (balance.sealedOnly && base % BigInt(balance.piecesPerCarton) !== 0n) {
-          throw Error(`${balance.productSku}: chỉ chuyển nguyên thùng, không tách viên khỏi thùng.`);
+          throw Error(`${balance.productSku}: chỉ chuyển nguyên ${packagingName.toLocaleLowerCase('vi')}, không tách viên khỏi ${packagingName.toLocaleLowerCase('vi')}.`);
         }
         return [{
           sourceBalanceId: id,
@@ -233,7 +236,7 @@ export function MoveForm({
           enteredQty: choice.quantity,
         }];
       });
-      if(lines.length>100)throw Error('Một lệnh tối đa 100 phần hàng; hãy chia nhỏ số dòng thùng nguyên và hàng rời.');
+      if(lines.length>100)throw Error(`Một lệnh tối đa 100 phần hàng; hãy chia nhỏ số dòng ${packagingName.toLocaleLowerCase('vi')} nguyên và hàng rời.`);
       const payload = {
         idempotencyKey: crypto.randomUUID(),
         reason: reason.trim(),
@@ -328,11 +331,11 @@ export function MoveForm({
             {row.qtyBase} {row.baseUnit}
           </div>
           <div className="text-xs text-text-secondary">
-            {row.piecesPerCarton} {row.baseUnit}/thùng
+            {row.piecesPerCarton} {row.baseUnit}/{packagingName.toLocaleLowerCase('vi')}
           </div>
           {row.packaging ? <dl className="m-0 mt-2 space-y-1 text-sm text-text-secondary">
-            <div><dt className="inline">Thùng nguyên: </dt><dd className="m-0 inline">{row.packaging.sealedCartons} thùng</dd></div>
-            <div><dt className="inline">Trong thùng mở: </dt><dd className="m-0 inline">{row.packaging.openQtyBase} {row.baseUnit}</dd></div>
+            <div><dt className="inline">{packagingName} nguyên: </dt><dd className="m-0 inline">{row.packaging.sealedCartons} {packagingName.toLocaleLowerCase('vi')}</dd></div>
+            <div><dt className="inline">Trong {packagingName.toLocaleLowerCase('vi')} mở: </dt><dd className="m-0 inline">{row.packaging.openQtyBase} {row.baseUnit}</dd></div>
             <div><dt className="inline">Hàng rời: </dt><dd className="m-0 inline">{row.packaging.looseQtyBase} {row.baseUnit}</dd></div>
           </dl> : <div className="mt-2 text-sm text-text-secondary">Chưa đủ dữ liệu đóng gói</div>}
         </div>
@@ -360,8 +363,8 @@ export function MoveForm({
             }
             options={[...row.units.map((u) => ({
               value: u.unit,
-              label: u.isCarton ? 'Thùng' : u.unit,
-            })),...(row.packaging?[{value:MIXED_UNIT,label:'Thùng nguyên + viên rời'}]:[])]}
+              label: u.name || u.unit,
+            })),...(row.packaging?[{value:MIXED_UNIT,label:`${packagingName} nguyên + viên rời`}]:[])]}
           />
         );
       },
@@ -376,7 +379,7 @@ export function MoveForm({
           const valid=/^\d*$/.test(choice.cartons??'')&&/^\d*$/.test(choice.loose??'')&&/^[1-9]\d*$/.test(row.piecesPerCarton);
           const total=valid?String(BigInt(choice.cartons||'0')*BigInt(row.piecesPerCarton)+BigInt(choice.loose||'0')):'—';
           return <div className="min-w-40 space-y-2">
-            <Input aria-label={`Thùng nguyên ${row.id}`} inputMode="numeric" placeholder="0" suffix="Thùng" disabled={formDisabled} value={choice.cartons??''} onChange={event=>{if(/^\d*$/.test(event.target.value))setSelected(prev=>({...prev,[row.id]:{...choice,cartons:event.target.value}}));}}/>
+            <Input aria-label={`${packagingName} nguyên ${row.id}`} inputMode="numeric" placeholder="0" suffix={packagingName} disabled={formDisabled} value={choice.cartons??''} onChange={event=>{if(/^\d*$/.test(event.target.value))setSelected(prev=>({...prev,[row.id]:{...choice,cartons:event.target.value}}));}}/>
             <Input aria-label={`Viên rời ${row.id}`} inputMode="numeric" placeholder="0" suffix={`${row.baseUnit} rời`} disabled={formDisabled} value={choice.loose??''} onChange={event=>{if(/^\d*$/.test(event.target.value))setSelected(prev=>({...prev,[row.id]:{...choice,loose:event.target.value}}));}}/>
             <div className="text-sm text-text-secondary tabular-nums">Tổng: {total} {row.baseUnit}</div>
           </div>;
@@ -492,11 +495,11 @@ export function MoveForm({
                 onChange={(value) => setDestination((value as string) ?? '')}
                 options={locations.filter(slot => destinationFits(slot, true)).map(slot => {
                   const option = locationOption(slot);
-                  return destinationFits(slot) ? option : {...option, label: option.label + " · Có thể không vừa pallet"};
+                  return (slot.id===destination || destinationFits(slot)) ? option : {...option, label: option.label + " · Có thể không vừa pallet"};
                 })}
               />
               <Button htmlType="button" variant="link" disabled={formDisabled || !source || query.isFetching} onClick={()=>setMapField('destination')}>Chọn vị trí đích bằng bản đồ</Button>
-              {warningFor(destination) && <Alert type="warning" title={warningFor(destination)} showIcon/>}
+              {!mapField && warningFor(destination) && <Alert type="warning" title={warningFor(destination)} showIcon/>}
             </div>
           </div>
 
@@ -511,7 +514,7 @@ export function MoveForm({
               <div>
                 <h3 className="m-0 text-sm font-semibold text-text-main">Bước 2, Chọn gạch & số lượng cần chuyển</h3>
                 <p className="m-0 mt-0.5 text-xs text-text-secondary">
-                  Tick chọn dòng hàng cần chuyển (ưu tiên chuyển nguyên thùng).
+                  Tick chọn dòng hàng cần chuyển (ưu tiên chuyển nguyên {packagingName.toLocaleLowerCase('vi')}).
                 </p>
               </div>
               <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">

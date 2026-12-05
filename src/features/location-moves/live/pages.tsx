@@ -1,3 +1,5 @@
+import { formatCartons } from '@shared/components/CartonQtyInput';
+import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
@@ -92,6 +94,8 @@ export function LiveLocationMovesListPage() {
 }
 
 export function LiveLocationMoveDetailPage() {
+  const {name: packagingName} = usePackagingUnit();
+
   const { id = '' } = useParams();
   const canCreate = useHasPermission('stock_relocation:create');
   const canConfirm = useHasPermission('stock_relocation:confirm');
@@ -138,7 +142,7 @@ export function LiveLocationMoveDetailPage() {
         <div className="min-w-44 space-y-1">
           <div className="font-semibold text-text-main">{line.productName}</div>
           <Tag className="m-0">Lô {line.lot?.manufacturerLot ?? '—'}</Tag>
-          {line.packagingState&&<Tag className="m-0">{line.packagingState==='SEALED'?'Thùng nguyên':'Hàng rời'}</Tag>}
+          {line.packagingState&&<Tag className="m-0">{line.packagingState==='SEALED'?`${packagingName} nguyên`:'Hàng rời'}</Tag>}
         </div>
       ),
     },
@@ -162,7 +166,7 @@ export function LiveLocationMoveDetailPage() {
       align: 'right',
       render: (val: string, line) => (
         <span className="font-medium tabular-nums text-text-main">
-          {val} {line.baseUnit}
+          {formatCartons(val, line.packagingState === 'LOOSE' ? undefined : line.perCarton, line.baseUnit, packagingName)}
         </span>
       ),
     },
@@ -173,7 +177,7 @@ export function LiveLocationMoveDetailPage() {
       align: 'right',
       render: (val: string, line) => (
         <span className="font-semibold tabular-nums text-text-main">
-          {val} {line.baseUnit}
+          {formatCartons(val, line.packagingState === 'LOOSE' ? undefined : line.perCarton, line.baseUnit, packagingName)}
         </span>
       ),
     },
@@ -193,7 +197,7 @@ export function LiveLocationMoveDetailPage() {
               data?.workflowStatus === 'CANCELLED' ? 'text-text-secondary' : 'font-bold text-text-main'
             }`}
           >
-            {val} {line.baseUnit}
+            {formatCartons(val, line.packagingState === 'LOOSE' ? undefined : line.perCarton, line.baseUnit, packagingName)}
           </span>
         ),
     },
@@ -261,7 +265,7 @@ export function LiveLocationMoveDetailPage() {
           >
             <div className="mt-5 border-t border-border-divider pt-5">
               <h3 className="m-0 mb-3 text-sm font-semibold text-text-main">Hàng hóa chuyển vị trí</h3>
-              {[...plannedWarnings].map(message=><Alert className="mb-3" key={message} type="warning" showIcon title={message} description="Tính theo số lượng còn phải chuyển. Thủ kho có thể xác nhận theo thực tế khi ghi chuyển." />)}
+              {!actionOpen && [...plannedWarnings].map(message=><Alert className="mb-3" key={message} type="warning" showIcon title={message} description="Tính theo số lượng còn phải chuyển. Thủ kho có thể xác nhận theo thực tế khi ghi chuyển." />)}
               <Table<LocationMoveLine>
                 rowKey="id"
                 columns={lineColumns}
@@ -331,7 +335,7 @@ export function LiveLocationMoveDetailPage() {
                                 <div className="flex flex-wrap items-center gap-2">
                                   <span className="font-medium text-text-main">{line?.productName}</span>
                                   <Tag className="m-0">Lô {line?.lot?.manufacturerLot ?? '—'}</Tag>
-                                  {line?.packagingState&&<Tag className="m-0">{line.packagingState==='SEALED'?'Thùng nguyên':'Hàng rời'}</Tag>}
+                                  {line?.packagingState&&<Tag className="m-0">{line.packagingState==='SEALED'?`${packagingName} nguyên`:'Hàng rời'}</Tag>}
                                   <span className="text-xs text-text-secondary">
                                     {line?.fromLocationLabel} → {line?.toLocationLabel}
                                   </span>

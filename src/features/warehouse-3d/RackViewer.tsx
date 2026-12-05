@@ -1,3 +1,4 @@
+import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useHasPermission } from '@shared/hooks';
@@ -8,6 +9,8 @@ import { Scene } from './Scene';
 import type { Layout } from './types';
 
 export function RackViewer({warehouse,layout,refresh}:{refresh:()=>void;warehouse:Warehouse & {locations:Location[]};layout:Layout}){
+  const {name: packagingName} = usePackagingUnit();
+
   const slots=warehouse.locations.filter(row=>row.rack);
   const [id,setId]=useState(slots.find(row=>row.contents)?.id);
   const [view,setView]=useState(0);
@@ -45,8 +48,8 @@ export function RackViewer({warehouse,layout,refresh}:{refresh:()=>void;warehous
         {slots.map(s=><option key={s.id} value={s.id}>{s.code} · {s.contents?'Có hàng':'Trống'}</option>)}</select></label>
         {bin && <><h2>{bin.code}</h2><p>Kệ {bin.rack!.code} · Tầng {bin.rack!.level} · Ô {bin.rack!.bay}</p>
         <dl><dt>Trạng thái</dt><dd>{load?'Có hàng':'Ô trống'}</dd>
-          {load && <><dt>Lô gạch</dt><dd>{load.lot}</dd><dt>Số thùng nguyên</dt><dd>{load.cartons}</dd>
-          {load.cartonsPerLayer && <><dt>Cách xếp</dt><dd>{Math.ceil(load.cartons/load.cartonsPerLayer)} lớp · {load.cartonsPerLayer} thùng/lớp</dd></>}
+          {load && <><dt>Lô gạch</dt><dd>{load.lot}</dd><dt>Số {packagingName.toLocaleLowerCase('vi')} nguyên</dt><dd>{load.cartons}</dd>
+          {load.cartonsPerLayer && <><dt>Cách xếp</dt><dd>{Math.ceil(load.cartons/load.cartonsPerLayer)} lớp · {load.cartonsPerLayer} {packagingName.toLocaleLowerCase('vi')}/lớp</dd></>}
           <dt>Kích thước gồm đế</dt><dd>{load.lengthMm} × {load.widthMm} × {load.heightMm} mm</dd></>}
         </dl>{load && move && canConfirm && !source && <Button variant="primary" onClick={()=>{setSource(bin);setCompleted('');setMessage('');}}>Chọn pallet nguồn</Button>}
         {load&&move&&!source&&<Link className="movement-create-link" to={'/location-moves/create?'+params}>Lập phiếu chuyển theo số lượng</Link>}</>}

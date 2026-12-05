@@ -1,3 +1,4 @@
+import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { useState, type FormEvent } from 'react';
 import { ExclamationCircleOutlined, CheckCircleOutlined } from '@ant-design/icons';
 import { Alert, Button, Input, Select, Tag } from '@shared/ui';
@@ -54,6 +55,8 @@ function DifferenceLines({ difference }: { difference: TransferDifference }) {
 }
 
 export function TransferDifferences({ transfer, refresh }: { transfer: TransferDetail; refresh: () => void }) {
+  const {name: packagingName} = usePackagingUnit();
+
   const canReport = useHasPermission('stock_transfer:update');
   const canReview = useHasPermission('stock_transfer:approve_variance');
   const [dispatchId, setDispatch] = useState('');
@@ -165,7 +168,7 @@ export function TransferDifferences({ transfer, refresh }: { transfer: TransferD
               id="diff-reason-input"
               aria-label="Lý do"
               maxLength={2000}
-              placeholder="Ví dụ: xe giao thiếu 2 thùng, tài xế xác nhận rơi vỡ trên đường…"
+              placeholder={`Ví dụ: xe giao thiếu 2 ${packagingName.toLocaleLowerCase('vi')}, tài xế xác nhận rơi vỡ trên đường…`}
               value={reason}
               onChange={(e) => setReason(e.target.value)}
             />
