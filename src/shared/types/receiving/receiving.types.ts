@@ -161,6 +161,7 @@ export interface ReceivingContext {
     lineId: string;
     orderedQtyBase?: string | null;
     receivedQtyBase?: string | null;
+    cancelledQtyBase?: string | null;
     outstandingQtyBase: string | null;
     openDraftCommitmentQtyBase: string | null;
     acceptanceHeadroomQtyBase: string | null;

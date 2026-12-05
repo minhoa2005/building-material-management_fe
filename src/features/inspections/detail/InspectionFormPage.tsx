@@ -866,15 +866,16 @@ const InspectionFormContent: React.FC = () => {
           ]}
         />
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:justify-between">
           <Button
             variant="outline"
             leftIcon={<ArrowLeftOutlined />}
+            className="w-fit"
             onClick={goBack}
           >
             Quay lại
           </Button>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex w-full flex-wrap items-center gap-2 md:w-auto">
             {!isCreate && inspectionDoc && (
               <ExcelDocumentExportButton
                 document={inspectionDoc}
@@ -885,6 +886,7 @@ const InspectionFormContent: React.FC = () => {
               <Button
                 variant="outline"
                 leftIcon={<UnlockOutlined />}
+                className="flex-1 md:flex-none"
                 onClick={() => setReopenOpen(true)}
               >
                 Mở lại phiếu kiểm
@@ -895,6 +897,7 @@ const InspectionFormContent: React.FC = () => {
                 variant="outline"
                 leftIcon={<EditOutlined />}
                 loading={preflightState.isFetching}
+                className="flex-1 md:flex-none"
                 onClick={() => void checkCorrectionPreflight()}
               >
                 Sửa kết quả kiểm
@@ -904,6 +907,7 @@ const InspectionFormContent: React.FC = () => {
               <Button
                 type="primary"
                 leftIcon={<FileAddOutlined />}
+                className="w-full md:w-auto"
                 onClick={() =>
                   navigate(
                     `/receipts/${encodeURIComponent(inspectionDoc.goodsReceiptId!)}?kind=PURCHASE`,
@@ -919,6 +923,7 @@ const InspectionFormContent: React.FC = () => {
                 <Button
                   variant="outline"
                   leftIcon={<SafetyCertificateOutlined />}
+                  className="flex-1 md:flex-none"
                   onClick={() =>
                     navigate(
                       `/custody-receipts/${inspectionDoc.custodyReceiptIds![0]}`,
@@ -1429,65 +1434,72 @@ const InspectionFormContent: React.FC = () => {
 
         {/* Footer Action Bar */}
         {!readOnly && !retry && (
-          <div className="flex items-center justify-end gap-3 py-3">
-            {correctionActive ? (
-              <>
-                <Button
-                  variant="outline"
-                  leftIcon={<CloseOutlined />}
-                  onClick={exitCorrection}
-                >
-                  Hủy sửa
-                </Button>
-                <Button
-                  type="primary"
-                  leftIcon={<CheckCircleOutlined />}
-                  onClick={() => void openCorrectionSubmit()}
-                >
-                  Xác nhận sửa kết quả
-                </Button>
-              </>
-            ) : (
-              <>
-                {inspectionDoc?.workflowStatus === "DRAFT" && (
+          <div className="sticky bottom-0 z-10 -mx-4 border-t border-border-divider bg-bg-card px-4 pt-3 mobile-sticky-bar md:static md:mx-0 md:border-0 md:bg-transparent md:px-0 md:py-3">
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:gap-3">
+              {correctionActive ? (
+                <>
                   <Button
                     variant="outline"
                     leftIcon={<CloseOutlined />}
-                    onClick={() => setCancelOpen(true)}
-                    disabled={working || retry}
+                    className="w-full sm:w-auto"
+                    onClick={exitCorrection}
                   >
-                    Hủy phiếu
+                    Hủy sửa
                   </Button>
-                )}
-                <Button
-                  variant="outline"
-                  leftIcon={<SaveOutlined />}
-                  onClick={() => void run(false)}
-                  loading={pendingAction === "draft"}
-                  disabled={
-                    working || contextQuery.isFetching || nothingToReceive
-                  }
-                >
-                  Lưu nháp
-                </Button>
-                <Button
-                  type="primary"
-                  leftIcon={<CheckCircleOutlined />}
-                  onClick={() => void run(true)}
-                  loading={pendingAction === "confirm"}
-                  disabled={
-                    working ||
-                    contextQuery.isFetching ||
-                    nothingToReceive ||
-                    (isCreate
-                      ? !canConfirm
-                      : !inspectionDoc?.capabilities?.confirm)
-                  }
-                >
-                  Chốt kiểm
-                </Button>
-              </>
-            )}
+                  <Button
+                    type="primary"
+                    leftIcon={<CheckCircleOutlined />}
+                    className="w-full sm:w-auto"
+                    onClick={() => void openCorrectionSubmit()}
+                  >
+                    Xác nhận sửa kết quả
+                  </Button>
+                </>
+              ) : (
+                <>
+                  {inspectionDoc?.workflowStatus === "DRAFT" && (
+                    <Button
+                      variant="outline"
+                      leftIcon={<CloseOutlined />}
+                      className="w-full sm:w-auto"
+                      onClick={() => setCancelOpen(true)}
+                      disabled={working || retry}
+                    >
+                      Hủy phiếu
+                    </Button>
+                  )}
+                  <Button
+                    variant="outline"
+                    leftIcon={<SaveOutlined />}
+                    className="w-full sm:w-auto"
+                    onClick={() => void run(false)}
+                    loading={pendingAction === "draft"}
+                    disabled={
+                      working || contextQuery.isFetching || nothingToReceive
+                    }
+                  >
+                    Lưu nháp
+                  </Button>
+                  <Button
+                    type="primary"
+                    leftIcon={<CheckCircleOutlined />}
+                    className="w-full sm:w-auto"
+                    onClick={() => void run(true)}
+                    loading={pendingAction === "confirm"}
+                    disabled={
+                      working ||
+                      contextQuery.isFetching ||
+                      nothingToReceive ||
+                      (isCreate
+                        ? !canConfirm
+                        : !inspectionDoc?.capabilities?.confirm)
+                    }
+                  >
+                    Chốt kiểm
+                  </Button>
+                </>
+              )}
+            </div>
           </div>
         )}
       </div>

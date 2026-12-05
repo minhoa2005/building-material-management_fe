@@ -3,6 +3,7 @@ import { CartonQtyField } from '@shared/components/CartonQtyInput';
 import { useState } from 'react';
 import { DeleteOutlined, DownOutlined, PlusOutlined, RightOutlined } from '@ant-design/icons';
 import { Button, Card, Input, Select, Table } from '@shared/ui';
+import { useIsMobile } from '@shared/hooks';
 import { formatCartons } from '@shared/components';
 import type { ColumnsType } from '@shared/ui/Table';
 import type { WarehouseLocationOption } from '@shared/api/warehouseLocationsApi';
@@ -167,6 +168,7 @@ export function TransferGoodsTable({ groups, good, locations, disabled, errors, 
   errors?: TransferErrors["good"];
   onChange: (key: string, next: TransferGood) => void;
 }) {
+  const isMobile = useIsMobile();
   const entry = (group: TransferGroup) => good[group.key] ?? { quantity: group.remaining };
   const columns: ColumnsType<TransferGroup> = [
     { title: 'Mặt hàng', dataIndex: 'productName' },
@@ -190,6 +192,47 @@ export function TransferGoodsTable({ groups, good, locations, disabled, errors, 
         value={entry(group).locationId} options={locations.filter(loc => loc.kind === 'RECEIVING').map(loc => ({ value: loc.id, label: locationLabel(loc) }))}
         onChange={locationId => onChange(group.key, { ...entry(group), locationId })} />}</FieldError> },
   ];
+  if (isMobile) {
+    return (
+      <div className="space-y-4">
+        {groups.map((group) => {
+          const current = entry(group);
+          const quantityError = errors?.[group.key]?.quantity ?? (current.quantityTouched ? readingGood(current, group).error : undefined);
+          return (
+            <article key={group.key} className="rounded-lg border border-border-divider bg-bg-card p-3 space-y-3">
+              <div className="font-semibold text-(length:--font-size-md) text-text-main break-words">{group.productName}</div>
+              <dl className="m-0 grid grid-cols-2 gap-3 text-(length:--font-size-sm)">
+                <div>
+                  <dt className="text-text-secondary">Lô</dt>
+                  <dd className="m-0 font-medium text-text-main break-words">{group.lot}</dd>
+                </div>
+                <div className="text-right">
+                  <dt className="text-text-secondary">Còn được nhập</dt>
+                  <dd className="m-0 font-semibold tabular-nums text-brand">{formatCartons(group.remaining, group.perPackage, group.unit)}</dd>
+                </div>
+              </dl>
+              <div>
+                <div className="mb-1 text-(length:--font-size-sm) font-medium text-text-secondary">SL nhận</div>
+                <FieldError error={quantityError}>{(aria) => <CartonQtyField {...aria} label={`SL nhận ${group.productName}`} perCarton={group.perPackage} baseUnit={group.unit} cartonOnly disabled={disabled}
+                  size="middle" fullWidth documentQuantity={{ whole: group.wholeBaseUnits }} value={current.quantity}
+                  onQuantityBlur={() => onChange(group.key, { ...current, quantityTouched: Boolean(readingGood(current, group).error) })}
+                  onChange={(quantity, invalidQuantity) => {
+                    const next = { ...current, quantity, invalidQuantity };
+                    onChange(group.key, { ...next, quantityTouched: Boolean(quantityError && readingGood(next, group).error) });
+                  }} />}</FieldError>
+              </div>
+              <div>
+                <div className="mb-1 text-(length:--font-size-sm) font-medium text-text-secondary">Vị trí nhận hàng</div>
+                <FieldError error={errors?.[group.key]?.location}>{(aria) => <Select {...aria} status={aria["aria-invalid"] ? "error" : undefined} aria-label="Vị trí nhận" className="w-full" placeholder="Chọn vị trí" disabled={disabled}
+                  value={current.locationId} options={locations.filter(loc => loc.kind === 'RECEIVING').map(loc => ({ value: loc.id, label: locationLabel(loc) }))}
+                  onChange={locationId => onChange(group.key, { ...current, locationId })} />}</FieldError>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    );
+  }
   return <Table<TransferGroup> rowKey="key" dataSource={groups} columns={columns} pagination={false} scroll={{ x: 'max-content' }} />;
 }
 
@@ -198,6 +241,7 @@ export function TransferDamageSection({ groups, rows, locations, disabled, error
   errors?: TransferErrors["damage"];
   onChange: (rows: DamageRow[]) => void;
 }) {
+  const isMobile = useIsMobile();
   const [open, setOpen] = useState(rows.length > 0);
   const products = [...new Map(groups.map(group => [group.productId, group.productName])).entries()];
   const lotsOf = (productId?: string) => groups.filter(group => group.productId === productId);
@@ -250,7 +294,65 @@ export function TransferDamageSection({ groups, rows, locations, disabled, error
     </button>}
     extra={<Button variant="outline" size="sm" leftIcon={<PlusOutlined />} disabled={disabled} onClick={add}>Thêm dòng hư hỏng</Button>}>
     {(open || (errors && Object.keys(errors).length > 0)) && (rows.length
-      ? <Table<DamageRow> rowKey="key" dataSource={rows} columns={columns} pagination={false} scroll={{ x: 'max-content' }} />
+      ? isMobile ? (
+          <div className="space-y-4">
+            {rows.map((row, idx) => {
+              const group = groups.find(item => item.key === row.groupKey);
+              const quantityError = errors?.[row.key]?.quantity ?? (row.quantityTouched ? readingDamage(row, group).error : undefined);
+              return (
+                <article key={row.key} className="rounded-lg border border-border-divider bg-bg-card p-3 space-y-3">
+                  <div className="flex items-center justify-between gap-2 border-b border-border-divider pb-2">
+                    <span className="text-(length:--font-size-sm) font-semibold text-text-secondary">Dòng hư hỏng #{idx + 1}</span>
+                    <Button variant="danger-outline" aria-label="Xóa dòng hư hỏng" disabled={disabled} icon={<DeleteOutlined />}
+                      onClick={() => onChange(rows.filter(item => item.key !== row.key))} />
+                  </div>
+                  <div>
+                    <div className="mb-1 text-(length:--font-size-sm) font-medium text-text-secondary">Mặt hàng</div>
+                    <FieldError error={errors?.[row.key]?.product}>{(aria) => <Select {...aria} status={aria["aria-invalid"] ? "error" : undefined} aria-label="Mặt hàng hư hỏng" className="w-full" placeholder="Tìm mặt hàng" disabled={disabled} value={row.productId}
+                      showSearch={{ filterOption: (input, option) => String(option?.label ?? '').toLocaleLowerCase('vi-VN').includes(input.toLocaleLowerCase('vi-VN')) }}
+                      options={products.map(([value, label]) => ({ value, label }))}
+                      onChange={productId => {
+                        const lots = lotsOf(productId);
+                        update(row.key, { productId, groupKey: lots.length === 1 ? lots[0].key : undefined, unit: lots[0]?.perPackage ? row.unit : 'PIECE' });
+                      }} />}</FieldError>
+                  </div>
+                  <div>
+                    <div className="mb-1 text-(length:--font-size-sm) font-medium text-text-secondary">Lô</div>
+                    <FieldError error={errors?.[row.key]?.lot}>{(aria) => <Select {...aria} status={aria["aria-invalid"] ? "error" : undefined} aria-label="Lô hư hỏng" className="w-full" placeholder="Chọn lô" disabled={disabled || !row.productId} value={row.groupKey}
+                      showSearch={{ filterOption: (input, option) => String(option?.label ?? '').toLocaleLowerCase('vi-VN').includes(input.toLocaleLowerCase('vi-VN')) }}
+                      options={lotsOf(row.productId).map(group => ({ value: group.key, label: group.lot }))}
+                      onChange={groupKey => update(row.key, { groupKey })} />}</FieldError>
+                  </div>
+                  <div>
+                    <div className="mb-1 text-(length:--font-size-sm) font-medium text-text-secondary">Số lượng</div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <FieldError error={quantityError}>{(aria) => <Input {...aria} status={aria["aria-invalid"] ? "error" : undefined} aria-label="SL hư hỏng" inputMode="decimal" className="w-full text-right tabular-nums" disabled={disabled}
+                        value={row.amount} onBlur={() => update(row.key, { quantityTouched: Boolean(readingDamage(row, group).error) })}
+                        onChange={e => {
+                          const amount = e.target.value;
+                          update(row.key, { amount, quantityTouched: Boolean(quantityError && readingDamage({ ...row, amount }, group).error) });
+                        }} />}</FieldError>
+                      <Select aria-label="Đơn vị hư hỏng" className="w-full" disabled={disabled} value={row.unit}
+                        options={[{ value: 'CARTON', label: 'Thùng', disabled: Boolean(group) && !group?.perPackage }, { value: 'PIECE', label: group?.unit ?? 'Viên' }]}
+                        onChange={unit => update(row.key, { unit })} />
+                    </div>
+                  </div>
+                  <div>
+                    <div className="mb-1 text-(length:--font-size-sm) font-medium text-text-secondary">Vị trí cách ly</div>
+                    <FieldError error={errors?.[row.key]?.location}>{(aria) => <Select {...aria} status={aria["aria-invalid"] ? "error" : undefined} aria-label="Vị trí cách ly" className="w-full" placeholder="Chọn vị trí" disabled={disabled} value={row.locationId}
+                      options={locations.filter(loc => loc.kind === 'QUARANTINE').map(loc => ({ value: loc.id, label: locationLabel(loc) }))}
+                      onChange={locationId => update(row.key, { locationId })} />}</FieldError>
+                  </div>
+                  <div>
+                    <div className="mb-1 text-(length:--font-size-sm) font-medium text-text-secondary">Ghi chú</div>
+                    <FieldError error={errors?.[row.key]?.note}>{(aria) => <Input {...aria} status={aria["aria-invalid"] ? "error" : undefined} aria-label="Ghi chú hư hỏng" className="w-full" maxLength={1000} disabled={disabled} value={row.note}
+                      onChange={e => update(row.key, { note: e.target.value })} />}</FieldError>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        ) : <Table<DamageRow> rowKey="key" dataSource={rows} columns={columns} pagination={false} scroll={{ x: 'max-content' }} />
       : <p className="m-0 text-sm text-text-secondary">Chưa có hàng hư hỏng. Bấm "Thêm dòng hư hỏng" nếu có hàng vỡ, móp khi nhận.</p>)}
   </Card>;
 }

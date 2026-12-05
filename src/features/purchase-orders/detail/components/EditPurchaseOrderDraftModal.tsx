@@ -395,7 +395,7 @@ export function EditPurchaseOrderDraftModal({ order: initialOrder, onClose }: {
           )}
         </div>
 
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-semibold text-text-main m-0">Số lượng, đơn giá &amp; ghi chú từng dòng ({draftLines.length} dòng)</h3>
           <span className="text-sm text-text-secondary tabular-nums">
             Tổng tiền:{' '}

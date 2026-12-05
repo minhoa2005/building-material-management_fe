@@ -26,9 +26,11 @@ import {
 import { useGetReplenishmentLotOptionsInfiniteQuery } from "../api/replenishmentsApi";
 import { ReplenishmentSourceSelectModal } from "./ReplenishmentSourceSelectModal";
 import { FieldError } from "@shared/components/FieldError";
+import { useIsMobile } from "@shared/hooks";
 import { formatMetreDimensions } from "@shared/lib/units";
+import { ReplenishmentProductMobileCards } from "./ReplenishmentProductMobileCards";
 
-function QuantitySuggestionHint({
+export function QuantitySuggestionHint({
   state,
   product,
   onApply,
@@ -127,7 +129,7 @@ function QuantitySuggestionHint({
 }
 
 /** Quantity breakdown line under the quantity input, derived from base pieces. */
-function QuantityConversionHint({
+export function QuantityConversionHint({
   line,
   baseUnit,
   units,
@@ -228,6 +230,7 @@ export const ReplenishmentProductTable = ({
   onChange,
   onQtyBlur,
 }: ReplenishmentProductTableProps) => {
+  const isCompact = useIsMobile(1023);
   const [selectedRowKey, setSelectedRowKey] = useState<string>();
   const rowKey = (line: DraftLine, index: number) =>
     line._rowKey ?? line.id ?? String(index);
@@ -692,21 +695,48 @@ export const ReplenishmentProductTable = ({
 
   return (
     <div className="space-y-1">
-      <div className="border border-border-divider bg-white rounded-md overflow-hidden shadow-2xs">
-        <Table<DraftLine>
-          dataSource={lines}
-          columns={columns}
-          rowKey={(line) => line._rowKey ?? line.id ?? line.productId}
-          pagination={false}
-          scroll={{ x: 1144 }}
-          className="[&_tbody>tr>td.ant-table-cell]:align-top!"
-          rowClassName={(_, index) =>
-            invalidLineNos?.includes(index + 1)
-              ? "bg-status-danger-light/70 border-l-4 border-status-danger"
-              : ""
+      {isCompact ? (
+        <ReplenishmentProductMobileCards
+          lines={lines}
+          products={products}
+          sources={sources}
+          warehouseId={warehouseId}
+          requestId={requestId}
+          authorized={authorized}
+          invalidLineNos={invalidLineNos}
+          suggestionsByKey={suggestionsByKey}
+          disabled={disabled}
+          errors={errors}
+          rowKey={rowKey}
+          onUpdateLine={updateLine}
+          onRemoveLine={(key) =>
+            onChange(
+              lines.filter(
+                (candidate, rowIndex) => rowKey(candidate, rowIndex) !== key,
+              ),
+            )
           }
+          onOpenSourceSelect={setSelectedRowKey}
+          onClearSource={clearSource}
+          onQtyBlur={onQtyBlur}
         />
-      </div>
+      ) : (
+        <div className="border border-border-divider bg-white rounded-md overflow-hidden shadow-2xs">
+          <Table<DraftLine>
+            dataSource={lines}
+            columns={columns}
+            rowKey={(line) => line._rowKey ?? line.id ?? line.productId}
+            pagination={false}
+            scroll={{ x: 1144 }}
+            className="[&_tbody>tr>td.ant-table-cell]:align-top!"
+            rowClassName={(_, index) =>
+              invalidLineNos?.includes(index + 1)
+                ? "bg-status-danger-light/70 border-l-4 border-status-danger"
+                : ""
+            }
+          />
+        </div>
+      )}
 
       {/* Modal chọn chứng từ nguồn nhu cầu */}
       {selectedLine && (

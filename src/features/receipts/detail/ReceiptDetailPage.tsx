@@ -107,23 +107,14 @@ function PurchaseReceiptDetail({ receipt, reload }: { receipt: ReceivingDocument
 
 
   const headerExtra = receipt ? (
-    <div className="flex items-center gap-2">
-      {actions.canReadPO && receipt.header?.purchaseOrderId && (
-        <Button
-          variant="outline"
-          leftIcon={<FileTextOutlined />}
-          to={`/purchase-orders/${receipt.header.purchaseOrderId}`}
-        >
-          Đơn mua
-        </Button>
-      )}
-
+    <div className="flex w-full flex-wrap items-center gap-2 md:w-auto">
       {receipt.workflowStatus === 'DRAFT' && actions.canPost && (
         <Button
           type="primary"
           leftIcon={<CheckOutlined />}
           aria-label="Xác nhận nhập kho"
           loading={actions.isLoading}
+          className="w-full md:order-2 md:w-auto"
           disabled={
             !actions.source.data ||
             actions.source.isFetching ||
@@ -142,14 +133,28 @@ function PurchaseReceiptDetail({ receipt, reload }: { receipt: ReceivingDocument
           type="primary"
           leftIcon={<DragOutlined />}
           aria-label="Chuyển vị trí"
+          className="w-full md:order-2 md:w-auto"
           to={`/location-moves/create?${relocationSearch}`}
         >
           Chuyển vị trí
         </Button>
       )}
 
-      <ExcelDocumentExportButton document={receipt} title={receipt.documentNo} />
-      <ActionDropdown label="⋯" aria-label="⋯" actions={menuActions} />
+      {actions.canReadPO && receipt.header?.purchaseOrderId && (
+        <Button
+          variant="outline"
+          leftIcon={<FileTextOutlined />}
+          className="flex-1 md:order-1 md:flex-none"
+          to={`/purchase-orders/${receipt.header.purchaseOrderId}`}
+        >
+          Đơn mua
+        </Button>
+      )}
+
+      <div className="flex items-center gap-2 md:order-3">
+        <ExcelDocumentExportButton document={receipt} title={receipt.documentNo} />
+        <ActionDropdown label="⋯" aria-label="⋯" actions={menuActions} />
+      </div>
     </div>
   ) : null;
 
@@ -162,9 +167,9 @@ function PurchaseReceiptDetail({ receipt, reload }: { receipt: ReceivingDocument
         ]}
         title={
           receipt && statusTag ? (
-            <span className="flex items-center gap-3">
-              <span>{receipt.documentNo}</span>
-              <Tag color={statusTag.color}>{statusTag.label}</Tag>
+            <span className="flex flex-wrap items-center gap-2 sm:gap-3">
+              <span className="break-all">{receipt.documentNo}</span>
+              <Tag color={statusTag.color} className="m-0">{statusTag.label}</Tag>
             </span>
           ) : (
             'Phiếu nhập kho'
@@ -172,11 +177,11 @@ function PurchaseReceiptDetail({ receipt, reload }: { receipt: ReceivingDocument
         }
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Button variant="outline" leftIcon={<ArrowLeftOutlined />} onClick={goBack}>
+      <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:justify-between">
+        <Button variant="outline" leftIcon={<ArrowLeftOutlined />} className="w-fit" onClick={goBack}>
           Quay lại
         </Button>
-        <div className="flex flex-wrap items-center gap-2">{headerExtra}</div>
+        <div className="flex w-full flex-wrap items-center gap-2 md:w-auto">{headerExtra}</div>
       </div>
 
       <PurchaseReceiptReview receipt={receipt} actions={actions} onReload={handleReload} />

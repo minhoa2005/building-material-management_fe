@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { InspectionContextResponse } from '@shared/types/inspections/inspection.types';
 import {
-  describeQuantities, describeVariance, inspectionQuantityErrors, lineQuantities, looseUnitError, outstandingLines, quantityVariance, sumQuantities,
+  defaultInspectionUnit, describeQuantities, describeVariance, inspectionQuantityErrors, lineQuantities, looseUnitError, outstandingLines, quantityVariance, sumQuantities,
 } from '@features/inspections/components/inspectionQuantities';
 
 const context = {
@@ -67,5 +67,48 @@ describe('inspection quantity conversion', () => {
   });
   it('sums mixed units into one base amount', () => {
     expect(sumQuantities(context, [line, { ...line, enteredQty: '3', enteredUnit: 'Viên' }]).base).toBe('11');
+  });
+});
+
+// Plan 05/12/2026: count in cartons by default; a line without a lot is locked and owns only the lot error.
+describe('carton default and lot-first counting', () => {
+  const lots = {
+    ...context,
+    batches: [
+      ...context.batches!,
+      { id: 'b0', productId: 'p1', manufacturerLot: 'L0', piecesPerCarton: 0 },
+      { id: 'bn', productId: 'p1', manufacturerLot: 'LN' },
+    ],
+  } as unknown as InspectionContextResponse;
+
+  it('defaults to the carton unit before a lot is picked and for a lot with a carton size', () => {
+    expect(defaultInspectionUnit(lots, 'l1')).toBe('Thùng');
+    expect(defaultInspectionUnit(lots, 'l1', '')).toBe('Thùng');
+    expect(defaultInspectionUnit(lots, 'l1', 'b1')).toBe('Thùng');
+  });
+
+  it('falls back to the base unit without a carton unit, for a carton base unit, or for a lot without carton size', () => {
+    expect(defaultInspectionUnit({ ...lots, cartonUnits: [] }, 'l1')).toBe('Viên');
+    const cartonBase = { ...lots, products: [{ id: 'p1', baseUnit: 'Thùng' }] } as unknown as InspectionContextResponse;
+    expect(defaultInspectionUnit(cartonBase, 'l1')).toBe('Thùng');
+    expect(defaultInspectionUnit(lots, 'l1', 'b0')).toBe('Viên');
+    expect(defaultInspectionUnit(lots, 'l1', 'bn')).toBe('Viên');
+  });
+
+  it('counts an empty quantity as zero before a lot is picked but keeps a missing factor for a real count', () => {
+    const noLot = { poLineId: 'l1', lotId: '', enteredQty: '', enteredUnit: 'Thùng' };
+    expect(lineQuantities(context, noLot).base).toBe('0');
+    expect(lineQuantities(context, { ...noLot, enteredQty: '0' }).base).toBe('0');
+    expect(lineQuantities(context, { ...noLot, enteredQty: '2' }).base).toBeUndefined();
+    expect(sumQuantities(context, [noLot]).base).toBe('0');
+  });
+
+  it('leaves a row without a lot to the lot error and still requires a quantity once the lot is picked', () => {
+    const row = {
+      ...line, lotId: '', enteredQty: '',
+      qualityCode: 'GOOD' as const, ownershipDecision: 'ACCEPT' as const, packagingCondition: 'SEALED' as const,
+    };
+    expect(inspectionQuantityErrors(context, [row])).toEqual({});
+    expect(inspectionQuantityErrors(context, [{ ...row, lotId: 'b1' }])).toEqual({ 0: 'Nhập số lớn hơn 0.' });
   });
 });

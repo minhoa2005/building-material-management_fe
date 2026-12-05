@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { EyeOutlined, FileTextOutlined } from '@ant-design/icons';
-import { Button, Card, Table, Tag } from '@shared/ui';
+import { Button, Card, Pagination, Table, TableSkeleton, Tag } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
+import { useIsMobile } from '@shared/hooks';
 import {
   useReceivingTripsQuery,
 } from '@features/receiving/api/receivingApi';
@@ -15,6 +16,7 @@ export interface PurchaseOrderReceivingHistoryTabProps {
 export const PurchaseOrderReceivingHistoryTab: React.FC<PurchaseOrderReceivingHistoryTabProps> = ({
   poId,
 }) => {
+  const isMobile = useIsMobile();
   const [page, setPage] = useState(1);
   const navigate = useNavigate();
   const tripsQuery = useReceivingTripsQuery({ poId, page });
@@ -141,25 +143,122 @@ export const PurchaseOrderReceivingHistoryTab: React.FC<PurchaseOrderReceivingHi
           </div>
         </div>
 
-        <Table<ReceivingDocument>
-          columns={columns}
-          dataSource={items}
-          rowKey="_id"
-          loading={tripsQuery.isLoading || tripsQuery.isFetching}
-          pagination={{
-            current: page,
-            pageSize: 10,
-            total,
-            onChange: (p) => setPage(p),
-          }}
-          locale={{
-            emptyText: (
-              <div className="py-8 text-center text-sm text-text-secondary">
-                Chưa có đợt nhận và kiểm hàng nào cho đơn mua hàng này.
-              </div>
-            ),
-          }}
-        />
+        {isMobile ? (
+          tripsQuery.isLoading ? (
+            <TableSkeleton rows={3} columns={2} ariaLabel="Đang tải lịch sử nhận và kiểm hàng" />
+          ) : items.length === 0 ? (
+            <div className="py-8 text-center text-sm text-text-secondary">
+              Chưa có đợt nhận và kiểm hàng nào cho đơn mua hàng này.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {items.map((record) => {
+                let label = '—';
+                let color: 'success' | 'warning' | 'error' | 'default' = 'default';
+                if (record.workflowStatus === 'CONFIRMED') {
+                  label = 'Đã chốt kiểm';
+                  color = 'success';
+                } else if (record.workflowStatus === 'DRAFT') {
+                  label = 'Bản nháp';
+                  color = 'warning';
+                } else if (record.workflowStatus === 'CANCELLED') {
+                  label = 'Đã hủy';
+                  color = 'error';
+                }
+                return (
+                  <article
+                    key={record._id}
+                    className="rounded-lg border border-border-divider bg-bg-card p-3.5 space-y-2.5"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <span className="text-(length:--font-size-md) font-semibold text-text-main break-all">
+                        {record.documentNo}
+                      </span>
+                      <Tag color={color} className="m-0 shrink-0 text-(length:--font-size-sm) text-text-main!">
+                        {label}
+                      </Tag>
+                    </div>
+                    <dl className="m-0 grid grid-cols-2 gap-x-3 gap-y-2 text-(length:--font-size-sm)">
+                      <div className="min-w-0 col-span-2">
+                        <dt className="text-text-secondary">Thời điểm nhận</dt>
+                        <dd className="m-0 tabular-nums text-text-main">
+                          {formatDateTime(record.header?.arrivedAt || record.createdAt)}
+                        </dd>
+                      </div>
+                      <div className="min-w-0">
+                        <dt className="text-text-secondary">Người giao hàng</dt>
+                        <dd className="m-0 font-medium text-text-main break-words">
+                          {record.header?.delivererName || '—'}
+                        </dd>
+                      </div>
+                      <div className="min-w-0">
+                        <dt className="text-text-secondary">Số phiếu giao</dt>
+                        <dd className="m-0 text-text-main break-words">
+                          {record.header?.deliveryReference || '—'}
+                        </dd>
+                      </div>
+                    </dl>
+                    <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border-divider pt-2.5">
+                      {record.goodsReceiptId ? (
+                        <Button
+                          size="small"
+                          variant="outline"
+                          leftIcon={<FileTextOutlined />}
+                          onClick={() => navigate(`/receipts/${encodeURIComponent(record.goodsReceiptId!)}?kind=PURCHASE`)}
+                        >
+                          Phiếu nhập
+                        </Button>
+                      ) : (
+                        <span className="text-(length:--font-size-sm) text-text-secondary mr-auto">
+                          Phiếu nhập: Chưa tạo
+                        </span>
+                      )}
+                      <Button
+                        size="small"
+                        leftIcon={<EyeOutlined />}
+                        onClick={() => navigate(`/inspections/${record._id}`)}
+                      >
+                        Xem kiểm hàng
+                      </Button>
+                    </div>
+                  </article>
+                );
+              })}
+              {total > 10 && (
+                <div className="flex justify-center pt-2">
+                  <Pagination
+                    current={page}
+                    pageSize={10}
+                    total={total}
+                    showSizeChanger={false}
+                    onChange={(p) => setPage(p)}
+                  />
+                </div>
+              )}
+            </div>
+          )
+        ) : (
+          <Table<ReceivingDocument>
+            columns={columns}
+            dataSource={items}
+            rowKey="_id"
+            scroll={{ x: 'max-content' }}
+            loading={tripsQuery.isLoading || tripsQuery.isFetching}
+            pagination={{
+              current: page,
+              pageSize: 10,
+              total,
+              onChange: (p) => setPage(p),
+            }}
+            locale={{
+              emptyText: (
+                <div className="py-8 text-center text-sm text-text-secondary">
+                  Chưa có đợt nhận và kiểm hàng nào cho đơn mua hàng này.
+                </div>
+              ),
+            }}
+          />
+        )}
       </div>
     </Card>
   );

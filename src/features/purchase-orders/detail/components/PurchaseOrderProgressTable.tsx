@@ -1,10 +1,10 @@
 import { exactOrZero } from '@shared/lib/exactDecimal';
 import { formatCartons } from '@shared/components/CartonQtyInput';
 import React from 'react';
-import { Card, Table, Tag } from '@shared/ui';
+import { Card, EmptyState, Table, TableSkeleton, Tag } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
 import { formatCurrency, sumDecimalValues } from '@shared/lib';
-import { useCurrentRole } from '@shared/hooks';
+import { useCurrentRole, useIsMobile } from '@shared/hooks';
 import { ProductSpecificationCell, type ProductSpecInfo } from '@shared/components';
 import type { PurchaseOrderDetail, ReceivingSummaryQuantity } from '@shared/types/purchase-orders/purchase-order.types';
 
@@ -43,6 +43,7 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
   quantities,
   isLoading,
 }) => {
+  const isMobile = useIsMobile();
   const role = useCurrentRole().toLowerCase();
   const currency = order.currency || 'VND';
   const canSeeFinancials = role === 'owner' || role === 'accountant';
@@ -156,6 +157,25 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
 
   // QĐ-02: every quantity reads "X Thùng + Y Viên"; without a carton size it stays in the base unit.
   const qty = (val: string, r: DisplayLine) => formatCartons(val, r.perCarton, r.uom !== '—' ? r.uom : '');
+
+  const renderStatusTag = (r: DisplayLine) => {
+    if (r.quantityState === 'INCOMPLETE') {
+      return <Tag color="orange" className="m-0 text-(length:--font-size-sm) text-text-main!">Chưa đủ căn cứ</Tag>;
+    }
+    if (exactOrZero(r.cancelledQty).gt(0) && exactOrZero(r.outstandingQty).lte(0) && exactOrZero(r.draftCommitmentQty).lte(0)) {
+      return <Tag color="default" className="m-0 text-(length:--font-size-sm) text-text-main!">Đã chốt thiếu</Tag>;
+    }
+    if (r.isCompleted) {
+      return <Tag color="green" className="m-0 text-(length:--font-size-sm) text-text-main!">Nhập đủ</Tag>;
+    }
+    if (exactOrZero(r.receivedQty).gt(0)) {
+      return <Tag color="gold" className="m-0 text-(length:--font-size-sm) text-text-main!">Nhập 1 phần</Tag>;
+    }
+    if (exactOrZero(r.draftCommitmentQty).gt(0)) {
+      return <Tag color="blue" className="m-0 text-(length:--font-size-sm) text-text-main!">Đang kiểm</Tag>;
+    }
+    return <Tag color="default" className="m-0 text-(length:--font-size-sm) text-text-main!">Chưa nhận</Tag>;
+  };
 
   const columns: ColumnsType<DisplayLine> = [
     {
@@ -275,25 +295,7 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
       key: 'status',
       align: 'center',
       width: 120,
-      render: (_, r) => {
-        if (r.quantityState === 'INCOMPLETE') {
-          return <Tag color="orange" className="text-(length:--font-size-sm) text-text-main!">Chưa đủ căn cứ</Tag>;
-        }
-        // Nothing left to receive because the remainder was short-closed, fully or after a partial receipt.
-        if (exactOrZero(r.cancelledQty).gt(0) && exactOrZero(r.outstandingQty).lte(0) && exactOrZero(r.draftCommitmentQty).lte(0)) {
-          return <Tag color="default" className="text-(length:--font-size-sm) text-text-main!">Đã chốt thiếu</Tag>;
-        }
-        if (r.isCompleted) {
-          return <Tag color="green" className="text-(length:--font-size-sm) text-text-main!">Nhập đủ</Tag>;
-        }
-        if (exactOrZero(r.receivedQty).gt(0)) {
-          return <Tag color="gold" className="text-(length:--font-size-sm) text-text-main!">Nhập 1 phần</Tag>;
-        }
-        if (exactOrZero(r.draftCommitmentQty).gt(0)) {
-          return <Tag color="blue" className="text-(length:--font-size-sm) text-text-main!">Đang kiểm</Tag>;
-        }
-        return <Tag color="default" className="text-(length:--font-size-sm) text-text-main!">Chưa nhận</Tag>;
-      },
+      render: (_, r) => renderStatusTag(r),
     },
   ];
 
@@ -310,35 +312,121 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
             </p>
           </div>
         </div>
-        <Table
-          columns={columns}
-          dataSource={lines}
-          rowKey="lineId"
-          pagination={false}
-          scroll={{ x: 'max-content' }}
-          loading={isLoading}
-          summary={
-            showFinancials && lines.length > 0
-              ? () => (
-                  <Table.Summary fixed>
-                    <Table.Summary.Row className="bg-bg-app font-semibold">
-                      <Table.Summary.Cell index={0} colSpan={7}>
-                        <span className="text-text-main text-(length:--font-size-md)">
-                          Tổng cộng giá trị đơn mua ({lines.length} dòng)
+        {isMobile ? (
+          isLoading ? (
+            <TableSkeleton rows={3} columns={2} ariaLabel="Đang tải tiến độ nhận hàng" />
+          ) : lines.length === 0 ? (
+            <EmptyState description="Chưa có dòng hàng nào." />
+          ) : (
+            <div className="space-y-3">
+              {lines.map((r) => (
+                <article
+                  key={r.lineId}
+                  className="rounded-lg border border-border-divider bg-bg-card p-3.5 space-y-3"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <ProductSpecificationCell
+                        sku={r.sku}
+                        name={r.productName}
+                        productSpec={r.productSpec}
+                        packagingSnapshot={r.packagingSnapshot}
+                        baseUnit={r.uom !== '—' ? r.uom : r.productSpec?.baseUnit}
+                        note={r.note}
+                      />
+                    </div>
+                    <div className="shrink-0">{renderStatusTag(r)}</div>
+                  </div>
+
+                  <dl className="m-0 grid grid-cols-2 gap-x-3 gap-y-2 rounded-md bg-bg-app p-2.5 text-(length:--font-size-sm) tabular-nums">
+                    <div>
+                      <dt className="text-text-secondary">Đã đặt</dt>
+                      <dd className="m-0 font-semibold text-text-main">{qty(r.orderedQty, r)}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-text-secondary">Đã nhập</dt>
+                      <dd className={`m-0 font-semibold ${exactOrZero(r.receivedQty).gt(0) ? 'text-text-main' : 'text-text-secondary'}`}>
+                        {qty(r.receivedQty, r)}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-text-secondary">Còn thiếu</dt>
+                      <dd className={`m-0 font-semibold ${exactOrZero(r.outstandingQty).gt(0) ? 'text-brand' : 'text-text-secondary'}`}>
+                        {qty(r.outstandingQty, r)}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-text-secondary">Nháp / Hủy</dt>
+                      <dd className="m-0 text-text-main">
+                        <span className={exactOrZero(r.draftCommitmentQty).gt(0) ? 'font-medium' : 'text-text-secondary'}>
+                          {qty(r.draftCommitmentQty, r)}
                         </span>
-                      </Table.Summary.Cell>
-                      <Table.Summary.Cell index={7} align="right">
-                        <span className="tabular-nums font-bold text-text-main text-(length:--font-size-md)">
-                          {formatCurrency(order.totalAmount ?? totalOrderAmount, currency)}
-                        </span>
-                      </Table.Summary.Cell>
-                      <Table.Summary.Cell index={8} />
-                    </Table.Summary.Row>
-                  </Table.Summary>
-                )
-              : undefined
-          }
-        />
+                        {exactOrZero(r.cancelledQty).gt(0) && (
+                          <span className="text-status-danger font-medium ml-1">
+                            · Hủy {qty(r.cancelledQty, r)}
+                          </span>
+                        )}
+                      </dd>
+                    </div>
+                  </dl>
+
+                  {showFinancials && (
+                    <div className="flex flex-wrap items-baseline justify-between gap-2 border-t border-border-divider pt-2 text-(length:--font-size-sm) tabular-nums">
+                      <span className="text-text-secondary">
+                        {r.unitPurchasePrice != null
+                          ? `ĐG: ${formatCurrency(r.unitPurchasePrice, currency)}${r.priceUnit ? ` / ${r.priceUnit}` : ''}`
+                          : 'Thành tiền'}
+                      </span>
+                      <span className="font-semibold text-text-main text-(length:--font-size-md)">
+                        {r.lineAmount != null ? formatCurrency(r.lineAmount, currency) : '—'}
+                      </span>
+                    </div>
+                  )}
+                </article>
+              ))}
+              {showFinancials && (
+                <div className="rounded-lg border border-border-divider bg-bg-app p-3.5 flex flex-wrap items-center justify-between gap-2 tabular-nums">
+                  <span className="font-semibold text-text-main text-(length:--font-size-md)">
+                    Tổng cộng giá trị ({lines.length} dòng)
+                  </span>
+                  <span className="font-bold text-text-main text-(length:--font-size-md)">
+                    {formatCurrency(order.totalAmount ?? totalOrderAmount, currency)}
+                  </span>
+                </div>
+              )}
+            </div>
+          )
+        ) : (
+          <Table
+            columns={columns}
+            dataSource={lines}
+            rowKey="lineId"
+            pagination={false}
+            scroll={{ x: 'max-content' }}
+            loading={isLoading}
+            summary={
+              showFinancials && lines.length > 0
+                ? () => (
+                    <Table.Summary fixed>
+                      <Table.Summary.Row className="bg-bg-app font-semibold">
+                        <Table.Summary.Cell index={0} colSpan={7}>
+                          <span className="text-text-main text-(length:--font-size-md)">
+                            Tổng cộng giá trị đơn mua ({lines.length} dòng)
+                          </span>
+                        </Table.Summary.Cell>
+                        <Table.Summary.Cell index={7} align="right">
+                          <span className="tabular-nums font-bold text-text-main text-(length:--font-size-md)">
+                            {formatCurrency(order.totalAmount ?? totalOrderAmount, currency)}
+                          </span>
+                        </Table.Summary.Cell>
+                        <Table.Summary.Cell index={8} />
+                      </Table.Summary.Row>
+                    </Table.Summary>
+                  )
+                : undefined
+            }
+          />
+        )}
       </div>
     </Card>
   );

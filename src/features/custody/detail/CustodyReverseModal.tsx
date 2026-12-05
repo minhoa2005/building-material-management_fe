@@ -180,8 +180,8 @@ export const CustodyReverseModal: React.FC<CustodyReverseModalProps> = ({
           />
         )}
 
-        <div className="flex justify-end gap-2 pt-4 border-t border-border-divider">
-          <Button leftIcon={<CloseOutlined />} onClick={onClose} disabled={isReversing || uncertain}>
+        <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-4 border-t border-border-divider">
+          <Button leftIcon={<CloseOutlined />} onClick={onClose} disabled={isReversing || uncertain} className="w-full sm:w-auto">
             Đóng
           </Button>
           <Button
@@ -191,6 +191,7 @@ export const CustodyReverseModal: React.FC<CustodyReverseModalProps> = ({
             leftIcon={uncertain ? <ReloadOutlined /> : <RollbackOutlined />}
             loading={isReversing || isCheckingPreflight}
             disabled={evidenceBusy || (!uncertain && !isEligible)}
+            className="w-full sm:w-auto"
           >
             {uncertain ? 'Thử lại' : 'Đảo phiếu'}
           </Button>

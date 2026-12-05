@@ -8,14 +8,16 @@ import {
   ClearOutlined,
   PlusOutlined,
 } from "@ant-design/icons";
-import { useHasPermission, useStatusTabParam, type StatusTabDefinition } from "@shared/hooks";
+import { useHasPermission, useIsMobile, useStatusTabParam, type StatusTabDefinition } from "@shared/hooks";
 import { useDebounce } from "@shared/hooks/useDebounce";
 import {
   Alert,
   Button,
+  CollapsibleFilters,
   Input,
   PageContainer,
   PageHeader,
+  Pagination,
   Select,
   Table,
   TableSkeleton,
@@ -43,6 +45,7 @@ const PURCHASE_ORDER_STATUS_TABS: readonly StatusTabDefinition[] = [
 ];
 
 export const PurchaseOrdersListPage: React.FC = () => {
+  const isMobile = useIsMobile();
   const navigate = useNavigate();
   const canRead = useHasPermission("purchase_order:read");
   const canCreate = useHasPermission("purchase_order:create");
@@ -268,8 +271,11 @@ export const PurchaseOrdersListPage: React.FC = () => {
       <PageHeader title="Đơn mua hàng" icon={<ShoppingOutlined />} />
 
       {/* Filter & Action Bar */}
-      <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
-        <div className="grid flex-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="flex flex-col xl:flex-row xl:items-end xl:justify-between gap-4">
+        <CollapsibleFilters
+          activeCount={[search, supplierId, outstandingFilter].filter(Boolean).length}
+          className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
+        >
           <Input
             placeholder="Tìm theo số đơn mua..."
             value={search}
@@ -290,6 +296,7 @@ export const PurchaseOrdersListPage: React.FC = () => {
               setPage(1);
             }}
             options={suppliers.map((s) => ({ value: s.id, label: s.name }))}
+            className="w-full"
           />
 
           <Select
@@ -305,6 +312,7 @@ export const PurchaseOrdersListPage: React.FC = () => {
               { value: "NO", label: "Đã nhận đủ" },
               { value: "UNKNOWN", label: "Chưa rõ" },
             ]}
+            className="w-full"
           />
 
           <div className="flex items-center gap-2">
@@ -312,18 +320,20 @@ export const PurchaseOrdersListPage: React.FC = () => {
               icon={<ClearOutlined />}
               onClick={handleClearFilters}
               variant="ghost"
+              className="w-full sm:w-auto"
             >
               Xóa lọc
             </Button>
           </div>
-        </div>
+        </CollapsibleFilters>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0 max-[768px]:w-full">
           <Button
             variant="outline"
             icon={<ReloadOutlined />}
             onClick={() => refetch()}
             loading={isFetching}
+            className="flex-1 min-[769px]:flex-none"
           >
             Làm mới
           </Button>
@@ -332,33 +342,35 @@ export const PurchaseOrdersListPage: React.FC = () => {
               type="primary"
               icon={<PlusOutlined />}
               onClick={() => setCreateModalOpen(true)}
-              className="font-bold shadow-xs"
+              className="w-full min-[769px]:w-auto font-bold shadow-xs"
             >
               Tạo đơn
             </Button>
           ) : null}
-          <ExcelExportButton
-            url="/purchase-orders"
-            title="Don mua hang"
-            params={{
-              limit,
-              search: effectiveSearch || undefined,
-              supplierId,
-              status: statusParam,
-              outstanding: outstandingFilter,
-              createdFrom: createdFrom || undefined,
-              createdTo: createdTo || undefined,
-            }}
-            disabled={!!error || isFetching}
-          />
+          <div className="flex-1 min-[769px]:flex-none [&_button]:w-full min-[769px]:[&_button]:w-auto">
+            <ExcelExportButton
+              url="/purchase-orders"
+              title="Don mua hang"
+              params={{
+                limit,
+                search: effectiveSearch || undefined,
+                supplierId,
+                status: statusParam,
+                outstanding: outstandingFilter,
+                createdFrom: createdFrom || undefined,
+                createdTo: createdTo || undefined,
+              }}
+              disabled={!!error || isFetching}
+            />
+          </div>
         </div>
       </div>
 
-      {/* Main card with status tabs and table */}
-      <div className="bg-white rounded-xl border border-border-divider shadow-xs p-6 space-y-4">
+      {/* Main card with status tabs and table/cards */}
+      <div className="bg-white rounded-xl border border-border-divider shadow-xs p-4 md:p-6 space-y-4">
         <Tabs
           activeKey={activeTab}
-          className="[&_.ant-tabs-nav]:mb-0"
+          className="status-tabs-wrap [&_.ant-tabs-nav]:mb-0"
           onChange={handleTabChange}
           items={tabItems}
         />
@@ -377,42 +389,196 @@ export const PurchaseOrdersListPage: React.FC = () => {
           />
         ) : null}
 
-        <Table
-          columns={columns}
-          dataSource={orders}
-          rowKey="id"
-          loading={isFetching && orders.length > 0}
-          scroll={{ x: "max-content" }}
-          pagination={{
-            current: page,
-            pageSize: limit,
-            total,
-            onChange: (p, l) => {
-              setPage(p);
-              setLimit(l);
-            },
-            showTotal: (tot) => `Tổng cộng ${tot} đơn mua hàng`,
-          }}
-          locale={{
-            emptyText: isLoading ? (
-              <TableSkeleton
-                rows={5}
-                columns={6}
-                ariaLabel="Đang tải danh sách đơn mua hàng"
+        {isMobile ? (
+          isLoading ? (
+            <TableSkeleton
+              rows={4}
+              columns={3}
+              ariaLabel="Đang tải danh sách đơn mua hàng"
+            />
+          ) : orders.length === 0 ? (
+            <div className="py-6">
+              <EmptyState
+                description={
+                  hasActiveFilters
+                    ? "Không có đơn mua hàng phù hợp với điều kiện lọc hiện tại."
+                    : "Chưa có đơn mua hàng nào."
+                }
               />
-            ) : (
-              <div className="py-6">
-                <EmptyState
-                  description={
-                    hasActiveFilters
-                      ? "Không có đơn mua hàng phù hợp với điều kiện lọc hiện tại."
-                      : "Chưa có đơn mua hàng nào."
-                  }
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {orders.map((order) => {
+                const statusMap: Record<string, { label: string; color: string }> = {
+                  DRAFT: { label: "Bản nháp", color: "orange" },
+                  OPEN: { label: "Chờ nhận", color: "blue" },
+                  PARTIAL: { label: "Nhận một phần", color: "cyan" },
+                  COMPLETED: { label: "Đã nhận đủ", color: "green" },
+                  CLOSED: { label: "Đã đóng", color: "default" },
+                  CANCELLED: { label: "Đã hủy", color: "red" },
+                };
+                const statusInfo = statusMap[order.workflowStatus] ?? {
+                  label: order.workflowStatus,
+                  color: "default",
+                };
+                const preview = order.linePreview || [];
+                return (
+                  <article
+                    key={order.id}
+                    className="rounded-lg border border-border-divider bg-bg-card p-4 space-y-3"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <Button
+                          type="link"
+                          to={`/purchase-orders/${order.id}`}
+                          className="!p-0 !h-auto text-left text-(length:--font-size-md) font-bold text-brand hover:underline cursor-pointer break-all"
+                        >
+                          {order.documentNo}
+                        </Button>
+                        <div className="text-(length:--font-size-xs) text-text-secondary mt-0.5 tabular-nums">
+                          Ngày lập:{" "}
+                          {order.createdAt
+                            ? new Date(order.createdAt).toLocaleDateString("vi-VN")
+                            : "—"}
+                        </div>
+                      </div>
+                      <Tag
+                        color={statusInfo.color}
+                        className="m-0 shrink-0 text-(length:--font-size-sm) text-text-main!"
+                      >
+                        {statusInfo.label}
+                      </Tag>
+                    </div>
+
+                    <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-2 text-(length:--font-size-sm)">
+                      <div className="min-w-0 col-span-2">
+                        <dt className="text-text-secondary">Nhà cung cấp</dt>
+                        <dd className="m-0 font-semibold text-text-main break-words">
+                          {order.supplier?.name || "Chưa xác định"}
+                        </dd>
+                      </div>
+                      <div className="min-w-0">
+                        <dt className="text-text-secondary">Kho nhận</dt>
+                        <dd className="m-0 font-medium text-text-main break-words">
+                          {order.warehouse?.name || "Kho được giao"}
+                        </dd>
+                      </div>
+                      <div className="min-w-0">
+                        <dt className="text-text-secondary">Dự kiến giao</dt>
+                        <dd className="m-0 font-medium text-text-main tabular-nums">
+                          {order.expectedOn
+                            ? new Date(order.expectedOn).toLocaleDateString("vi-VN")
+                            : "—"}
+                        </dd>
+                      </div>
+                    </dl>
+
+                    <div className="rounded-md bg-bg-app border border-border-divider p-2.5 space-y-1.5 text-(length:--font-size-sm)">
+                      <div className="font-semibold text-text-main tabular-nums">
+                        {order.lineCount} dòng mặt hàng
+                      </div>
+                      {preview.slice(0, 2).map((line) => {
+                        const perCarton =
+                          line.packagingSnapshot?.baseUnitsPerPackage ??
+                          line.fallbackPiecesPerCarton ??
+                          undefined;
+                        const unit = line.baseUom?.name ?? line.baseUom?.code ?? "";
+                        const qty = (value: string) =>
+                          formatCartons(value, perCarton, unit);
+                        return (
+                          <div key={line.lineId} className="space-y-0.5 text-text-secondary">
+                            <div className="font-medium text-text-main break-words">
+                              {line.product.sku && line.product.name
+                                ? `${line.product.sku} - ${line.product.name}`
+                                : line.product.name || line.product.sku}
+                            </div>
+                            <div className="tabular-nums">
+                              {line.quantityState === "INCOMPLETE" ? (
+                                <Tag
+                                  color="orange"
+                                  className="text-(length:--font-size-sm) m-0 text-text-main!"
+                                >
+                                  Chưa nhập đủ
+                                </Tag>
+                              ) : (
+                                <>
+                                  Đã nhận {line.receivedQtyBase ? qty(line.receivedQtyBase) : "—"} / {qty(line.orderedQtyBase)}
+                                  {line.outstandingQtyBase &&
+                                    exactOrZero(line.outstandingQtyBase).gt(0) && (
+                                      <span className="text-text-main font-semibold ml-1">
+                                        (Còn {qty(line.outstandingQtyBase)})
+                                      </span>
+                                    )}
+                                </>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                      {order.lineCount > 2 && (
+                        <div className="text-text-secondary">
+                          và {order.lineCount - 2} mặt hàng khác...
+                        </div>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+              {total > limit && (
+                <div className="flex justify-center pt-2">
+                  <Pagination
+                    current={page}
+                    pageSize={limit}
+                    total={total}
+                    showSizeChanger={false}
+                    onChange={(p, l) => {
+                      setPage(p);
+                      setLimit(l);
+                    }}
+                  />
+                </div>
+              )}
+            </div>
+          )
+        ) : (
+          <Table
+            columns={columns}
+            dataSource={orders}
+            rowKey="id"
+            loading={isFetching && orders.length > 0}
+            scroll={{ x: "max-content" }}
+            pagination={{
+              current: page,
+              pageSize: limit,
+              total,
+              onChange: (p, l) => {
+                setPage(p);
+                setLimit(l);
+              },
+              showTotal: (tot) => `Tổng cộng ${tot} đơn mua hàng`,
+            }}
+            locale={{
+              emptyText: isLoading ? (
+                <TableSkeleton
+                  rows={5}
+                  columns={6}
+                  ariaLabel="Đang tải danh sách đơn mua hàng"
                 />
-              </div>
-            ),
-          }}
-        />
+              ) : (
+                <div className="py-6">
+                  <EmptyState
+                    description={
+                      hasActiveFilters
+                        ? "Không có đơn mua hàng phù hợp với điều kiện lọc hiện tại."
+                        : "Chưa có đơn mua hàng nào."
+                    }
+                  />
+                </div>
+              ),
+            }}
+          />
+        )}
       </div>
 
       {canCreate && canReadSuppliers && canReadRequests && createModalOpen && (

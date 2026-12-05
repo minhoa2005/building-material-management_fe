@@ -4,7 +4,7 @@ import { ArrowLeftOutlined, CheckOutlined, CloseOutlined, ReloadOutlined, Rollba
 import { Alert, Button, Card, DetailPageSkeleton, Input, PageContainer, PageHeader, Select, Steps, Table, Tag, message } from '@shared/ui';
 import { useGetCustodyLocationsQuery } from '@shared/api/warehouseLocationsApi';
 import { useCommandAttempt } from '@shared/hooks/useCommandAttempt';
-import { useNavigateBack } from '@shared/hooks';
+import { useIsMobile, useNavigateBack } from '@shared/hooks';
 import { commandError } from '@shared/lib/commandReceipt';
 import { formatQuantity } from '@shared/lib/format';
 import { volumeError } from '@features/return-workflows/quantity';
@@ -39,6 +39,7 @@ function statusColor(workflowStatus: string) {
 }
 
 export function CustodyDetailPage() {
+  const isMobile = useIsMobile();
   const { id = '' } = useParams();
   const goBack = useNavigateBack('/custody-receipts');
   const query = useGetCustodyReceiptQuery(id, { skip: !id });
@@ -138,7 +139,7 @@ export function CustodyDetailPage() {
         }
       />
     )}
-    <div className="grid gap-6 lg:grid-cols-12">
+    <div className="grid gap-4 md:gap-6 lg:grid-cols-12">
       <Card title="Thông tin chung" className="lg:col-span-8">
         <dl className="grid gap-4 sm:grid-cols-3">
           <div><dt className="text-text-secondary">Phiếu liên quan</dt>
@@ -166,94 +167,207 @@ export function CustodyDetailPage() {
     {editable && locationError && <Alert type="error" showIcon message="Không tải đủ vị trí tạm giữ. Vui lòng tải lại trang." />}
     {editable && !locationError && !loadingLocations && !locations.length && <Alert type="warning" showIcon message="Hãy thiết lập vị trí tạm giữ hoặc cách ly cho kho này" />}
     <Card title="Hàng tạm giữ">
-      <Table<ReceivingDocumentLine> rowKey="_id" dataSource={lines} pagination={false} scroll={{ x: 'max-content' }} columns={[
-        {
-          title: 'Tên hàng hoá',
-          render: (_, row) => {
+      {isMobile ? (
+        <div className="space-y-3">
+          {lines.map((row) => {
             const spec = row.productSpec ?? (row.productId ? productLookup.get(row.productId) : undefined) ?? null;
-            return (
-              <ProductSpecificationCell
-                sku={row.productSkuSnapshot ?? spec?.sku}
-                name={row.productNameSnapshot ?? spec?.name}
-                productSpec={spec}
-                lotSpec={row.lotSpec}
-                packagingSnapshot={row.packagingSnapshot}
-                baseUnit={row.baseUnitSnapshot || spec?.baseUnit}
-                note={row.details?.handlingNote ?? row.note ?? null}
-                fallbackText={row.productId ?? '—'}
-                compact
-                showThumbnail
-              />
-            );
-          },
-        },
-        {
-          title: 'Số lô',
-          render: (_, row) => (
-            <div className="space-y-0.5">
-              <span className="inline-block font-mono text-(length:--font-size-sm) bg-bg-app text-text-secondary px-2 py-0.5 rounded-sm border border-border-divider">
-                {row.lotLabelSnapshot ?? row.lotId ?? '—'}
-              </span>
-              {(row.lotSpec?.tone || row.lotSpec?.calibre) && (
-                <div className="text-(length:--font-size-sm) text-text-secondary">
-                  {[row.lotSpec.tone ? `Tone: ${row.lotSpec.tone}` : '', row.lotSpec.calibre ? `Cỡ: ${row.lotSpec.calibre}` : '']
-                    .filter(Boolean)
-                    .join(', ')}
-                </div>
-              )}
-            </div>
-          ),
-        },
-        {
-          title: 'Số lượng',
-          key: 'qty',
-          align: 'right',
-          render: (_, row) => {
-            const spec = row.productSpec ?? (row.productId ? productLookup.get(row.productId) : undefined);
             const baseUnit = row.baseUnitSnapshot || spec?.baseUnit;
-            if (doc.workflowStatus === 'POSTED' && row.custodyBalanceQty != null) return <CustodyStockSummary line={row} unit={baseUnit} />;
             const perPackage = row.packagingSnapshot?.baseUnitsPerPackage ?? row.lotSpec?.piecesPerCarton;
             const pkgUnit = row.packagingSnapshot?.packageUnit || 'Thùng';
             return (
-              <div className="text-right space-y-0.5">
-                <div className="tabular-nums font-semibold text-text-main">
-                  {formatQuantity(row.qtyBase, baseUnit)}
+              <article key={row._id} className="rounded-lg border border-border-divider bg-bg-card p-3.5 space-y-3">
+                <ProductSpecificationCell
+                  sku={row.productSkuSnapshot ?? spec?.sku}
+                  name={row.productNameSnapshot ?? spec?.name}
+                  productSpec={spec}
+                  lotSpec={row.lotSpec}
+                  packagingSnapshot={row.packagingSnapshot}
+                  baseUnit={baseUnit}
+                  note={row.details?.handlingNote ?? row.note ?? null}
+                  fallbackText={row.productId ?? '—'}
+                  compact
+                  showThumbnail
+                />
+
+                <dl className="m-0 grid grid-cols-2 gap-x-3 gap-y-2 rounded-md bg-bg-app p-2.5 text-(length:--font-size-sm)">
+                  <div className="min-w-0">
+                    <dt className="text-text-secondary">Số lô</dt>
+                    <dd className="m-0">
+                      <span className="inline-block font-mono text-(length:--font-size-sm) bg-bg-card text-text-secondary px-1.5 py-0.5 rounded-sm border border-border-divider break-all">
+                        {row.lotLabelSnapshot ?? row.lotId ?? '—'}
+                      </span>
+                      {(row.lotSpec?.tone || row.lotSpec?.calibre) && (
+                        <div className="text-(length:--font-size-xs) text-text-secondary mt-0.5">
+                          {[row.lotSpec.tone ? `Tone: ${row.lotSpec.tone}` : '', row.lotSpec.calibre ? `Cỡ: ${row.lotSpec.calibre}` : '']
+                            .filter(Boolean)
+                            .join(', ')}
+                        </div>
+                      )}
+                    </dd>
+                  </div>
+                  <div className="min-w-0">
+                    <dt className="text-text-secondary">Chất lượng</dt>
+                    <dd className="m-0 font-medium text-text-main">{qualities[row.details.qualityCode] ?? '—'}</dd>
+                  </div>
+                  <div className="min-w-0 col-span-2">
+                    <dt className="text-text-secondary">Số lượng</dt>
+                    <dd className="m-0">
+                      {doc.workflowStatus === 'POSTED' && row.custodyBalanceQty != null ? (
+                        <CustodyStockSummary line={row} unit={baseUnit} />
+                      ) : (
+                        <div className="space-y-0.5 tabular-nums">
+                          <div className="font-semibold text-text-main">
+                            {formatQuantity(row.qtyBase, baseUnit)}
+                          </div>
+                          {baseUnit && perPackage != null && Number(perPackage) > 0 && (
+                            <div className="text-(length:--font-size-sm) text-text-secondary">
+                              {formatCartons(row.qtyBase, perPackage, baseUnit, pkgUnit)}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </dd>
+                  </div>
+                </dl>
+
+                <div className="space-y-1">
+                  <span className="block text-(length:--font-size-sm) font-medium text-text-secondary">
+                    Vị trí tạm giữ
+                  </span>
+                  {editable ? (
+                    <Select
+                      aria-label="Vị trí tạm giữ"
+                      className="w-full"
+                      loading={loadingLocations}
+                      disabled={locked}
+                      value={target(row)}
+                      placeholder="Chọn vị trí"
+                      options={locations.map(loc => ({ value: loc._id, label: loc.name ? `${loc.code}, ${loc.name}` : loc.code }))}
+                      onChange={value => setDestinations(previous => ({ ...previous, [row._id]: value }))}
+                    />
+                  ) : (
+                    <div className="text-(length:--font-size-sm) font-medium text-text-main">
+                      {row.holdingLocationCode ?? row.holdingLocationId ?? '—'}
+                    </div>
+                  )}
                 </div>
-                {baseUnit && perPackage != null && Number(perPackage) > 0 && (
-                  <div className="text-(length:--font-size-sm) text-text-secondary tabular-nums">
-                    {formatCartons(row.qtyBase, perPackage, baseUnit, pkgUnit)}
+
+                {editable && measured(row) && (
+                  <div className="space-y-1">
+                    <span className="block text-(length:--font-size-sm) font-medium text-text-secondary">
+                      Thể tích thực đo (m³, tùy chọn)
+                    </span>
+                    <Input
+                      aria-label="Thể tích thực đo"
+                      placeholder="Để trống = tự ước tính theo lô"
+                      inputMode="decimal"
+                      disabled={locked}
+                      className="w-full text-right tabular-nums"
+                      value={volumes[row._id] ?? ''}
+                      onChange={e => setVolumes(previous => ({ ...previous, [row._id]: e.target.value }))}
+                    />
+                  </div>
+                )}
+
+                {doc.capabilities?.createSupplierReturn && (
+                  <div className="flex justify-end border-t border-border-divider pt-2.5">
+                    <CustodySupplierReturnAction document={doc} line={row} />
+                  </div>
+                )}
+              </article>
+            );
+          })}
+        </div>
+      ) : (
+        <Table<ReceivingDocumentLine> rowKey="_id" dataSource={lines} pagination={false} scroll={{ x: 'max-content' }} columns={[
+          {
+            title: 'Tên hàng hoá',
+            render: (_, row) => {
+              const spec = row.productSpec ?? (row.productId ? productLookup.get(row.productId) : undefined) ?? null;
+              return (
+                <ProductSpecificationCell
+                  sku={row.productSkuSnapshot ?? spec?.sku}
+                  name={row.productNameSnapshot ?? spec?.name}
+                  productSpec={spec}
+                  lotSpec={row.lotSpec}
+                  packagingSnapshot={row.packagingSnapshot}
+                  baseUnit={row.baseUnitSnapshot || spec?.baseUnit}
+                  note={row.details?.handlingNote ?? row.note ?? null}
+                  fallbackText={row.productId ?? '—'}
+                  compact
+                  showThumbnail
+                />
+              );
+            },
+          },
+          {
+            title: 'Số lô',
+            render: (_, row) => (
+              <div className="space-y-0.5">
+                <span className="inline-block font-mono text-(length:--font-size-sm) bg-bg-app text-text-secondary px-2 py-0.5 rounded-sm border border-border-divider">
+                  {row.lotLabelSnapshot ?? row.lotId ?? '—'}
+                </span>
+                {(row.lotSpec?.tone || row.lotSpec?.calibre) && (
+                  <div className="text-(length:--font-size-sm) text-text-secondary">
+                    {[row.lotSpec.tone ? `Tone: ${row.lotSpec.tone}` : '', row.lotSpec.calibre ? `Cỡ: ${row.lotSpec.calibre}` : '']
+                      .filter(Boolean)
+                      .join(', ')}
                   </div>
                 )}
               </div>
-            );
+            ),
           },
-        },
-        { title: 'Chất lượng', render: (_, row) => qualities[row.details.qualityCode] ?? '—' },
-        ...(doc.capabilities?.createSupplierReturn ? [{ title: 'Thao tác', render: (_: unknown, row: ReceivingDocumentLine) => <CustodySupplierReturnAction document={doc} line={row} /> }] : []),
-        { title: 'Vị trí tạm giữ', render: (_, row) => editable ?
-          <Select aria-label="Vị trí tạm giữ" className="min-w-40" loading={loadingLocations} disabled={locked}
-            value={target(row)} placeholder="Chọn vị trí"
-            options={locations.map(loc => ({ value: loc._id, label: loc.name ? `${loc.code}, ${loc.name}` : loc.code }))}
-            onChange={value => setDestinations(previous => ({ ...previous, [row._id]: value }))} /> :
-          row.holdingLocationCode ?? row.holdingLocationId ?? '—' },
-        ...(editable && lines.some(measured) ? [{
-          title: 'Thể tích thực đo (m³, tùy chọn)',
-          render: (_: unknown, row: ReceivingDocumentLine) => measured(row) ? (
-            <Input
-              aria-label="Thể tích thực đo"
-              placeholder="Để trống = tự ước tính theo lô"
-              inputMode="decimal"
-              size="small"
-              disabled={locked}
-              className="min-w-56 text-right tabular-nums"
-              value={volumes[row._id] ?? ''}
-              onChange={e => setVolumes(previous => ({ ...previous, [row._id]: e.target.value }))}
-            />
-          ) : '—',
-        }] : []),
-      ]} />
+          {
+            title: 'Số lượng',
+            key: 'qty',
+            align: 'right',
+            render: (_, row) => {
+              const spec = row.productSpec ?? (row.productId ? productLookup.get(row.productId) : undefined);
+              const baseUnit = row.baseUnitSnapshot || spec?.baseUnit;
+              if (doc.workflowStatus === 'POSTED' && row.custodyBalanceQty != null) return <CustodyStockSummary line={row} unit={baseUnit} />;
+              const perPackage = row.packagingSnapshot?.baseUnitsPerPackage ?? row.lotSpec?.piecesPerCarton;
+              const pkgUnit = row.packagingSnapshot?.packageUnit || 'Thùng';
+              return (
+                <div className="text-right space-y-0.5">
+                  <div className="tabular-nums font-semibold text-text-main">
+                    {formatQuantity(row.qtyBase, baseUnit)}
+                  </div>
+                  {baseUnit && perPackage != null && Number(perPackage) > 0 && (
+                    <div className="text-(length:--font-size-sm) text-text-secondary tabular-nums">
+                      {formatCartons(row.qtyBase, perPackage, baseUnit, pkgUnit)}
+                    </div>
+                  )}
+                </div>
+              );
+            },
+          },
+          { title: 'Chất lượng', render: (_, row) => qualities[row.details.qualityCode] ?? '—' },
+          ...(doc.capabilities?.createSupplierReturn ? [{ title: 'Thao tác', render: (_: unknown, row: ReceivingDocumentLine) => <CustodySupplierReturnAction document={doc} line={row} /> }] : []),
+          { title: 'Vị trí tạm giữ', render: (_, row) => editable ?
+            <Select aria-label="Vị trí tạm giữ" className="min-w-40" loading={loadingLocations} disabled={locked}
+              value={target(row)} placeholder="Chọn vị trí"
+              options={locations.map(loc => ({ value: loc._id, label: loc.name ? `${loc.code}, ${loc.name}` : loc.code }))}
+              onChange={value => setDestinations(previous => ({ ...previous, [row._id]: value }))} /> :
+            row.holdingLocationCode ?? row.holdingLocationId ?? '—' },
+          ...(editable && lines.some(measured) ? [{
+            title: 'Thể tích thực đo (m³, tùy chọn)',
+            render: (_: unknown, row: ReceivingDocumentLine) => measured(row) ? (
+              <Input
+                aria-label="Thể tích thực đo"
+                placeholder="Để trống = tự ước tính theo lô"
+                inputMode="decimal"
+                size="small"
+                disabled={locked}
+                className="min-w-56 text-right tabular-nums"
+                value={volumes[row._id] ?? ''}
+                onChange={e => setVolumes(previous => ({ ...previous, [row._id]: e.target.value }))}
+              />
+            ) : '—',
+          }] : []),
+        ]} />
+      )}
     </Card>
-    {hasFooterActions && <div className="flex flex-wrap items-center justify-end gap-2 py-3">
+    {hasFooterActions && <div className="mobile-sticky-bar flex flex-col-reverse sm:flex-row sm:flex-wrap sm:items-center sm:justify-end gap-2 py-3 md:static md:border-0 md:bg-transparent md:px-0">
       {doc.capabilities?.cancel && (
         <Button
           variant="outline"
@@ -261,6 +375,7 @@ export function CustodyDetailPage() {
           leftIcon={<CloseOutlined />}
           disabled={locked}
           onClick={() => setCancelOpen(true)}
+          className="w-full sm:w-auto"
         >
           Hủy phiếu
         </Button>
@@ -272,6 +387,7 @@ export function CustodyDetailPage() {
           disabled={!command.retry && (!valid || !locations.length)}
           loading={isLoading}
           onClick={() => void handlePost()}
+          className="w-full sm:w-auto"
         >
           {command.retry ? 'Thử lại' : 'Cất giữ'}
         </Button>
@@ -282,6 +398,7 @@ export function CustodyDetailPage() {
           danger
           leftIcon={<RollbackOutlined />}
           onClick={() => setReverseOpen(true)}
+          className="w-full sm:w-auto"
         >
           Đảo phiếu
         </Button>

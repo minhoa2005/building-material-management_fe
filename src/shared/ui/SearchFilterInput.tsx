@@ -57,8 +57,8 @@ export const SearchFilterInput: FC<SearchFilterInputProps> = ({
 
   return (
     <div
-      style={{ width: typeof width === 'number' ? `${width}px` : width }}
-      className={clsx('relative inline-flex items-center', className)}
+      style={{ width: typeof width === 'number' ? `${width}px` : width, maxWidth: '100%' }}
+      className={clsx('relative inline-flex max-w-full items-center', className)}
     >
       <Input
         value={value}

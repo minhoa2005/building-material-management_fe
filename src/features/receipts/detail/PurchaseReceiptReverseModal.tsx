@@ -135,8 +135,8 @@ export const PurchaseReceiptReverseModal: React.FC<PurchaseReceiptReverseModalPr
             setAttachedVersion(version);
           }} />}
 
-        <div className="flex justify-end gap-2 pt-4 border-t border-border-divider">
-          <Button leftIcon={<CloseOutlined />} onClick={onClose} disabled={locked}>
+        <div className="flex flex-col-reverse gap-2 pt-4 border-t border-border-divider sm:flex-row sm:justify-end">
+          <Button leftIcon={<CloseOutlined />} className="w-full sm:w-auto" onClick={onClose} disabled={locked}>
             Hủy
           </Button>
           <Button
@@ -144,6 +144,7 @@ export const PurchaseReceiptReverseModal: React.FC<PurchaseReceiptReverseModalPr
             danger
             htmlType="submit"
             leftIcon={uncertain ? <ReloadOutlined /> : <RollbackOutlined />}
+            className="w-full sm:w-auto"
             loading={isReversing || isCheckingPreflight}
             disabled={evidenceBusy || (!uncertain && (!isEligible || poVersion === undefined))}
           >

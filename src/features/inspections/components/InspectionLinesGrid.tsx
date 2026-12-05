@@ -16,8 +16,9 @@ import {
 } from "@shared/ui";
 import type { ColumnsType } from "@shared/ui";
 import { FieldError } from "@shared/components/FieldError";
-import { useHasPermission } from "@shared/hooks";
+import { useHasPermission, useIsMobile } from "@shared/hooks";
 import { ProductSpecificationCell, formatProductSpecSummary } from "@shared/components";
+import { InspectionLinesMobileCards } from "./InspectionLinesMobileCards";
 import { LotPickerModal } from "./LotPickerModal";
 import type { LotListItem } from "@features/lots/api/lotsApi";
 import type {
@@ -103,6 +104,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
   quantityErrors,
 }) => {
   const canCreateLot = useHasPermission("product_lot:create");
+  const isCompactViewport = useIsMobile(1023);
   const [lotDialogKey, setLotDialogKey] = useState<string | null>(null);
   const latestLines = useRef(lines);
   useEffect(() => { latestLines.current = lines; }, [lines]);
@@ -470,7 +472,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
       ? [
           {
             title: (
-              <span className="whitespace-nowrap">Thực nhận / Đặt mua</span>
+              <span className="whitespace-nowrap">Thực nhận / Còn nhận</span>
             ),
             key: "outstanding",
             width: 200,
@@ -492,9 +494,11 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
               const poQty = context?.quantities?.find(
                 (row) => row?.lineId === line.poLineId,
               );
-              const ordered = poQty?.orderedQtyBase;
-              // compareWithPo is only enabled on open drafts and active corrections, so prior posted receipts always apply.
+              // Same limit the server applies on confirm: ordered − received − short-closed − other inspections' draft receipts.
+              const remaining = parseExactDecimal(poQty?.acceptanceHeadroomQtyBase);
               const received = exactOrZero(poQty?.receivedQtyBase);
+              const draft = exactOrZero(poQty?.openDraftCommitmentQtyBase);
+              const cancelled = exactOrZero(poQty?.cancelledQtyBase);
               const matchingLines = lines.filter(
                 (l) =>
                   l.poLineId === line.poLineId &&
@@ -505,14 +509,30 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
               )
                 ? sumQuantities(context, matchingLines).base
                 : undefined;
-              const actual = current === undefined ? undefined : received.plus(current).toFixed();
-              const orderedQty = parseExactDecimal(ordered)?.toFixed();
+              const unit = baseUnitOf(line.poLineId);
+              const excess = current !== undefined && remaining ? exactOrZero(current).minus(remaining) : undefined;
+              const over = Boolean(excess?.gt(0));
+              const breakdown = [
+                `Đặt ${formatQty(poQty?.orderedQtyBase ?? undefined, 6)}`,
+                received.gt(0) && `Đã nhập ${formatQty(received.toFixed(), 6)}`,
+                draft.gt(0) && `Nháp ${formatQty(draft.toFixed(), 6)}`,
+                cancelled.gt(0) && `Chốt thiếu ${formatQty(cancelled.toFixed(), 6)}`,
+              ].filter(Boolean).join(" · ");
               return (
-                <div className={readOnly ? undefined : "flex min-h-8 items-center justify-end"}>
-                  <span className="tabular-nums text-(length:--font-size-md) text-text-main">
-                    {formatQty(actual, 6)} / {formatQty(orderedQty, 6)}{" "}
-                    {baseUnitOf(line.poLineId)}
+                <div className={`flex flex-col items-end ${readOnly ? "" : "min-h-8 justify-center"}`}>
+                  <span className={`tabular-nums text-(length:--font-size-md) ${over ? "text-status-danger" : "text-text-main"}`}>
+                    {formatQty(current, 6)} / {formatQty(remaining?.toFixed(), 6)} {unit}
                   </span>
+                  {over && (
+                    <span className="tabular-nums text-(length:--font-size-sm) text-status-danger">
+                      Vượt {formatQty(excess!.toFixed(), 6)} {unit}
+                    </span>
+                  )}
+                  {(received.gt(0) || draft.gt(0) || cancelled.gt(0)) && (
+                    <span className="tabular-nums text-(length:--font-size-sm) text-text-secondary">
+                      {breakdown}
+                    </span>
+                  )}
                 </div>
               );
             },
@@ -747,40 +767,59 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
 
   return (
     <div className="visible-table-scroll w-full min-w-0 space-y-3">
-      <Table<InspectionDraftLine>
-        className="inspection-lines-table"
-        rowKey={(record) => inspectionRowKey(record, lines.indexOf(record))}
-        columns={columns}
-        dataSource={lines}
-        pagination={false}
-        scroll={{ x: "max-content" }}
-        size="small"
-        bordered
-      />
+      {isCompactViewport ? (
+        <InspectionLinesMobileCards
+          lines={lines}
+          context={context}
+          readOnly={readOnly}
+          compareWithPo={compareWithPo}
+          receivingLocations={receivingLocations}
+          errors={errors}
+          quantityErrors={quantityErrors}
+          onUpdateLine={handleUpdateLine}
+          onUnitChange={handleUnitChange}
+          onSplitLine={handleSplitLine}
+          onRemoveLine={handleRemoveLine}
+          onOpenLotPicker={setLotDialogKey}
+        />
+      ) : (
+        <Table<InspectionDraftLine>
+          className="inspection-lines-table"
+          rowKey={(record) => inspectionRowKey(record, lines.indexOf(record))}
+          columns={columns}
+          dataSource={lines}
+          pagination={false}
+          scroll={{ x: "max-content" }}
+          size="small"
+          bordered
+        />
+      )}
 
       {!readOnly && (
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-          <div className="flex items-center gap-2">
+        <div className="flex flex-col gap-2 pt-1 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
-              size="small"
+              size={isCompactViewport ? "middle" : "small"}
               variant="outline"
               leftIcon={<PlusOutlined />}
+              className="flex-1 sm:flex-none"
               onClick={handleAddLine}
               disabled={lines.length >= MAX_INSPECTION_LINES}
             >
               Thêm dòng
             </Button>
             <Button
-              size="small"
+              size={isCompactViewport ? "middle" : "small"}
               variant="danger-outline"
               leftIcon={<DeleteOutlined />}
+              className="flex-1 sm:flex-none"
               onClick={() => onChange([])}
               disabled={lines.length === 0}
             >
               Xóa hết
             </Button>
           </div>
-          <span className="text-xs text-text-secondary">
+          <span className="text-xs text-text-secondary tabular-nums">
             Tổng số: {lines.length} dòng
           </span>
         </div>

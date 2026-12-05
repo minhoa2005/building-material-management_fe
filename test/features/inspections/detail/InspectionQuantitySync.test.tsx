@@ -203,6 +203,11 @@ describe('Inspection quantity FE/BE sync', () => {
 
     const qtyInput = await screen.findByLabelText('Thực nhận');
     await pickLot('lô a');
+    // A lot with a carton size defaults to cartons; this case counts fractional Kg.
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Đơn vị' }));
+    fireEvent.click(await screen.findByText('Kg', {
+      selector: '.ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option-content',
+    }));
     // Typing "1," must not immediately mark invalid before blur.
     fireEvent.change(qtyInput, { target: { value: '1,' } });
     expect(qtyInput).not.toHaveAttribute('aria-invalid', 'true');

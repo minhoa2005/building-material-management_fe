@@ -1,12 +1,14 @@
 import { exactOrZero } from '@shared/lib/exactDecimal';
 import { Table, Tag } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
+import { useIsMobile } from '@shared/hooks';
 import { formatQuantity, summarizeQuantitiesByUnit } from '@shared/lib';
 import { ProductSpecificationCell, formatCartons, useProductSpecLookup } from '@shared/components';
 import type { ReceiptLineItem } from '@shared/types/receipts/receipt.types';
 import { getQualityTag } from './utils';
 
 export function ReceiptLinesTable({ lines }: { lines: ReceiptLineItem[] }) {
+  const isMobile = useIsMobile();
   const productLookup = useProductSpecLookup(lines);
   const getProductSpec = (row: ReceiptLineItem) => row.productSpec ?? productLookup.get(row.productId);
   const getBaseUnit = (row: ReceiptLineItem) => row.baseUnitSnapshot?.trim() || getProductSpec(row)?.baseUnit?.trim();
@@ -156,6 +158,107 @@ export function ReceiptLinesTable({ lines }: { lines: ReceiptLineItem[] }) {
   ];
 
   const quantityTotals = summarizeQuantitiesByUnit(lines.map(getQuantity).filter(({ unit }) => unit));
+
+  if (isMobile) {
+    return (
+      <div className="space-y-3">
+        {lines.map((row, idx) => {
+          const spec = getProductSpec(row);
+          const { qty, unit } = getQuantity(row);
+          const baseUnit = getBaseUnit(row);
+          const enteredUnit = getEnteredUnit(row);
+          const perPackage = row.packagingSnapshot?.baseUnitsPerPackage ?? row.lotSpec?.piecesPerCarton;
+          const pkgUnit = row.packagingSnapshot?.packageUnit || 'Thùng';
+          const quality = getQualityTag(row.qualityCode ?? row.details?.qualityCode);
+          const code = row.destinationLocationCode ?? row.destinationLocationId ?? row.details?.receivingLocationId;
+          const lotDetails = [
+            row.lotSpec?.tone ? `Tone: ${row.lotSpec.tone}` : '',
+            row.lotSpec?.calibre ? `Cỡ: ${row.lotSpec.calibre}` : '',
+          ].filter(Boolean);
+          return (
+            <article
+              key={row._id ?? row.id ?? String(row.lineNo ?? idx)}
+              className="rounded-lg border border-border-divider bg-bg-card p-3 space-y-3"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <span className="inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-sm bg-bg-app px-1.5 text-(length:--font-size-sm) font-semibold text-text-secondary tabular-nums">
+                  #{row.lineNo ?? idx + 1}
+                </span>
+                <Tag color={quality.color} className="m-0 text-(length:--font-size-sm) text-text-main!">
+                  {quality.label}
+                </Tag>
+              </div>
+              <ProductSpecificationCell
+                sku={row.productSkuSnapshot ?? spec?.sku}
+                name={row.productNameSnapshot ?? spec?.name}
+                productSpec={spec}
+                lotSpec={row.lotSpec}
+                packagingSnapshot={row.packagingSnapshot}
+                baseUnit={baseUnit}
+                note={row.note}
+                fallbackText={row.productId}
+                showThumbnail
+              />
+              <dl className="m-0 grid grid-cols-2 gap-3 border-t border-border-divider pt-3 text-(length:--font-size-sm)">
+                <div className="min-w-0">
+                  <dt className="text-text-secondary mb-1">Số lô</dt>
+                  <dd className="m-0 space-y-0.5">
+                    <span className="inline-block font-mono bg-bg-app text-text-secondary px-2 py-0.5 rounded-sm border border-border-divider">
+                      {row.lotLabelSnapshot ?? row.lotId ?? '—'}
+                    </span>
+                    {lotDetails.length > 0 && (
+                      <div className="text-text-secondary">{lotDetails.join(', ')}</div>
+                    )}
+                  </dd>
+                </div>
+                <div className="min-w-0">
+                  <dt className="text-text-secondary mb-1">Vị trí nhận</dt>
+                  <dd className="m-0">
+                    {code ? (
+                      <div className="space-y-0.5">
+                        <span className="font-mono font-medium text-text-main">{code}</span>
+                        {row.destinationLocationName && (
+                          <div className="text-text-secondary">{row.destinationLocationName}</div>
+                        )}
+                      </div>
+                    ) : (
+                      <span className="text-text-secondary">—</span>
+                    )}
+                  </dd>
+                </div>
+                <div className="col-span-2 flex flex-wrap items-baseline justify-between gap-2 border-t border-border-divider pt-2">
+                  <dt className="text-text-secondary">Số lượng</dt>
+                  <dd className="m-0 text-right space-y-0.5">
+                    <div className="tabular-nums font-semibold text-text-main text-(length:--font-size-md)">
+                      {formatQuantity(qty, unit)}
+                    </div>
+                    {baseUnit && perPackage != null && exactOrZero(perPackage).gt(0) && row.qtyBase != null && (
+                      <div className="text-text-secondary tabular-nums">
+                        {formatCartons(row.qtyBase, perPackage, baseUnit, pkgUnit)}
+                      </div>
+                    )}
+                    {row.enteredQty !== undefined && (row.enteredQty !== qty || enteredUnit !== unit) && (
+                      <div className="text-text-secondary tabular-nums">
+                        {formatQuantity(row.enteredQty, enteredUnit)} (chứng từ)
+                      </div>
+                    )}
+                  </dd>
+                </div>
+              </dl>
+            </article>
+          );
+        })}
+        {lines.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border-divider bg-bg-app p-3 text-(length:--font-size-md) font-semibold">
+            <span className="text-text-main">Tổng cộng ({lines.length} dòng hàng)</span>
+            <span className="tabular-nums text-text-main">
+              {quantityTotals.map(({ total, unit }) => formatQuantity(total, unit)).join(', ') || '—'}
+            </span>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <Table<ReceiptLineItem>

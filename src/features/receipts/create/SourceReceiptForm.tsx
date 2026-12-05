@@ -34,7 +34,7 @@ const sources = {
   TRANSFER: { resource: '', status: '', label: 'Phiếu xuất điều chuyển', party: 'Kho xuất' },
 };
 
-export function SourceReceiptPicker({ kind, id, locked, className = 'min-w-64', onChange }: {
+export function SourceReceiptPicker({ kind, id, locked, className = 'w-full sm:min-w-64', onChange }: {
   kind: SourceKind; id: string; locked: boolean; className?: string; onChange: (id?: string) => void;
 }) {
   const [search, setSearch] = useState('');
@@ -310,13 +310,16 @@ export function SourceReceiptForm({ kind, id, onDone, onCancel, headerActions }:
   }
   const customerReturn = kind === 'CUSTOMER_RETURN';
   const postingActions = <div role="group" aria-label="Thao tác nhập kho"
-    className={customerReturn ? 'flex flex-wrap items-center justify-between gap-3' : 'flex flex-wrap items-center justify-end gap-2 py-3'}>
+    className={customerReturn
+      ? 'flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:justify-between'
+      : 'sticky bottom-0 z-10 -mx-4 flex flex-col-reverse gap-2 border-t border-border-divider bg-bg-card px-4 pt-3 mobile-sticky-bar sm:flex-row sm:flex-wrap sm:items-center sm:justify-end md:static md:mx-0 md:border-0 md:bg-transparent md:px-0 md:py-3'}>
     <Button variant="outline" leftIcon={customerReturn ? <ArrowLeftOutlined aria-hidden /> : <CloseOutlined />}
+      className={customerReturn ? 'w-fit' : 'w-full sm:w-auto'}
       onClick={onCancel ?? goBack} disabled={busy || command.retry || saveAttempt.retry}>Quay lại</Button>
-    <div className="flex flex-wrap items-center gap-2">
-      {customerReturn && doc && <Button variant="outline" disabled={busy || command.retry || confirmed || query.isFetching || doc.hasPendingReassessment}
+    <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:items-center md:w-auto">
+      {customerReturn && doc && <Button variant="outline" className="w-full sm:w-auto" disabled={busy || command.retry || confirmed || query.isFetching || doc.hasPendingReassessment}
         onClick={() => void persistDraft()}>{saveAttempt.retry ? 'Thử lưu nháp lại' : 'Lưu nháp phiếu nhập'}</Button>}
-      <Button type="primary" leftIcon={<CheckOutlined aria-hidden />} loading={busy}
+      <Button type="primary" leftIcon={<CheckOutlined aria-hidden />} loading={busy} className="w-full sm:w-auto"
         disabled={saveAttempt.retry || !command.retry && (!hasLines || query.isFetching || locationQuery.isFetching || doc?.hasPendingReassessment)}
         onClick={() => {
           if (command.retry || check('post')) setConfirmed(true);

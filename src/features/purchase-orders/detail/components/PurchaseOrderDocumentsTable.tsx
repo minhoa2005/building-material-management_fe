@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { EyeOutlined } from '@ant-design/icons';
-import { Button, Card, Table, Tag } from '@shared/ui';
+import { DownOutlined, EyeOutlined, UpOutlined } from '@ant-design/icons';
+import { Button, Card, Table, TableSkeleton, Tag } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
+import { useIsMobile } from '@shared/hooks';
 import { formatQuantity } from '@shared/lib/format';
 import { ProductSpecificationCell } from '@shared/components';
 import type {
@@ -55,6 +56,8 @@ export const PurchaseOrderDocumentsTable: React.FC<PurchaseOrderDocumentsTablePr
   isLoading,
   onSelectInspection,
 }) => {
+  const isMobile = useIsMobile();
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const navigate = useNavigate();
   const open = ({ kind, id }: ReceivingSummaryDocument) => {
     const encoded = encodeURIComponent(id);
@@ -125,88 +128,189 @@ export const PurchaseOrderDocumentsTable: React.FC<PurchaseOrderDocumentsTablePr
   return (
     <Card className="rounded-md border border-border-divider bg-white shadow-2xs">
       <div className="space-y-4">
-        <Table<ReceivingSummaryDocument>
-          columns={columns}
-          dataSource={documents}
-          rowKey="id"
-          pagination={false}
-          loading={isLoading}
-          locale={{
-            emptyText: (
-              <div className="py-6 text-center text-sm text-text-secondary">
-                Chưa có phiếu kiểm hoặc nhập kho nào cho đơn mua này.
-              </div>
-            ),
-          }}
-          expandable={{
-            expandedRowRender: (record) => {
-              const nestedColumns: ColumnsType<ReceivingSummaryDocument['lines'][number]> = [
-                {
-                  title: 'Tên hàng hoá',
-                  key: 'product',
-                  render: (_, line) => {
-                    const snapshot = line.poLineId ? productSnapshotMap.get(line.poLineId) : null;
-                    const note = typeof snapshot?.note === 'string' ? snapshot.note.trim() : '';
-                    return (
-                      <ProductSpecificationCell
-                        sku={snapshot?.productSkuSnapshot ?? snapshot?.productSpec?.sku}
-                        name={snapshot?.productNameSnapshot ?? snapshot?.productSpec?.name}
-                        productSpec={snapshot?.productSpec}
-                        packagingSnapshot={snapshot?.packagingSnapshot}
-                        baseUnit={snapshot?.baseUnitSnapshot}
-                        note={note || null}
-                        fallbackText={line.poLineId ? `Dòng: ${line.poLineId}` : 'Hàng ngoài đơn'}
-                        compact
-                      />
-                    );
-                  },
-                },
-                {
-                  title: 'Đơn vị',
-                  key: 'uom',
-                  width: 100,
-                  render: (_, line) => {
-                    const snapshot = line.poLineId ? productSnapshotMap.get(line.poLineId) : null;
-                    return <span className="text-text-secondary text-(length:--font-size-sm)">{(snapshot?.baseUnitSnapshot as string) || '—'}</span>;
-                  },
-                },
-                {
-                  title: 'Số lượng nhận',
-                  key: 'qtyBase',
-                  width: 140,
-                  align: 'right',
-                  render: (_, line) => {
-                    // The summary line carries no unit: the "Đơn vị" column shows it for order lines; a line without one
-                    // (off-order) keeps the visible missing-unit marker instead of a bare number.
-                    const snapshot = line.poLineId ? productSnapshotMap.get(line.poLineId) : null;
-                    const unit = snapshot?.baseUnitSnapshot as string | undefined;
-                    return (
-                      <span className="font-semibold tabular-nums text-text-main text-(length:--font-size-md)">
-                        {unit ? line.qtyBase : formatQuantity(line.qtyBase)}
-                      </span>
-                    );
-                  },
-                },
-              ];
+        {isMobile ? (
+          isLoading ? (
+            <TableSkeleton rows={3} columns={2} ariaLabel="Đang tải phiếu liên quan" />
+          ) : documents.length === 0 ? (
+            <div className="py-6 text-center text-sm text-text-secondary">
+              Chưa có phiếu kiểm hoặc nhập kho nào cho đơn mua này.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {documents.map((record) => {
+                const isExpanded = Boolean(expandedIds[record.id]);
+                const lineCount = record.lines?.length || 0;
+                return (
+                  <article
+                    key={record.id}
+                    className="rounded-lg border border-border-divider bg-bg-card p-3.5 space-y-2.5"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0 space-y-1">
+                        <Button
+                          type="link"
+                          onClick={() => open(record)}
+                          className="!p-0 !h-auto text-(length:--font-size-md) font-semibold text-brand hover:underline cursor-pointer text-left break-all"
+                        >
+                          {record.documentNo}
+                        </Button>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Tag className="m-0 text-(length:--font-size-sm) text-text-main!">
+                            {documentKinds[record.kind]}
+                          </Tag>
+                          {getDocumentStatusTag(record.kind, record.workflowStatus)}
+                        </div>
+                      </div>
+                      <Button size="small" leftIcon={<EyeOutlined />} onClick={() => open(record)}>
+                        Xem
+                      </Button>
+                    </div>
 
-              return (
-                <div className="bg-bg-app p-3 rounded-sm border border-border-divider">
-                  <div className="text-(length:--font-size-sm) font-semibold text-text-main mb-2">
-                    Chi tiết các dòng trong phiếu:
-                  </div>
-                  <Table
-                    columns={nestedColumns}
-                    dataSource={record.lines}
-                    rowKey={(_, idx) => String(idx)}
-                    pagination={false}
-                    size="small"
-                  />
+                    <div className="text-(length:--font-size-sm) text-text-secondary tabular-nums">
+                      Thời điểm:{' '}
+                      <span className="text-text-main">
+                        {formatDateTime(record.occurredAt || record.createdAt)}
+                      </span>
+                    </div>
+
+                    {lineCount > 0 && (
+                      <div className="border-t border-border-divider pt-2 space-y-2">
+                        <Button
+                          variant="ghost"
+                          size="small"
+                          leftIcon={isExpanded ? <UpOutlined /> : <DownOutlined />}
+                          onClick={() =>
+                            setExpandedIds((prev) => ({ ...prev, [record.id]: !prev[record.id] }))
+                          }
+                          className="px-0 text-(length:--font-size-sm) font-medium text-brand"
+                        >
+                          {isExpanded ? 'Ẩn chi tiết dòng' : `Chi tiết các dòng (${lineCount})`}
+                        </Button>
+                        {isExpanded && (
+                          <div className="space-y-2 rounded-md bg-bg-app p-2.5 border border-border-divider">
+                            {record.lines.map((line, idx) => {
+                              const snapshot = line.poLineId ? productSnapshotMap.get(line.poLineId) : null;
+                              const note = typeof snapshot?.note === 'string' ? snapshot.note.trim() : '';
+                              const unit = snapshot?.baseUnitSnapshot as string | undefined;
+                              return (
+                                <div
+                                  key={idx}
+                                  className="rounded-sm bg-bg-card p-2.5 border border-border-divider space-y-1.5"
+                                >
+                                  <ProductSpecificationCell
+                                    sku={snapshot?.productSkuSnapshot ?? snapshot?.productSpec?.sku}
+                                    name={snapshot?.productNameSnapshot ?? snapshot?.productSpec?.name}
+                                    productSpec={snapshot?.productSpec}
+                                    packagingSnapshot={snapshot?.packagingSnapshot}
+                                    baseUnit={snapshot?.baseUnitSnapshot}
+                                    note={note || null}
+                                    fallbackText={line.poLineId ? `Dòng: ${line.poLineId}` : 'Hàng ngoài đơn'}
+                                    compact
+                                  />
+                                  <div className="flex justify-between text-(length:--font-size-sm) tabular-nums">
+                                    <span className="text-text-secondary">Số lượng nhận</span>
+                                    <span className="font-semibold text-text-main">
+                                      {unit ? `${line.qtyBase} ${unit}` : formatQuantity(line.qtyBase)}
+                                    </span>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          )
+        ) : (
+          <Table<ReceivingSummaryDocument>
+            columns={columns}
+            dataSource={documents}
+            rowKey="id"
+            pagination={false}
+            scroll={{ x: 'max-content' }}
+            loading={isLoading}
+            locale={{
+              emptyText: (
+                <div className="py-6 text-center text-sm text-text-secondary">
+                  Chưa có phiếu kiểm hoặc nhập kho nào cho đơn mua này.
                 </div>
-              );
-            },
-            rowExpandable: (record) => (record.lines?.length || 0) > 0,
-          }}
-        />
+              ),
+            }}
+            expandable={{
+              expandedRowRender: (record) => {
+                const nestedColumns: ColumnsType<ReceivingSummaryDocument['lines'][number]> = [
+                  {
+                    title: 'Tên hàng hoá',
+                    key: 'product',
+                    render: (_, line) => {
+                      const snapshot = line.poLineId ? productSnapshotMap.get(line.poLineId) : null;
+                      const note = typeof snapshot?.note === 'string' ? snapshot.note.trim() : '';
+                      return (
+                        <ProductSpecificationCell
+                          sku={snapshot?.productSkuSnapshot ?? snapshot?.productSpec?.sku}
+                          name={snapshot?.productNameSnapshot ?? snapshot?.productSpec?.name}
+                          productSpec={snapshot?.productSpec}
+                          packagingSnapshot={snapshot?.packagingSnapshot}
+                          baseUnit={snapshot?.baseUnitSnapshot}
+                          note={note || null}
+                          fallbackText={line.poLineId ? `Dòng: ${line.poLineId}` : 'Hàng ngoài đơn'}
+                          compact
+                        />
+                      );
+                    },
+                  },
+                  {
+                    title: 'Đơn vị',
+                    key: 'uom',
+                    width: 100,
+                    render: (_, line) => {
+                      const snapshot = line.poLineId ? productSnapshotMap.get(line.poLineId) : null;
+                      return <span className="text-text-secondary text-(length:--font-size-sm)">{(snapshot?.baseUnitSnapshot as string) || '—'}</span>;
+                    },
+                  },
+                  {
+                    title: 'Số lượng nhận',
+                    key: 'qtyBase',
+                    width: 140,
+                    align: 'right',
+                    render: (_, line) => {
+                      // The summary line carries no unit: the "Đơn vị" column shows it for order lines; a line without one
+                      // (off-order) keeps the visible missing-unit marker instead of a bare number.
+                      const snapshot = line.poLineId ? productSnapshotMap.get(line.poLineId) : null;
+                      const unit = snapshot?.baseUnitSnapshot as string | undefined;
+                      return (
+                        <span className="font-semibold tabular-nums text-text-main text-(length:--font-size-md)">
+                          {unit ? line.qtyBase : formatQuantity(line.qtyBase)}
+                        </span>
+                      );
+                    },
+                  },
+                ];
+
+                return (
+                  <div className="bg-bg-app p-3 rounded-sm border border-border-divider">
+                    <div className="text-(length:--font-size-sm) font-semibold text-text-main mb-2">
+                      Chi tiết các dòng trong phiếu:
+                    </div>
+                    <Table
+                      columns={nestedColumns}
+                      dataSource={record.lines}
+                      rowKey={(_, idx) => String(idx)}
+                      pagination={false}
+                      scroll={{ x: 'max-content' }}
+                      size="small"
+                    />
+                  </div>
+                );
+              },
+              rowExpandable: (record) => (record.lines?.length || 0) > 0,
+            }}
+          />
+        )}
       </div>
     </Card>
   );

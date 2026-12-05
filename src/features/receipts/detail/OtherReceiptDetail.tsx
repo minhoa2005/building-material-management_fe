@@ -80,18 +80,18 @@ export function OtherReceiptDetail({ receipt }: { receipt: GenericReceiptDocumen
     <Card title="Hàng hóa"><ReceiptLinesTable lines={receipt.lines ?? []} /></Card>
     {command.retry && <Alert type="warning" message="Chưa xác định kết quả. Hãy thử lại thao tác."
       action={<Button icon={<ReloadOutlined />} disabled={busy} onClick={() => retryAction && void run(retryAction)}>Thử lại</Button>} />}
-    {!command.retry && <div className="sticky bottom-0 flex flex-wrap justify-end gap-2 border-t border-border-divider bg-white p-3">
-      {capabilities?.cancel && <Button leftIcon={<CloseOutlined />} disabled={busy} onClick={() => setAction('cancel')}>Hủy phiếu</Button>}
-      {capabilities?.edit && <Button leftIcon={<EditOutlined />} disabled={busy}
+    {!command.retry && <div className="sticky bottom-0 z-10 -mx-4 flex flex-col-reverse gap-2 border-t border-border-divider bg-bg-card px-4 pt-3 mobile-sticky-bar sm:flex-row sm:flex-wrap sm:justify-end md:mx-0 md:rounded-md md:border md:p-3">
+      {capabilities?.cancel && <Button leftIcon={<CloseOutlined />} className="w-full sm:w-auto" disabled={busy} onClick={() => setAction('cancel')}>Hủy phiếu</Button>}
+      {capabilities?.edit && <Button leftIcon={<EditOutlined />} className="w-full sm:w-auto" disabled={busy}
         to={`/receipts/create?kind=OTHER&editId=${encodeURIComponent(receipt._id)}`}>Sửa nháp</Button>}
-      {capabilities?.submit && <Button type="primary" leftIcon={<SendOutlined />} loading={submitting.isLoading} disabled={busy}
+      {capabilities?.submit && <Button type="primary" leftIcon={<SendOutlined />} className="w-full sm:w-auto" loading={submitting.isLoading} disabled={busy}
         onClick={() => void run('submit')}>Gửi duyệt</Button>}
       {capabilities?.approve && <>
-        <Button danger leftIcon={<CloseOutlined />} onClick={() => setAction('reject')}>Từ chối</Button>
-        <Button type="primary" leftIcon={<CheckOutlined />} onClick={() => setAction('approve')}>Duyệt</Button>
+        <Button danger leftIcon={<CloseOutlined />} className="w-full sm:w-auto" onClick={() => setAction('reject')}>Từ chối</Button>
+        <Button type="primary" leftIcon={<CheckOutlined />} className="w-full sm:w-auto" onClick={() => setAction('approve')}>Duyệt</Button>
       </>}
-      {capabilities?.reverse && <Button danger leftIcon={<RollbackOutlined />} onClick={() => setReverseOpen(true)}>Hoàn tác</Button>}
-      {capabilities?.post && <Button type="primary" leftIcon={<CheckOutlined />} loading={busy} onClick={() => setPostConfirmOpen(true)}>Nhập kho</Button>}
+      {capabilities?.reverse && <Button danger leftIcon={<RollbackOutlined />} className="w-full sm:w-auto" onClick={() => setReverseOpen(true)}>Hoàn tác</Button>}
+      {capabilities?.post && <Button type="primary" leftIcon={<CheckOutlined />} className="w-full sm:w-auto" loading={busy} onClick={() => setPostConfirmOpen(true)}>Nhập kho</Button>}
     </div>}
     {capabilities?.post && <Modal
       open={postConfirmOpen}

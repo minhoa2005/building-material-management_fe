@@ -5,7 +5,7 @@ import { CloseOutlined, DeleteOutlined, PlusOutlined, SaveOutlined } from '@ant-
 import { Alert, Button, Card, Input, Select, Table, Tag, message, type ColumnsType } from '@shared/ui';
 import { useGetWarehouseLocationsQuery, useGetWarehouseOptionsQuery } from '@shared/api/warehouseLocationsApi';
 import { useCommandAttempt } from '@shared/hooks/useCommandAttempt';
-import { useNavigateBack } from '@shared/hooks';
+import { useIsMobile, useNavigateBack } from '@shared/hooks';
 import { CartonQtyField } from '@shared/components/CartonQtyInput';
 import { FieldError, focusFirstFieldError } from '@shared/components/FieldError';
 import { useGetProductsQuery } from '@features/products/api/productsApi';
@@ -24,26 +24,27 @@ function lineQuantity(row: FormLine) {
 
 const qualities = [{ value: 'GOOD', label: 'Đạt' }, { value: 'DAMAGED', label: 'Hư hỏng' }, { value: 'PENDING', label: 'Chờ kiểm' }, { value: 'BLOCKED', label: 'Cách ly' }];
 
-function LotSelect({ row, onChange, disabled, error }: { row: FormLine; onChange: (id: string) => void; disabled: boolean; error?: string }) {
+function LotSelect({ row, onChange, disabled, error, fullWidth }: { row: FormLine; onChange: (id: string) => void; disabled: boolean; error?: string; fullWidth?: boolean }) {
   const lots = useGetLotsQuery({ productId: row.productId, identificationStatus: 'VERIFIED', limit: 100 }, { skip: !row.productId });
-  return <FieldError error={error} compact>{(aria) => <Select {...aria} status={error ? "error" : undefined} aria-label="Số lô" showSearch={{ optionFilterProp: 'label' }} className="min-w-36"
+  return <FieldError error={error} compact={!fullWidth}>{(aria) => <Select {...aria} status={error ? "error" : undefined} aria-label="Số lô" showSearch={{ optionFilterProp: 'label' }} className={fullWidth ? "w-full" : "min-w-36"}
     value={row.lotId || undefined} placeholder="Chọn lô" disabled={disabled || !row.productId} loading={lots.isFetching}
     options={(lots.currentData?.data.items ?? []).map(lot => ({ value: lot.id, label: lot.manufacturerLot }))}
     onChange={onChange} />}</FieldError>;
 }
 
 // Same query args as LotSelect, so RTK Query serves the cached lot list and exposes the lot's carton size.
-function QtyCell({ row, onChange, onBlur, disabled, error }: { row: FormLine; onChange: (qty: string, invalidText: boolean) => void; onBlur: () => void; disabled: boolean; error?: string }) {
+function QtyCell({ row, onChange, onBlur, disabled, error, fullWidth }: { row: FormLine; onChange: (qty: string, invalidText: boolean) => void; onBlur: () => void; disabled: boolean; error?: string; fullWidth?: boolean }) {
   const lots = useGetLotsQuery({ productId: row.productId, identificationStatus: 'VERIFIED', limit: 100 }, { skip: !row.productId });
   const perCarton = lots.currentData?.data.items.find(lot => lot.id === row.lotId)?.piecesPerCarton;
-  return <FieldError error={error} compact>{(aria) => <CartonQtyField {...aria} label="Số lượng nhập" value={row.enteredQty} perCarton={perCarton} baseUnit={row.enteredUnit || '(thiếu ĐVT)'}
-    disabled={disabled} documentQuantity={{ whole: row.wholeBaseUnits }} onQuantityBlur={onBlur} onChange={onChange} />}</FieldError>;
+  return <FieldError error={error} compact={!fullWidth}>{(aria) => <CartonQtyField {...aria} label="Số lượng nhập" value={row.enteredQty} perCarton={perCarton} baseUnit={row.enteredUnit || '(thiếu ĐVT)'}
+    disabled={disabled} size={fullWidth ? 'middle' : 'small'} fullWidth={fullWidth} documentQuantity={{ whole: row.wholeBaseUnits }} onQuantityBlur={onBlur} onChange={onChange} />}</FieldError>;
 }
 
 export function OtherReceiptForm({ receipt, onVersionConflict }: {
   receipt?: GenericReceiptDocument;
   onVersionConflict?: () => void;
 }) {
+  const isMobile = useIsMobile();
   const navigate = useNavigate();
   const [warehouseId, setWarehouseId] = useState(receipt?.header.warehouseId ?? '');
   const [reason, setReason] = useState(receipt?.header.reason ?? '');
@@ -281,21 +282,134 @@ export function OtherReceiptForm({ receipt, onVersionConflict }: {
     <Card title="Hàng hóa">
       <FieldError error={errors?.selection} />
       <div className="space-y-4">
-        <Table<FormLine>
-          dataSource={lines}
-          columns={columns}
-          rowKey="key"
-          pagination={false}
-          scroll={{ x: 850 }}
-          size="small"
-        />
-        <Button leftIcon={<PlusOutlined />} disabled={locked || lines.length >= 100} onClick={addLine}>Thêm dòng</Button>
+        {isMobile ? (
+          lines.length === 0 ? (
+            <p className="m-0 text-sm text-text-secondary">Chưa có dòng hàng hóa nào. Bấm &ldquo;Thêm dòng&rdquo; để bắt đầu.</p>
+          ) : (
+            <div className="space-y-4">
+              {lines.map((row, idx) => (
+                <article key={row.key} className="rounded-lg border border-border-divider bg-bg-card p-3 space-y-3">
+                  <div className="flex items-center justify-between gap-2 border-b border-border-divider pb-2">
+                    <span className="text-(length:--font-size-sm) font-semibold text-text-secondary">Dòng #{idx + 1}</span>
+                    <Button
+                      variant="danger-outline"
+                      aria-label="Xóa dòng"
+                      icon={<DeleteOutlined />}
+                      disabled={locked}
+                      onClick={() => setLines((rows) => rows.filter((line) => line.key !== row.key))}
+                    />
+                  </div>
+                  <div>
+                    <div className="mb-1 text-(length:--font-size-sm) font-medium text-text-secondary">Mặt hàng *</div>
+                    <FieldError error={errors?.lineErrors[row.key]?.productId}>{(aria) => <Select
+                      {...aria} status={aria["aria-invalid"] ? "error" : undefined}
+                      aria-label="Mặt hàng"
+                      className="w-full"
+                      placeholder="Tìm sản phẩm"
+                      disabled={locked}
+                      value={row.productId || undefined}
+                      loading={productQuery.isFetching}
+                      showSearch={{ filterOption: false, onSearch: setProductSearch }}
+                      options={products.map((product) => ({
+                        value: product.id,
+                        label: `${product.sku}, ${product.name}`,
+                      }))}
+                      onChange={(value) => {
+                        const product = products.find((product) => product.id === value);
+                        patch(row.key, {
+                          productId: value,
+                          lotId: '',
+                          enteredUnit: product?.baseUom.code ?? '',
+                          wholeBaseUnits: product?.wholeBaseUnits,
+                        });
+                        setProductSearch('');
+                      }}
+                    />}</FieldError>
+                  </div>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <div className="mb-1 text-(length:--font-size-sm) font-medium text-text-secondary">Số lô *</div>
+                      <LotSelect row={row} fullWidth disabled={locked} error={errors?.lineErrors[row.key]?.lotId} onChange={(lotId) => patch(row.key, { lotId })} />
+                    </div>
+                    <div>
+                      <div className="mb-1 text-(length:--font-size-sm) font-medium text-text-secondary">Đơn vị nhập</div>
+                      <div className="min-h-10 flex items-center rounded-md border border-border-divider bg-bg-app px-3 text-(length:--font-size-md) text-text-main">
+                        {row.enteredUnit || '—'}
+                      </div>
+                      <FieldError error={errors?.lineErrors[row.key]?.enteredUnit} />
+                    </div>
+                  </div>
+                  <div>
+                    <div className="mb-1 text-(length:--font-size-sm) font-medium text-text-secondary">Số lượng *</div>
+                    <QtyCell row={row} fullWidth disabled={locked} error={row.quantityTouched ? lineQuantity(row).error : undefined}
+                      onBlur={() => patch(row.key, { quantityTouched: Boolean(lineQuantity(row).error) })}
+                      onChange={(enteredQty, invalidQuantity) => {
+                        const next = { ...row, enteredQty, invalidQuantity };
+                        patch(row.key, { enteredQty, invalidQuantity, quantityTouched: Boolean(row.quantityTouched && lineQuantity(next).error) });
+                      }} />
+                  </div>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <div className="mb-1 text-(length:--font-size-sm) font-medium text-text-secondary">Chất lượng *</div>
+                      <FieldError error={errors?.lineErrors[row.key]?.qualityCode}>{(aria) => <Select
+                        {...aria} status={aria["aria-invalid"] ? "error" : undefined}
+                        aria-label="Chất lượng"
+                        className="w-full"
+                        options={qualities}
+                        value={row.qualityCode}
+                        disabled={locked}
+                        onChange={(qualityCode) =>
+                          patch(row.key, { qualityCode, destinationLocationId: '' })
+                        }
+                      />}</FieldError>
+                    </div>
+                    <div>
+                      <div className="mb-1 text-(length:--font-size-sm) font-medium text-text-secondary">Vị trí nhận *</div>
+                      <FieldError error={errors?.lineErrors[row.key]?.destinationLocationId}>{(aria) => <Select
+                        {...aria} status={aria["aria-invalid"] ? "error" : undefined}
+                        aria-label="Vị trí nhận"
+                        className="w-full"
+                        placeholder="Chọn vị trí"
+                        value={row.destinationLocationId || undefined}
+                        loading={locationQuery.isFetching}
+                        disabled={locked || !warehouseId}
+                        options={locations
+                          .filter(
+                            (loc) =>
+                              loc.kind ===
+                              (row.qualityCode === 'GOOD' ? 'RECEIVING' : 'QUARANTINE')
+                          )
+                          .map((loc) => ({
+                            value: loc.id,
+                            label: loc.name ? `${loc.code}, ${loc.name}` : loc.code,
+                          }))}
+                        onChange={(destinationLocationId) =>
+                          patch(row.key, { destinationLocationId })
+                        }
+                      />}</FieldError>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )
+        ) : (
+          <Table<FormLine>
+            dataSource={lines}
+            columns={columns}
+            rowKey="key"
+            pagination={false}
+            scroll={{ x: 850 }}
+            size="small"
+          />
+        )}
+        <Button leftIcon={<PlusOutlined />} className="w-full sm:w-auto" disabled={locked || lines.length >= 100} onClick={addLine}>Thêm dòng</Button>
       </div>
     </Card>
     {command.retry && <Alert type="warning" message="Chưa xác định kết quả lưu nháp. Hãy thử lại cùng lệnh." />}
-    <div className="flex flex-wrap items-center justify-end gap-2 py-3">
-      <Button leftIcon={<CloseOutlined />} onClick={goBack} disabled={locked}>Hủy</Button>
-      <Button type="primary" leftIcon={<SaveOutlined />} loading={busy} onClick={() => void save()}>{command.retry ? 'Thử lại' : 'Lưu nháp'}</Button>
+    <div className="sticky bottom-0 z-10 -mx-4 flex flex-col-reverse gap-2 border-t border-border-divider bg-bg-card px-4 pt-3 mobile-sticky-bar sm:flex-row sm:flex-wrap sm:items-center sm:justify-end md:static md:mx-0 md:border-0 md:bg-transparent md:px-0 md:py-3">
+      <Button leftIcon={<CloseOutlined />} className="w-full sm:w-auto" onClick={goBack} disabled={locked}>Hủy</Button>
+      <Button type="primary" leftIcon={<SaveOutlined />} className="w-full sm:w-auto" loading={busy} onClick={() => void save()}>{command.retry ? 'Thử lại' : 'Lưu nháp'}</Button>
     </div>
   </div>;
 }

@@ -994,7 +994,7 @@ export function ReplenishmentDraftEditor({
 
   return (
     <>
-      <div ref={editorRef} className="space-y-6">
+      <div ref={editorRef} className="space-y-4 md:space-y-6">
         {uncertain && (
           <Alert
             type="warning"
@@ -1004,7 +1004,7 @@ export function ReplenishmentDraftEditor({
         )}
 
         {/* Responsive 2-column layout: Left (Search + Table) vs Right (Thông tin yêu cầu) */}
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 md:gap-6 items-start">
           {/* Cột chính bên trái: Tìm kiếm sản phẩm + Bảng danh sách */}
           <section className="xl:col-span-8 2xl:col-span-9 min-w-0">
             <Card className="bg-white shadow-2xs border-border-divider">
@@ -1128,17 +1128,18 @@ export function ReplenishmentDraftEditor({
         }
         width={720}
         footer={
-          <div className="flex items-center gap-3 pt-3 border-t border-border-divider justify-end">
+          <div className="flex flex-col-reverse sm:flex-row sm:items-center gap-2 sm:gap-3 pt-3 border-t border-border-divider sm:justify-end">
             <Button
               variant="outline"
               leftIcon={<CloseOutlined />}
               disabled={saving || uncertain}
               onClick={handleCancelSubmitDialog}
+              className="w-full sm:w-auto"
             >
               Hủy
             </Button>
             <Button
-              className="bg-brand-primary text-white hover:bg-brand-primary/90"
+              className="w-full sm:w-auto bg-brand-primary text-white hover:bg-brand-primary/90"
               leftIcon={<CheckOutlined />}
               loading={saving}
               onClick={() => void handleConfirmSubmitFromDialog()}
@@ -1197,11 +1198,11 @@ export function ReplenishmentDraftEditor({
                   key={item.lineIndex}
                   className="rounded-md border border-border-divider p-4 space-y-4 text-sm"
                 >
-                  <header className="flex items-start justify-between gap-2">
-                    <h3 className="font-semibold text-text-main">
+                  <header className="flex flex-wrap items-start justify-between gap-2">
+                    <h3 className="font-semibold text-text-main break-words">
                       Dòng {item.lineIndex + 1}: {item.productName}
                     </h3>
-                    <Tag className="font-mono text-sm">{item.sku}</Tag>
+                    <Tag className="font-mono text-sm m-0 shrink-0">{item.sku}</Tag>
                   </header>
 
                   {hasOpenRequest && (
