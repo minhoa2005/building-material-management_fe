@@ -46,10 +46,10 @@ function useRendererFailure() {
   return [useSyncExternalStore(store.subscribe, store.get), store.fail] as const;
 }
 
-type SceneProps = { locations?:Location[]; layout: Layout; selected?: PalletSelection; showWalls?: boolean; selectedEdge?: number } & PalletInteraction;
+type SceneProps = { rackViewer?:boolean; selectedLocationId?:string; locations?:Location[]; layout: Layout; selected?: PalletSelection; showWalls?: boolean; selectedEdge?: number } & PalletInteraction;
 
 function SceneCanvas({
-  layout, locations,
+  layout, locations, rackViewer, selectedLocationId,
   editable,
   selected,
   onSelect,
@@ -63,6 +63,13 @@ function SceneCanvas({
   const targets = useRef<ScenePallet[]>([]);
   const options = useRef<PalletInteraction>({ editable, onSelect, onMove, onSelectSlot });
   const selection = useRef(selected);
+  const activeLocation = useRef(selectedLocationId);
+  const showSelected = useRef<((id?:string) => void) | undefined>(undefined);
+  const [hoveredId, setHoveredId] = useState<string>();
+  useEffect(() => {
+    activeLocation.current = selectedLocationId;
+    showSelected.current?.(selectedLocationId);
+  }, [selectedLocationId]);
   const walls = useRef<THREE.Group | null>(null);
   const wallsVisible = useRef(showWalls);
   useEffect(() => {
@@ -118,6 +125,8 @@ function SceneCanvas({
     }
     targets.current = [];
     const slots: SceneSlot[] = [];
+    const rackHits = new Map<string, THREE.Mesh>();
+    const hitMaterial = new THREE.MeshBasicMaterial();
     const rackParts:{transform:THREE.Object3D;color:string;bin:SceneSlot}[]=[];
     const rackGeometry=new THREE.BoxGeometry(1,1,1);
     scene.add(new THREE.HemisphereLight(0xffffff, 0x657590, 2.5));
@@ -167,6 +176,16 @@ function SceneCanvas({
                 return box;
               };
               const width = Number(bin.usableWidthMm)/1000, length = Number(bin.usableLengthMm)/1000;
+              if (rackViewer) {
+                const hit = new THREE.Mesh(rackGeometry, hitMaterial);
+                hit.position.set(cx, cy, bottom + height / 2);
+                hit.scale.set(slot.width, slot.length, height);
+                hit.rotation.z = zone.rotation * Math.PI / 180;
+                hit.updateMatrixWorld();
+                hit.visible = false;
+                rackHits.set(bin.id, hit);
+                slots.push({mesh:hit, zoneId:zone.id, slotId:slot.id, locationId:bin.id});
+              }
               part(width,length,0.035,bottom,'#657785');
               for (const [a,b] of [[0,1],[2,3]]) {
                 const beam=part(slot.width,0.05,0.055,bottom+height,'#dd752e');
@@ -221,7 +240,7 @@ function SceneCanvas({
           batch.setColorAt(i,new THREE.Color(item.color));
         });
         scene.add(batch);
-        slots.push({mesh:batch,zoneId:'',slotId:'',instances:rackParts.map(item=>item.bin)});
+        if (!rackViewer) slots.push({mesh:batch,zoneId:'',slotId:'',instances:rackParts.map(item=>item.bin)});
       }else rackGeometry.dispose();
       points.forEach((a, index) => {
         const b = points[(index + 1) % points.length];
@@ -266,7 +285,43 @@ function SceneCanvas({
     renderer.domElement.setAttribute('aria-label', 'Mô hình kệ kho 3D, chọn ô để xem tồn');
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     host.appendChild(renderer.domElement);
-    const unbind = bindPalletInteraction(renderer.domElement, camera, controls, targets.current, () => options.current, slots);
+    function makeHighlight(color: string, opacity: number) {
+      const box = new THREE.Mesh(rackGeometry, new THREE.MeshBasicMaterial({
+        color, transparent:true, opacity, depthWrite:false,
+      }));
+      const border = new THREE.LineSegments(new THREE.EdgesGeometry(rackGeometry), new THREE.LineBasicMaterial({color}));
+      box.add(border);
+      scene.add(box);
+      box.visible = false;
+      return (id?:string) => {
+        const hit = id && rackHits.get(id);
+        box.visible = Boolean(hit);
+        if (hit) {
+          box.position.copy(hit.position);
+          box.rotation.copy(hit.rotation);
+          box.scale.copy(hit.scale).multiplyScalar(0.99);
+        }
+      };
+    }
+    let hover: ((slot?:SceneSlot) => void) | undefined;
+    if (rackViewer) {
+      const selectedBox = makeHighlight('#1455bc', 0.21);
+      const hoverBox = makeHighlight('#008381', 0.15);
+      let hovered: string | undefined;
+      showSelected.current = id => {
+        selectedBox(id);
+        hoverBox(hovered === id ? undefined : hovered);
+      };
+      showSelected.current(activeLocation.current);
+      hover = slot => {
+        if (hovered === slot?.locationId) return;
+        hovered = slot?.locationId;
+        setHoveredId(hovered);
+        hoverBox(hovered === activeLocation.current ? undefined : hovered);
+        renderer.domElement.style.cursor = hovered ? 'pointer' : '';
+      };
+    }
+    const unbind = bindPalletInteraction(renderer.domElement, camera, controls, targets.current, () => options.current, slots, hover);
     const resize = new ResizeObserver(() => {
       const w = host.clientWidth;
       const h = host.clientHeight;
@@ -289,6 +344,8 @@ function SceneCanvas({
         target: controls.target.clone(),
       };
       unbind();
+      hitMaterial.dispose();
+      showSelected.current = undefined;
       cancelAnimationFrame(frame);
       resize.disconnect();
       controls.dispose();
@@ -305,10 +362,14 @@ function SceneCanvas({
       renderer.dispose();
       renderer.domElement.remove();
     };
-  }, [layout, locations, selectedEdge, reportFailure]);
+  }, [layout, locations, selectedEdge, rackViewer, reportFailure]);
 
+  const focus = rackViewer && locations?.find(bin => bin.id === (hoveredId ?? selectedLocationId));
   return (
     <div className="warehouse-scene" ref={container}>
+      {focus && <div className="rack-slot-feedback">
+        {focus.id === selectedLocationId ? 'Đã chọn' : 'Đang trỏ'} · <strong>{focus.code}</strong> · {focus.contents ? 'Có hàng' : 'Ô trống'}
+      </div>}
       {failed && <p role="alert">{WEBGL_FAILURE}</p>}
     </div>
   );

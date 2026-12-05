@@ -740,6 +740,6 @@ export default function Warehouse3DPage() {
   if (query.error) return <Alert type="error" message="Không tải được kho hoặc bạn không có quyền xem kho này." />;
   if (!query.currentData) return <p role="status">Đang tải thiết kế kho…</p>;
   const applied=query.currentData.layout3dApplied??query.currentData.layout3d;
-  if(search.get('view')==='rack' && applied)return <RackViewer warehouse={query.currentData} layout={applied}/>;
+  if(search.get('view')==='rack' && applied)return <RackViewer key={id} refresh={query.refetch} warehouse={query.currentData} layout={applied}/>;
   return <Editor key={id} warehouse={query.currentData} refreshWarehouse={query.refetch} />;
 }
