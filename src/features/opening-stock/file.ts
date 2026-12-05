@@ -1,6 +1,6 @@
 import { loadWorkbook, readSheet, writeTemplate, type ImportRow } from '@shared/lib/excelImport';
 
-export const openingColumns = {
+const originalColumns = {
   rowNo: 'STT',
   sku: 'SKU',
   manufacturerCode: 'Hãng',
@@ -12,10 +12,16 @@ export const openingColumns = {
   enteredUnit: 'ĐVT',
 } as const;
 
+export const openingColumns = { ...originalColumns,
+  loadLengthMm:'Dài khối gồm đế (mm)', loadWidthMm:'Rộng khối gồm đế (mm)', loadHeightMm:'Cao khối gồm đế (mm)',
+} as const;
+
 export type OpeningCol = keyof typeof openingColumns;
 
 export async function parseOpeningFile(file: File): Promise<ImportRow<OpeningCol>[]> {
   const book = await loadWorkbook(file);
+  if (book.getWorksheet('TonDau')?.columnCount === Object.keys(originalColumns).length)
+    return readSheet(book,'TonDau',originalColumns);
   return readSheet(book, 'TonDau', openingColumns);
 }
 

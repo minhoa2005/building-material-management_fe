@@ -1,10 +1,11 @@
+import { COLORS } from '../../config/colors';
 import { useId, type ReactNode } from 'react';
 import {
   AppstoreAddOutlined, BlockOutlined, BorderInnerOutlined, BorderOuterOutlined, BorderOutlined, ClearOutlined, CodeSandboxOutlined,
   DragOutlined, EditOutlined, EyeInvisibleOutlined, EyeOutlined, FormOutlined, LoginOutlined, SelectOutlined,
 } from '@ant-design/icons';
 import { Button } from '@shared/ui';
-import { PALLET_COLORS, SLOT_COLORS } from './plan-colors';
+import { SLOT_COLORS } from './plan-colors';
 
 export type DesignMode = '2d' | 'split' | '3d';
 export type ActiveTool = 'select' | 'edit' | 'pan' | 'outline' | 'door' | 'zone' | 'slot';
@@ -47,8 +48,7 @@ export function PlanLegend() {
   const items: [string, string, string?][] = [
     ['Ô đã gán vị trí', SLOT_COLORS.linked],
     ['Ô chưa gán vị trí', SLOT_COLORS.unlinked],
-    ['Pallet', PALLET_COLORS.normal],
-    ['Pallet vượt chiều cao', PALLET_COLORS.over],
+    ['Hàng trong ô', COLORS.status.warning.text],
   ];
   return (
     <ul className="design-legend" aria-label="Chú thích màu">

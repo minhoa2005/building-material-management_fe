@@ -1,3 +1,4 @@
+import { acknowledgeRackFit } from '@shared/lib/rackFit';
 import { useCallback, useRef, useState } from 'react';
 import { uncertainCommand } from '@shared/lib/commandReceipt';
 
@@ -27,5 +28,16 @@ export function useRetryableCommand() {
       throw cause;
     } finally {busy.current=false;}
   }, []);
-  return { run, uncertain: pendingKind !== null, pendingKind };
+  async function runWithRackFit<T extends {body: {idempotencyKey: string}}>(
+    kind: string, payload: T, execute: (value: T) => Promise<unknown>,
+  ) {
+    try {
+      return await run(kind, payload, execute);
+    } catch (cause) {
+      const acceptedRackFit = await acknowledgeRackFit(cause);
+      return run(kind, {...payload, body: {...payload.body, acceptedRackFit,
+        idempotencyKey: crypto.randomUUID()}}, execute);
+    }
+  }
+  return { run, runWithRackFit, uncertain: pendingKind !== null, pendingKind };
 }

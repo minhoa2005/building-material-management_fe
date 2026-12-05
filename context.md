@@ -1842,3 +1842,7 @@ Kho 3D 12/11 sửa vẽ vùng/ô: canvas có hai nút vẽ rõ ràng; cho draft 
 
 ### Quyền chức năng khu vực Kho 3D — 12/11/2026
 Permission warehouse_layout_function:update dành cho thêm/sửa/xóa functions[] của layout kho đối với vai trò không phải Chủ cửa hàng. Từ 18/11/2026, FE ZonesPanel và BE layout dùng quyền sửa kho của Chủ cửa hàng cho cả danh mục chức năng; OWNER có phạm vi mọi kho mà không cần phân công. Vai trò khác cần cả hai quyền và đúng kho được phân công; quyền riêng của Admin trong seed giữ nguyên.
+
+## Lưu theo ô kệ ngày 05/12/2026
+
+Ô kệ có địa chỉ kho/kệ/tầng/ô ngang và chứa tối đa một pallet của một lô. Chiều cao sử dụng lấy từ tầng sau khi trừ khoảng nâng. Quy cách lô và số đo thực tế xác định kích thước cả khối gồm đế. BF03 và BF04 dùng vị trí thực của cùng một kho hoặc hai kho. Bản đồ đọc tồn thực theo từng tầng.

@@ -1,3 +1,4 @@
+import { MeasuredLoadFields, type MeasuredLoad } from '@shared/components/MeasuredLoadFields';
 import { useState } from 'react';
 import { ArrowRightOutlined, CheckCircleOutlined, CloseCircleOutlined } from '@ant-design/icons';
 import { Alert, Button, Dialog, Input, Tag } from '@shared/ui';
@@ -24,6 +25,7 @@ export function MoveActions({
   open?: boolean;
   onClose?: () => void;
 }) {
+  const [loads,setLoads]=useState<Record<string,MeasuredLoad | undefined>>({});
   const [quantities, setQuantities] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [review, setReview] = useState<'cancel' | null>(null);
@@ -38,10 +40,11 @@ export function MoveActions({
   const remaining = doc.lines.filter((line) => line.remainingQtyBase !== '0');
   const lines = remaining
     .filter((line) => quantities[line.id]?.trim())
-    .map((line) => ({ lineId: line.id, actualQtyBase: quantities[line.id].trim() }));
+    .map((line) => ({ lineId: line.id, actualQtyBase: quantities[line.id].trim(), measuredLoad:loads[line.id] }));
 
   const resetForm = () => {
     setQuantities({});
+    setLoads({});
     setErrors({});
     setReview(null);
     setReason('');
@@ -81,7 +84,7 @@ export function MoveActions({
     setError('');
     try {
       if (mode === 'confirm') {
-        await retry.run(
+        await retry.runWithRackFit(
           'confirm',
           { id: doc.id, body: { expectedVersion: doc.version, idempotencyKey: crypto.randomUUID(), lines } },
           (payload) => confirm(payload).unwrap(),
@@ -140,6 +143,7 @@ export function MoveActions({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              <MeasuredLoadFields value={loads[line.id]} disabled={locked} onChange={v=>setLoads({...loads,[line.id]:v})}/>
               <CartonQtyInput
                 value={quantities[line.id] || ''}
                 perCarton={line.packagingState==='LOOSE'?undefined:line.perCarton}

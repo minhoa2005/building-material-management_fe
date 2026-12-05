@@ -1,3 +1,5 @@
+import { fitsSlot } from '@shared/lib/rackFit';
+import { MeasuredLoadFields, type MeasuredLoad } from '@shared/components/MeasuredLoadFields';
 import { useState } from 'react';
 import { CheckOutlined, DeleteOutlined, InboxOutlined, PlusOutlined } from '@ant-design/icons';
 import { Alert, Button, Dialog, Select, Table, TableSkeleton } from '@shared/ui';
@@ -11,8 +13,8 @@ type TaskLine = TransferPutawayTask['lines'][number];
 /** 30/11/2026: receipt lines of the same product, lot and receiving bin are put away as one row. */
 export type PutawayGroup = { key: string; productName: string; lotLabel: string | null; fromLocationLabel: string | null; baseUnit: string;
   piecesPerCarton?: string | null; lines: TaskLine[]; total: string };
-export type Allocation = { key: string; locationId?: string; qtyBase: string };
-type Destination = { receiptLineId: string; locationId: string; qtyBase: string };
+export type Allocation = { measuredLoad?:MeasuredLoad; key: string; locationId?: string; qtyBase: string };
+type Destination = { measuredLoad?:MeasuredLoad; receiptLineId: string; locationId: string; qtyBase: string };
 
 const SCALE = 1_000_000n;
 const fromUnits = (units: bigint) => {
@@ -52,7 +54,7 @@ export function putawayDestinations(groups: PutawayGroup[], allocations: Record<
         const part = need < left[index] ? need : left[index];
         if (part <= 0n) return;
         left[index] -= part; need -= part;
-        destinations.push({ receiptLineId: line.receiptLineId, locationId: row.locationId!, qtyBase: fromUnits(part) });
+        destinations.push({ receiptLineId: line.receiptLineId, locationId: row.locationId!, qtyBase: fromUnits(part), ...(row.measuredLoad && {measuredLoad:row.measuredLoad}) });
       });
     }
   }
@@ -86,7 +88,7 @@ function PutawayTaskForm({ id, onClose, onDone }: { id: string; onClose: () => v
   const locked = state.isLoading || retry.uncertain;
   if (query.isError) return <Alert type="error" title="Không tải được lệnh cất hàng." />;
   if (!task) return <TableSkeleton rows={2} columns={5} ariaLabel="Đang tải lệnh cất hàng" />;
-  const locations = (options.currentData?.locations || []).filter(row => row.locationType === 'STORAGE' && row.isActive);
+  const locations = (options.currentData?.locations || []).filter(row => row.locationType === 'STORAGE' && row.isActive && !row.rackOccupied);
   const groups = putawayGroups(task.lines);
   const allocationsOf = (group: PutawayGroup): Allocation[] => edited[group.key]
     ?? [{ key: 'first', locationId: group.lines[0].toLocationId ?? undefined, qtyBase: group.total }];
@@ -97,13 +99,13 @@ function PutawayTaskForm({ id, onClose, onDone }: { id: string; onClose: () => v
     if (result && 'error' in result) { setError(result.error); return; }
     setError('');
     try {
-      await retry.run('putaway', { id: task.id, body: { idempotencyKey: crypto.randomUUID(), expectedVersion: task.version, destinations: result?.destinations ?? [] } },
+      await retry.runWithRackFit('putaway', { id: task.id, body: { idempotencyKey: crypto.randomUUID(), expectedVersion: task.version, destinations: result?.destinations ?? [] } },
         payload => confirm(payload).unwrap());
       onDone();
     } catch (cause) { setError(errorText(cause)); }
   };
-  const binOptions = locations.map(location => ({ value: location.id,
-    label: location.lockedByStocktake ? `${location.code}, Đang khóa kiểm kê` : location.code, disabled: !!location.lockedByStocktake }));
+  const binOptions = (group:PutawayGroup,row:Allocation) => locations.filter(slot=>fitsSlot(slot,Number(row.qtyBase),Number(group.piecesPerCarton),group.lines[0]?.stacking,row.measuredLoad,true)).map(location => ({ value: location.id,
+    label: location.lockedByStocktake ? `${location.code}, Đang khóa kiểm kê` : fitsSlot(location,Number(row.qtyBase),Number(group.piecesPerCarton),group.lines[0]?.stacking,row.measuredLoad) ? location.code : location.code + " · Có thể không vừa pallet", disabled: !!location.lockedByStocktake }));
   return <div className="space-y-4">
     <dl className="m-0 grid gap-4 sm:grid-cols-3">
       <div><dt className="text-text-secondary">Lệnh cất hàng</dt><dd className="m-0">{task.documentNo}</dd></div>
@@ -132,7 +134,8 @@ function PutawayTaskForm({ id, onClose, onDone }: { id: string; onClose: () => v
           {rows.map((row, index) => <div key={row.key} className="flex flex-wrap items-center gap-2">
             <Select aria-label={`Vị trí cất ${group.productName} ${index + 1}`} className="min-w-40" showSearch optionFilterProp="label" placeholder="Chọn ô lưu trữ"
               loading={options.isFetching} disabled={locked || options.isFetching} value={row.locationId}
-              onChange={value => setRows(group, rows.map(item => (item.key === row.key ? { ...item, locationId: value as string } : item)))} options={binOptions} />
+              onChange={value => setRows(group, rows.map(item => (item.key === row.key ? { ...item, locationId: value as string } : item)))} options={binOptions(group,row)} />
+            <MeasuredLoadFields disabled={locked} value={row.measuredLoad} onChange={v=>setRows(group,rows.map(item=>item.key===row.key?{...item,measuredLoad:v}:item))}/>
             {rows.length > 1 && <CartonQtyInput label={`SL cất ${group.productName} ${index + 1}`} perCarton={group.piecesPerCarton ?? undefined} baseUnit={group.baseUnit}
               cartonOnly disabled={locked} value={row.qtyBase}
               onChange={qtyBase => setRows(group, rows.map(item => (item.key === row.key ? { ...item, qtyBase } : item)))} />}

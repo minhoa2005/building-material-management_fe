@@ -3,9 +3,9 @@ import { palletDragPosition, type PalletSelection } from './pallet-placement';
 import type { Point } from './types';
 
 export type ScenePallet = { mesh:THREE.Mesh; outline:THREE.LineSegments; selection:PalletSelection; origin:Point; rotation:number };
-export type SceneSlot = { mesh:THREE.Mesh; zoneId:string; slotId:string };
+export type SceneSlot = { mesh:THREE.Mesh; zoneId:string; slotId:string; locationId?:string; instances?:SceneSlot[] };
 export type PalletInteraction = { editable?:boolean; onSelect?:(selection:PalletSelection)=>void;
-  onMove?:(selection:PalletSelection,position:Point)=>boolean; onSelectSlot?:(zoneId:string,slotId:string)=>void };
+  onMove?:(selection:PalletSelection,position:Point)=>boolean; onSelectSlot?:(zoneId:string,slotId:string,locationId?:string)=>void };
 
 export function bindPalletInteraction(canvas:HTMLCanvasElement,camera:THREE.Camera,controls:{enabled:boolean},
   targets:ScenePallet[],getOptions:()=>PalletInteraction,slots:SceneSlot[] = []) {
@@ -60,8 +60,10 @@ export function bindPalletInteraction(canvas:HTMLCanvasElement,camera:THREE.Came
       floorPress=undefined;
       if(Math.hypot(event.clientX-screen.x,event.clientY-screen.y)<=4&&ray(event)){
         const hit=raycaster.intersectObjects(slots.map(slot=>slot.mesh),false)[0];
-        const slot=slots.find(item=>item.mesh===hit?.object);
-        if(slot)getOptions().onSelectSlot?.(slot.zoneId,slot.slotId);
+        const target=slots.find(item=>item.mesh===hit?.object);
+        const slot=hit?.instanceId!=null ? target?.instances?.[hit.instanceId] : target;
+        if(slot?.locationId)getOptions().onSelectSlot?.(slot.zoneId,slot.slotId,slot.locationId);
+        else if(slot)getOptions().onSelectSlot?.(slot.zoneId,slot.slotId);
       }
     }
     if(drag?.pointerId!==event.pointerId)return;

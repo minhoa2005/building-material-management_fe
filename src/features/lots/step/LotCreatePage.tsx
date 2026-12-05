@@ -1,3 +1,4 @@
+import { useStackingFields } from '../components/StackingFields';
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BarcodeOutlined, ArrowLeftOutlined, CloseOutlined, SaveOutlined } from '@ant-design/icons';
@@ -25,6 +26,7 @@ export const LotCreatePage: React.FC = () => {
   const role = useCurrentRole();
   const canCreate = role === 'owner' || role === 'warehouse';
 
+  const stacking = useStackingFields();
   const [form] = Form.useForm();
   const [errorMsg, setErrorMsg] = useState('');
   const [identificationStatus, setIdentificationStatus] = useState<'VERIFIED' | 'UNKNOWN'>('VERIFIED');
@@ -69,6 +71,7 @@ export const LotCreatePage: React.FC = () => {
         verificationReference: values.verificationReference?.trim() || undefined,
         notes: values.notes?.trim() || undefined,
         manufacturedOn: values.manufacturedOn || undefined,
+        stacking: stacking.read(),
         piecesPerCarton: Number(values.piecesPerCarton),
         cartonLengthMm: mToMm(values.cartonLengthMm) ?? '',
         cartonWidthMm: mToMm(values.cartonWidthMm) ?? '',
@@ -299,6 +302,7 @@ export const LotCreatePage: React.FC = () => {
           </div>
         </Card>
 
+      {stacking.fields}
         <div className="flex items-center justify-end gap-3 pt-2">
           <Button variant="outline" leftIcon={<CloseOutlined />} onClick={() => navigate('/lots')}>
             Hủy

@@ -1,3 +1,4 @@
+import type { Stacking, SlotDimensions } from '@shared/lib/rackFit';
 import type { MovementListData, MovementQuery } from '@shared/hooks/useMovementFilters';
 import type { CommandReceipt } from '@shared/lib/commandReceipt';
 import { presentTransfer,presentTransferSummary } from './presentation';
@@ -34,7 +35,7 @@ export type DispatchReceiptSource = {
   receivableLines?: { lineId: string; remainingQtyBase: string }[];
 };
 export type TransferOptions = { warehouses: { id: string; code: string; name: string }[]; sourceWarehouseIds: string[];
-  locations: { id: string; code: string; warehouseId: string; locationType: string; isActive: boolean; lockedByStocktake?: boolean }[];
+  locations: (SlotDimensions & { id: string; code: string; warehouseId: string; locationType: string; isActive: boolean; rackOccupied?: boolean; lockedByStocktake?: boolean })[];
   holdingPoints: { id: string; locationId: string; type: string }[];
   balances: { id: string; version: number; availableQtyBase?:string; lockedByStocktake?: boolean; holdingPointId: string; batchId: string; quantityBase: string; qualityStatus: string; ownerType: string; packagingPortions?: { packagingState: 'SEALED'|'OPEN'|'LOOSE' }[] }[];
   batches: { id: string; productId: string; manufacturerLot: string; manufacturedOn?: string | null; piecesPerCarton: number; identificationStatus: string }[];
@@ -47,7 +48,7 @@ type CreateTransferBody = { idempotencyKey: string; sourceWarehouseId: string; d
     sourceLocations?: Pick<TransferSourceLocation, 'sourceBalanceId' | 'qtyBase'>[] }[] };
 type Versioned = { idempotencyKey: string; expectedVersion: number };
 export type TransferPutawayTask = {id:string;documentNo:string;status:string;version:number;warehouseId:string;warehouseLabel:string|null;requestId:string;requestStatus:string;receiptId:string;receiptNo:string;
-  lines:{receiptLineId:string;productId?:string;lotId?:string|null;receivingLocationId?:string|null;placements?:{locationId:string;locationLabel:string|null;qtyBase:string}[];productName:string;lotLabel:string|null;fromLocationLabel:string|null;qtyBase:string;baseUnit:string;piecesPerCarton?:string|null;toLocationId:string|null;toLocationLabel:string|null}[]};
+  lines:{stacking?:Stacking;receiptLineId:string;productId?:string;lotId?:string|null;receivingLocationId?:string|null;placements?:{locationId:string;locationLabel:string|null;qtyBase:string}[];productName:string;lotLabel:string|null;fromLocationLabel:string|null;qtyBase:string;baseUnit:string;piecesPerCarton?:string|null;toLocationId:string|null;toLocationLabel:string|null}[]};
 
 const api = baseApi.injectEndpoints({ endpoints: (b) => ({
   transferPutawayTask:b.query<TransferPutawayTask,string>({query:id=>'/warehouse-transfers/tasks/'+encodeURIComponent(id),transformResponse:(response:Envelope<TransferPutawayTask>)=>response.data,providesTags:['Transfers']}),

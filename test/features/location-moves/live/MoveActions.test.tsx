@@ -36,3 +36,25 @@ it('shows the server error in the same dialog', async () => {
   fireEvent.click(within(dialog).getByRole('button', { name: /Xác nhận số lượng/ }));
   expect(await within(dialog).findByText('Phiếu vừa được cập nhật.')).toBeInTheDocument();
 });
+
+it.each([false, true])('asks before overriding rack fit (accept = %s)', async accept => {
+  mocks.confirm.mockReturnValueOnce({unwrap: () => Promise.reject({status:400, data:{
+    code:'RACK_FIT_WARNING', message:'Ô T-06 thiếu khoảng nâng.', details:{token:'reviewed'},
+  }})});
+  const onDone = vi.fn();
+  render(<MoveActions doc={doc} canConfirm canCancel onDone={onDone} open />);
+  const fill = await screen.findByRole('button', {name:/Điền hết/});
+  const dialog = fill.closest('[role=dialog]') as HTMLElement;
+  fireEvent.click(fill);
+  fireEvent.click(within(dialog).getByRole('button', {name:/Xác nhận số lượng/}));
+  const button = await screen.findByRole('button', {name:accept ? 'Đã kiểm tra, vẫn xếp hàng' : 'Quay lại kiểm tra'});
+  fireEvent.click(button);
+  if (accept) {
+    await waitFor(() => expect(onDone).toHaveBeenCalledOnce());
+    expect(mocks.confirm.mock.lastCall?.[0].body.acceptedRackFit).toBe('reviewed');
+  } else {
+    expect(await within(dialog).findByText('Ô T-06 thiếu khoảng nâng.')).toBeInTheDocument();
+    expect(mocks.confirm).toHaveBeenCalledTimes(1);
+  }
+  await waitFor(() => expect(button).not.toBeInTheDocument(), {timeout: 3000});
+});

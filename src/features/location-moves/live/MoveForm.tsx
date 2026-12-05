@@ -1,3 +1,4 @@
+import { fitsSlot } from '@shared/lib/rackFit';
 import { useState, type FormEvent } from 'react';
 import {
   CheckSquareOutlined,
@@ -96,6 +97,17 @@ export function MoveForm({
   );
   const locations = data?.locations ?? [];
 
+  const destinationFits = (slot:LocationMoveOptions['locations'][number], allowSizeWarning = false) => {
+    if (slot.id === source || slot.rackOccupied || slot.rackSetupPending) return false;
+    const picked = rows.filter(row=>selected[row.id]);
+    if (slot.rack && new Set(picked.map(row=>row.id)).size>1) return false;
+    return picked.every(row=>{
+      const choice=selected[row.id], per=Number(row.piecesPerCarton);
+      const qty=choice.unit===MIXED_UNIT ? Number(choice.cartons||0)*per+Number(choice.loose||0)
+        : Number(choice.quantity||0)*Number(row.units.find(u=>u.unit===choice.unit)?.basePerUnit??1);
+      return fitsSlot(slot,qty,per,row.stacking,qty === Number(row.qtyBase) ? row.measuredLoad : undefined,allowSizeWarning);
+    });
+  };
   const reset = () => {
     setSelected({});
     setError('');
@@ -453,7 +465,10 @@ export function MoveForm({
                 disabled={formDisabled || !source}
                 value={destination || undefined}
                 onChange={(value) => setDestination((value as string) ?? '')}
-                options={locations.filter((l) => l.id !== source).map(locationOption)}
+                options={locations.filter(slot => destinationFits(slot, true)).map(slot => {
+                  const option = locationOption(slot);
+                  return destinationFits(slot) ? option : {...option, label: option.label + " · Có thể không vừa pallet"};
+                })}
               />
             </div>
           </div>

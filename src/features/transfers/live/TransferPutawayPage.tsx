@@ -1,3 +1,5 @@
+import { fitsSlot } from '@shared/lib/rackFit';
+import { MeasuredLoadFields, type MeasuredLoad } from '@shared/components/MeasuredLoadFields';
 import { useCallback,useEffect,useRef,useState } from 'react';
 import { useNavigate,useParams,useSearchParams } from 'react-router-dom';
 import { CheckCircleOutlined,ReloadOutlined } from '@ant-design/icons';
@@ -12,17 +14,19 @@ export function TransferPutawayPage() {
   const query=useTransferPutawayTaskQuery(id),task=query.currentData;
   const options=useTransferOptionsQuery({warehouseId:task?.warehouseId||'',mode:'locations'},{skip:!task||task.status!=='OPEN'});
   const [confirm,state]=useConfirmTransferTaskMutation(),retry=useRetryableCommand();
+  const [loads,setLoads]=useState<Record<string,MeasuredLoad|undefined>>({});
   const [destinations,setDestinations]=useState<Record<string,string>>({}),[review,setReview]=useState(false),[error,setError]=useState('');
   const locked=state.isLoading||retry.uncertain;
   if(query.error)return <PageContainer><Alert type="error" title="Không có quyền hoặc không tải được TO cất hàng." /></PageContainer>;
   if(!task)return <DetailPageSkeleton ariaLabel="Đang tải TO cất hàng…" />;
   const locations=(options.currentData?.locations||[]).filter(row=>row.locationType==='STORAGE'&&row.isActive);
-  const selected=task.lines.map(row=>({receiptLineId:row.receiptLineId,locationId:destinations[row.receiptLineId]??row.toLocationId??''}));
-  const ready=selected.length>0&&selected.every(row=>locations.some(location=>location.id===row.locationId));
+  const selected=task.lines.map(row=>({receiptLineId:row.receiptLineId,measuredLoad:loads[row.receiptLineId],locationId:destinations[row.receiptLineId]??row.toLocationId??''}));
+  const ready=selected.length>0&&selected.every((row,index)=>locations.some(location=>location.id===row.locationId &&
+    !location.lockedByStocktake && fitsSlot(location,Number(task.lines[index].qtyBase),Number(task.lines[index].piecesPerCarton),task.lines[index].stacking,row.measuredLoad,true)));
   const submit=async()=>{
     setError('');
     try {
-      await retry.run('putaway',{id:task.id,body:{idempotencyKey:crypto.randomUUID(),expectedVersion:task.version,destinations:selected}},payload=>confirm(payload).unwrap());
+      await retry.runWithRackFit('putaway',{id:task.id,body:{idempotencyKey:crypto.randomUUID(),expectedVersion:task.version,destinations:selected}},payload=>confirm(payload).unwrap());
       setReview(false);await query.refetch();
     } catch(cause){setError(errorText(cause));}
   };
@@ -38,7 +42,8 @@ export function TransferPutawayPage() {
         {title:'Sản phẩm / lô',render:(_,row)=><div><span>{row.productName}</span><div className="mt-1 text-sm text-text-secondary">Lô: {row.lotLabel||'Chưa có nhãn lô'}</div></div>},
         {title:'Vị trí nhận',render:(_,row)=>row.fromLocationLabel||'Không còn trong danh mục'},
         {title:'Số lượng',align:'right',render:(_,row)=><span className="tabular-nums">{row.qtyBase} {row.baseUnit}</span>},
-        {title:'Vị trí đích',render:(_,row,index)=>task.status==='CONFIRMED'?row.toLocationLabel||'Không còn trong danh mục':<Select aria-label={`Vị trí đích dòng ${index+1} ${row.productName}`} className="w-full min-w-48" showSearch optionFilterProp="label" placeholder="Chọn ô lưu trữ" loading={options.isFetching} disabled={locked||options.isFetching} value={destinations[row.receiptLineId]??row.toLocationId??undefined} onChange={value=>setDestinations(current=>({...current,[row.receiptLineId]:value as string}))} options={locations.map(location=>({value:location.id,label:location.lockedByStocktake?`${location.code}, Đang khóa kiểm kê`:location.code,disabled:!!location.lockedByStocktake}))} />},
+        {title:'Kích thước',render:(_,row)=>task.status==='OPEN'&&<MeasuredLoadFields value={loads[row.receiptLineId]} onChange={v=>setLoads({...loads,[row.receiptLineId]:v})} disabled={locked}/>},
+        {title:'Vị trí đích',render:(_,row,index)=>task.status==='CONFIRMED'?row.toLocationLabel||'Không còn trong danh mục':<Select aria-label={`Vị trí đích dòng ${index+1} ${row.productName}`} className="w-full min-w-48" showSearch optionFilterProp="label" placeholder="Chọn ô lưu trữ" loading={options.isFetching} disabled={locked||options.isFetching} value={destinations[row.receiptLineId]??row.toLocationId??undefined} onChange={value=>setDestinations(current=>({...current,[row.receiptLineId]:value as string}))} options={locations.filter(slot=>fitsSlot(slot,Number(row.qtyBase),Number(row.piecesPerCarton),row.stacking,loads[row.receiptLineId],true)).map(location=>({value:location.id,label:location.lockedByStocktake?`${location.code}, Đang khóa kiểm kê`:fitsSlot(location,Number(row.qtyBase),Number(row.piecesPerCarton),row.stacking,loads[row.receiptLineId])?location.code:location.code+" · Có thể không vừa pallet",disabled:!!location.lockedByStocktake}))} />},
       ]} />
       {task.status==='OPEN'&&task.requestStatus==='APPROVED'&&<Button className="mt-4 w-full sm:w-auto" htmlType="button" variant="primary" leftIcon={<CheckCircleOutlined aria-hidden="true" />} disabled={!ready||locked||!!options.error} onClick={()=>setReview(true)}>Cất hàng</Button>}
     </SectionCard>
