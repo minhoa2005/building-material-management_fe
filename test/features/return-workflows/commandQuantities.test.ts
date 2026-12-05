@@ -12,9 +12,9 @@ it('uses remaining source and approval quantities for partial actions',()=>{
  expect(commandLimit('execute',{...line,remainingQtyBase:'4'},doc)).toBe('4');
 });
 it('formats cartons and historical area without changing the base quantity',()=>{
- expect(quantityLabel('10',line)).toBe('2 Thùng + 2 Viên');
- expect(quantityLabel('10',{...line,enteredUnit:'Mét vuông',baseUnitsPerUnit:'2.5'})).toBe('2 Thùng + 2 Viên ≈ 4 m²');
- expect(quantityLabel('10',{...line,enteredUnit:'BOX',baseUnitsPerUnit:'4'})).toBe('2 Thùng + 2 Viên');
+ expect(quantityLabel('10',line)).toBe('2 Hộp + 2 Viên');
+ expect(quantityLabel('10',{...line,enteredUnit:'Mét vuông',baseUnitsPerUnit:'2.5'})).toBe('2 Hộp + 2 Viên ≈ 4 m²');
+ expect(quantityLabel('10',{...line,enteredUnit:'BOX',baseUnitsPerUnit:'4'})).toBe('2 Hộp + 2 Viên');
 });
 it('acknowledgement caps exclude superseded records and correction retains the original quantity',()=>{
  const acknowledged: WorkflowDocument={...doc,linkedDocuments:[{relationCode:'SUPPLIER_RETURN_DISPATCH',document:{...doc,acknowledgements:[{...doc,workflowStatus:'SUPERSEDED',items:[{...line,qtyBase:'10',details:{dispatchLineId:'line'}}]},{...doc,items:[{...line,qtyBase:'4',details:{dispatchLineId:'line'}}]}]}}]};

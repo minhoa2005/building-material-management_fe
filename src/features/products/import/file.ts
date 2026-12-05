@@ -23,10 +23,10 @@ export const lotColumns = {
   manufacturerLot: 'Mã lô',
   tone: 'Tone',
   calibre: 'Calibre',
-  piecesPerCarton: 'Số viên/thùng',
-  cartonLengthMm: 'Dài thùng (mm)',
-  cartonWidthMm: 'Rộng thùng (mm)',
-  cartonHeightMm: 'Cao thùng (mm)',
+  piecesPerCarton: 'Số viên/hộp',
+  cartonLengthMm: 'Dài hộp (mm)',
+  cartonWidthMm: 'Rộng hộp (mm)',
+  cartonHeightMm: 'Cao hộp (mm)',
   manufacturedOn: 'Ngày sản xuất',
   notes: 'Ghi chú',
 } as const;
@@ -46,7 +46,10 @@ export async function parseProductImportFile(file: File): Promise<{
   }
   const products = hasProducts ? readSheet(book, 'SanPham', productColumns) : [];
   const lots = hasLots
-    ? readSheet(book, 'Lo', lotColumns, { dateColumns: ['manufacturedOn'] })
+    ? readSheet<LotImportCol>(book, 'Lo', lotColumns, { dateColumns: ['manufacturedOn'], legacyHeaders: {
+      piecesPerCarton: 'Số viên/thùng', cartonLengthMm: 'Dài thùng (mm)',
+      cartonWidthMm: 'Rộng thùng (mm)', cartonHeightMm: 'Cao thùng (mm)',
+    } })
     : [];
   if (products.length === 0 && lots.length === 0) {
     throw new Error('File không có dòng dữ liệu nào trong SanPham hoặc Lo.');

@@ -1,3 +1,4 @@
+import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -7,6 +8,8 @@ import { useSdCreateOrderMutation, useSdOptionsQuery, useSdUploadEvidenceMutatio
 import { errText, newKey, num, toIsoVn, trimNum } from './helpers';
 
 export function SalesDeliveryCreatePage() {
+  const {name: packagingName} = usePackagingUnit();
+
   const navigate = useNavigate();
   const [form] = Form.useForm();
   const options = useSdOptionsQuery();
@@ -124,7 +127,7 @@ export function SalesDeliveryCreatePage() {
                           <>
                             <Form.Item name={[field.name, 'lotId']} label="Lô" rules={[{ required: true, message: 'Chọn lô' }]}>
                               <Select style={{ width: 240 }} showSearch optionFilterProp="label" placeholder="Chọn lô"
-                                options={batches.filter(b => b.productId === pid).map(b => ({ value: b.id, label: `${b.manufacturerLot} (1 thùng = ${b.piecesPerCarton})` }))} />
+                                options={batches.filter(b => b.productId === pid).map(b => ({ value: b.id, label: `${b.manufacturerLot} (1 ${packagingName.toLocaleLowerCase('vi')} = ${b.piecesPerCarton})` }))} />
                             </Form.Item>
                             <Form.Item name={[field.name, 'enteredUnit']} label="Đơn vị" rules={[{ required: true, message: 'Chọn đơn vị' }]}>
                               <Select style={{ width: 130 }} options={unitChoices(pid)} />

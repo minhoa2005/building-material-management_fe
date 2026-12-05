@@ -1,5 +1,6 @@
 import { ExactDecimal, parseExactDecimal } from './exactDecimal';
 import { formatDecimal } from './format';
+import { packagingLabel } from './packagingLabel';
 
 export interface UnitDescriptor {
   id?: string;
@@ -107,7 +108,7 @@ export function normalizeQuantity(
       enteredQty: cleaned,
       qtyBase: '0',
       error: unit?.isCarton
-        ? 'Số thùng phải là số nguyên'
+        ? 'Số hộp phải là số nguyên'
         : 'Số lượng theo đơn vị gốc phải là số nguyên',
     };
   }
@@ -174,7 +175,7 @@ export function baseToUnitQty(
 
 /**
  * Formats a breakdown line from a base quantity, e.g.
- * "14 Thùng + 2 Viên, 58 Viên, 20,88 m²".
+ * "14 Hộp + 2 Viên, 58 Viên, 20,88 m²".
  */
 export function quantityBreakdown(
   qtyBase: string | number | null | undefined,
@@ -192,7 +193,7 @@ export function quantityBreakdown(
 
   const cartonUnit = units.find((u) => u.isCarton);
   const cartonFactor = perCarton === null ? undefined : factor(perCarton) ?? factor(cartonUnit?.basePerUnit);
-  const cartonLabel = cartonUnit?.name || cartonUnit?.code || 'Thùng';
+  const cartonLabel = packagingLabel(cartonUnit?.name || cartonUnit?.code);
 
   const segments: string[] = [];
 

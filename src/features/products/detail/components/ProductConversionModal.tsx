@@ -1,3 +1,4 @@
+import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import React, { useState } from 'react';
 import { CloseOutlined, SaveOutlined } from '@ant-design/icons';
 import { Dialog, Button, Form, Input, Select, Alert, message } from '@shared/ui';
@@ -20,6 +21,8 @@ export const ProductConversionModal: React.FC<Props> = ({
   product,
   onSuccess,
 }) => {
+  const {name: packagingName} = usePackagingUnit();
+
   const [form] = Form.useForm();
   const [errorMsg, setErrorMsg] = useState('');
   const { data: optionsData } = useGetProductOptionsQuery();
@@ -55,7 +58,7 @@ export const ProductConversionModal: React.FC<Props> = ({
             {
               name: 'basePerUnit',
               errors: [
-                'Sản phẩm tính theo đơn vị nguyên viên yêu cầu hệ số quy đổi thùng là số nguyên.',
+                `Sản phẩm tính theo đơn vị nguyên viên yêu cầu hệ số quy đổi ${packagingName.toLocaleLowerCase('vi')} là số nguyên.`,
               ],
             },
           ]);
@@ -112,7 +115,7 @@ export const ProductConversionModal: React.FC<Props> = ({
           rules={[{ required: true, message: 'Chọn đơn vị quy đổi.' }]}
         >
           <Select
-            placeholder="Chọn đơn vị đóng gói (Hộp, Pallet, Thùng...)"
+            placeholder={`Chọn đơn vị đóng gói (Hộp, Pallet, ${packagingName}...)`}
             options={eligibleUoms.map((u) => ({ value: u.id, label: u.code }))}
           />
         </Form.Item>

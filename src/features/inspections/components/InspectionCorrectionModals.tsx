@@ -1,3 +1,4 @@
+import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { commandConflict } from "@shared/lib/commandReceipt";
 import { FieldError, focusFirstFieldError } from '@shared/components/FieldError';
 import { message } from '@shared/ui';
@@ -228,6 +229,8 @@ export const CorrectionSubmitModal: React.FC<CorrectionSubmitModalProps> = ({
   onClose,
   onSuccess,
 }) => {
+  const {name: packagingName} = usePackagingUnit();
+
   const reasonId = useId();
   const [reason, setReason] = useState('');
   const [evidenceIds, setEvidenceIds] = useState<string[]>([]);
@@ -320,7 +323,7 @@ export const CorrectionSubmitModal: React.FC<CorrectionSubmitModalProps> = ({
             maxLength={2000}
             value={reason}
             disabled={isLoading || uncertain || hasRuntimeBlockers}
-            placeholder="Nhập lý do chi tiết (VD: Nhầm số thùng kiểm nhận, cần sửa lại số lượng thực tế...)"
+            placeholder={`Nhập lý do chi tiết (VD: Nhầm số ${packagingName.toLocaleLowerCase('vi')} kiểm nhận, cần sửa lại số lượng thực tế...)`}
             onChange={(e) => setReason(e.target.value)}
           />}</FieldError>
         </div>

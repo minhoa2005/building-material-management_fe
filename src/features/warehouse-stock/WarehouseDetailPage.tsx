@@ -1,3 +1,4 @@
+import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeftOutlined, RightOutlined } from '@ant-design/icons';
@@ -21,7 +22,7 @@ import {
 /** Rows per page offered on both tables of this page. */
 const PAGE_SIZES = [5, 10, 20, 50];
 const number = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 6 });
-/** Units are catalogue codes such as "Thùng" or "Viên"; inside a sentence they read in lower case. */
+/** Units are catalogue codes such as "Hộp" or "Viên"; inside a sentence they read in lower case. */
 const unitText = (unit: string | null | undefined, fallback: string) => (unit || fallback).toLocaleLowerCase('vi');
 const amount = (value: string | number, unit: string) => `${number.format(Number(value))} ${unit}`;
 
@@ -49,6 +50,8 @@ const expandIcon = ({ expanded, onExpand, record, label }: { expanded: boolean; 
  * Redesigned 29/11/2026: no nested cards, one quantity cell per product (whole cartons, loose remainder, base total).
  */
 export function NativeWarehouseDetailPage() {
+  const {name: packagingName} = usePackagingUnit();
+
   const { id = '' } = useParams();
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
@@ -75,7 +78,7 @@ export function NativeWarehouseDetailPage() {
   const stock = totals.currentData;
   const figures: { label: string; value: ReactNode; lead?: boolean }[] = [
     ...(canReadStock ? [
-      { label: 'Thùng nguyên trong kho', value: stock ? <>{number.format(stock.totalCartons)}<span className="wh-figure-unit">thùng</span></> : '—', lead: true },
+      { label: `${packagingName} nguyên trong kho`, value: stock ? <>{number.format(stock.totalCartons)}<span className="wh-figure-unit">{packagingName.toLocaleLowerCase('vi')}</span></> : '—', lead: true },
       { label: 'Sản phẩm đang có', value: stock ? number.format(stock.productCount) : '—' },
     ] : []),
     { label: 'Vị trí đang hoạt động', value: <>{number.format(activeLocations)}<span className="wh-figure-unit">/ {number.format(locations.length)}</span></> },
@@ -138,6 +141,8 @@ export function NativeWarehouseDetailPage() {
 
 /** Products on hand in this warehouse; each row opens to its lots and the bins that hold them. */
 function ProductsPanel({ warehouseId }: { warehouseId: string }) {
+  const {name: packagingName} = usePackagingUnit();
+
   const [q, setQ] = useState('');
   const [paging, setPaging] = useState<Paging>({ page: 1, limit: 10 });
   const debounced = useDebounce(q.trim(), 300);
@@ -149,7 +154,7 @@ function ProductsPanel({ warehouseId }: { warehouseId: string }) {
     { title: 'Tồn kho', align: 'right', render: (_, item) => {
       return (
         <div className="wh-qty">
-          <span className="wh-qty-main">{number.format(item.cartons)}<span className="wh-qty-unit">{unitText(item.packageUnit, 'thùng')}</span></span>
+          <span className="wh-qty-main">{number.format(item.cartons)}<span className="wh-qty-unit">{packagingName.toLocaleLowerCase('vi')}</span></span>
           {Number(item.looseQtyBase) > 0 && <span className="wh-qty-sub">+ {amount(item.looseQtyBase, unitText(item.unit, ''))} lẻ</span>}
           {Number(item.custodyQtyBase) > 0 && <span className="wh-qty-sub">trong đó {amount(item.custodyQtyBase, unitText(item.unit, ''))} giữ hộ</span>}
         </div>
@@ -161,7 +166,7 @@ function ProductsPanel({ warehouseId }: { warehouseId: string }) {
   return (
     <div className="wh-panel">
       <div className="wh-toolbar">
-        <p className="wh-caption">Thùng nguyên là thùng còn niêm phong, thùng đã mở tính vào phần lẻ</p>
+        <p className="wh-caption">{packagingName} nguyên là {packagingName.toLocaleLowerCase('vi')} còn niêm phong, {packagingName.toLocaleLowerCase('vi')} đã mở tính vào phần lẻ</p>
         <label className="wh-search"><span className="sr-only">Tìm sản phẩm trong kho</span>
           <SearchFilterInput value={q} onChange={value => { setQ(value); setPaging(old => ({ ...old, page: 1 })); }} placeholder="Tìm SKU, tên hoặc lô" allowClear width="100%" />
         </label>
@@ -177,6 +182,8 @@ function ProductsPanel({ warehouseId }: { warehouseId: string }) {
 }
 
 function LotRows({ item }: { item: WarehouseProduct }) {
+  const {name: packagingName} = usePackagingUnit();
+
   const unit = unitText(item.unit, '');
   return (
     <ul className="wh-lots" aria-label={'Các lô của ' + item.product}>
@@ -185,7 +192,7 @@ function LotRows({ item }: { item: WarehouseProduct }) {
           <span className="wh-lot-name">Lô {lot.batch}</span>
           <span className="wh-lot-where">{lot.locations.join(', ') || 'Chưa có vị trí'}</span>
           <span className="wh-lot-qty tabular-nums">
-            {number.format(lot.cartons)} {unitText(item.packageUnit, 'thùng')}
+            {number.format(lot.cartons)} {packagingName.toLocaleLowerCase('vi')}
             {Number(lot.looseQtyBase) > 0 && <span className="wh-muted-cell"> + {amount(lot.looseQtyBase, unit)}</span>}
             <span className="wh-muted-cell"> · {amount(lot.quantityBase, unit)}</span>
           </span>

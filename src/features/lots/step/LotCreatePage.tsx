@@ -1,3 +1,4 @@
+import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { useStackingFields } from '../components/StackingFields';
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -22,6 +23,8 @@ import { useGetProductsQuery } from '@features/products/api/productsApi';
 import { metreInputPattern, mToMm } from '@shared/lib/units';
 
 export const LotCreatePage: React.FC = () => {
+  const {name: packagingName} = usePackagingUnit();
+
   const navigate = useNavigate();
   const role = useCurrentRole();
   const canCreate = role === 'owner' || role === 'warehouse';
@@ -193,7 +196,7 @@ export const LotCreatePage: React.FC = () => {
                   onChange={() => setIdentificationStatus('VERIFIED')}
                 />
                 <span className="text-sm font-medium text-status-success">
-                  Đã kiểm tra (rõ tông màu và quy cách thùng)
+                  Đã kiểm tra (rõ tông màu và quy cách {packagingName.toLocaleLowerCase('vi')})
                 </span>
               </label>
 
@@ -258,18 +261,18 @@ export const LotCreatePage: React.FC = () => {
 
         <Card className="p-5 space-y-4">
           <h3 className="text-base font-semibold text-text-main border-b border-border-divider pb-2">
-            3. Quy cách thùng
+            3. Quy cách {packagingName.toLocaleLowerCase('vi')}
           </h3>
           <p className="text-xs text-text-secondary">
-            Mỗi thùng chứa một sản phẩm của một lô. Lô đã kiểm tra sẽ dùng số viên/thùng này để quy đổi.
+            Mỗi {packagingName.toLocaleLowerCase('vi')} chứa một sản phẩm của một lô. Lô đã kiểm tra sẽ dùng số viên/{packagingName.toLocaleLowerCase('vi')} này để quy đổi.
           </p>
 
           <div className="grid gap-4 sm:grid-cols-4">
             <Form.Item
               name="piecesPerCarton"
-              label="Số viên / thùng (*)"
+              label={`Số viên / ${packagingName.toLocaleLowerCase('vi')} (*)`}
               rules={[
-                { required: true, message: 'Nhập số viên mỗi thùng.' },
+                { required: true, message: `Nhập số viên mỗi ${packagingName.toLocaleLowerCase('vi')}.` },
                 { pattern: /^[1-9]\d*$/, message: 'Phải là số nguyên ≥ 1.' },
               ]}
             >
@@ -278,9 +281,9 @@ export const LotCreatePage: React.FC = () => {
 
             {(
               [
-                ['cartonLengthMm', 'Dài thùng (m)'],
-                ['cartonWidthMm', 'Rộng thùng (m)'],
-                ['cartonHeightMm', 'Cao thùng (m)'],
+                ['cartonLengthMm', `Dài ${packagingName.toLocaleLowerCase('vi')} (m)`],
+                ['cartonWidthMm', `Rộng ${packagingName.toLocaleLowerCase('vi')} (m)`],
+                ['cartonHeightMm', `Cao ${packagingName.toLocaleLowerCase('vi')} (m)`],
               ] as const
             ).map(([name, label]) => (
               <Form.Item

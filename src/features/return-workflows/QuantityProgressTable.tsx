@@ -1,3 +1,4 @@
+import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { Card, Table } from '@shared/ui';
 import type { Line, QuantityProgress, WorkflowDocument } from './api';
 import type { Resource } from './workflow-ui';
@@ -17,13 +18,15 @@ function progressStages(resource: Resource, document: WorkflowDocument) {
 }
 
 export function QuantityProgressDetails({ resource, document, line }: { resource: Resource; document: WorkflowDocument; line: Line }) {
+  const {name: packagingName} = usePackagingUnit();
+
   return <div>
     <div className="mb-2 text-sm font-semibold">Tiến độ số lượng</div>
     <dl className="m-0 grid grid-cols-2 gap-3 sm:grid-cols-4">
       {progressStages(resource, document).filter(([key]) => line.progress?.[key] != null).map(([key, title]) => (
         <div key={key}>
           <dt className="text-xs text-text-secondary">{title}</dt>
-          <dd className="m-0 tabular-nums">{quantityLabel(line.progress?.[key], line)}</dd>
+          <dd className="m-0 tabular-nums">{quantityLabel(line.progress?.[key], line, packagingName)}</dd>
         </div>
       ))}
     </dl>
@@ -31,13 +34,15 @@ export function QuantityProgressDetails({ resource, document, line }: { resource
 }
 
 export function QuantityProgressTable({ resource, document }: { resource: Resource; document: WorkflowDocument }) {
+  const {name: packagingName} = usePackagingUnit();
+
   if (!stages[resource] || !document.lines?.some(line => line.progress)) return null;
   const title = resource === 'defects' ? 'Tiến độ số lượng'
     : resource === 'customer-returns' ? 'Tiến độ nhập hàng theo dòng' : 'Tiến độ bàn giao theo dòng';
   const table = <Table<Line> rowKey="_id" dataSource={document.lines} pagination={false} scroll={{ x: 'max-content' }} columns={[
       { title: 'Sản phẩm / Lô', render: (_, line) => <div><ReturnProductCell line={line} /><div className="text-xs text-text-secondary">{line.lotCode || '—'}</div></div> },
       ...progressStages(resource, document).map(([key, title]) => ({ title, align: 'right' as const,
-        render: (_: unknown, line: Line) => <span className="tabular-nums">{quantityLabel(line.progress?.[key], line)}</span> })),
+        render: (_: unknown, line: Line) => <span className="tabular-nums">{quantityLabel(line.progress?.[key], line, packagingName)}</span> })),
     ]} />;
   return <Card title={title} className="rounded-md border-border-divider">{table}</Card>;
 }

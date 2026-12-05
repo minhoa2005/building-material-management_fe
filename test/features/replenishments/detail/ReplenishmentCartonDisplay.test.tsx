@@ -8,7 +8,7 @@ import { store } from '@app/store';
 import { mockReplenishmentDetail } from '@test/msw/handlers';
 import { ReplenishmentDetailPage } from '@features/replenishments/detail/ReplenishmentDetailPage';
 
-// QĐ-02 (02/12/2026): RR lines read "X Thùng + Y Viên", never m². Pieces per carton come from
+// QĐ-02 (02/12/2026): RR lines read "X Hộp + Y Viên", never m². Pieces per carton come from
 // the line's lot, else its packaging snapshot, else the newest lot in use (fallbackPiecesPerCarton).
 const piece = { id: 'uom-p', code: 'PIECE', name: 'Viên' };
 const baseLine = mockReplenishmentDetail.lines[0];
@@ -52,10 +52,10 @@ describe('RR detail carton display', () => {
     );
 
     const rowOf = async (sku: string) => (await screen.findByText(new RegExp(`Gạch ${sku}`))).closest('tr')!;
-    expect(await rowOf('LOT')).toHaveTextContent('4 Thùng + 2 Viên');
+    expect(await rowOf('LOT')).toHaveTextContent('4 Hộp + 2 Viên');
     expect(await rowOf('LOT')).toHaveTextContent('LOT-A1');
-    expect(await rowOf('SNAP')).toHaveTextContent('5 Thùng + 1 Viên');
-    expect(await rowOf('FALLBACK')).toHaveTextContent('6 Thùng + 2 Viên');
+    expect(await rowOf('SNAP')).toHaveTextContent('5 Hộp + 1 Viên');
+    expect(await rowOf('FALLBACK')).toHaveTextContent('6 Hộp + 2 Viên');
     expect(screen.queryByText(/m²/)).not.toBeInTheDocument();
   });
 });

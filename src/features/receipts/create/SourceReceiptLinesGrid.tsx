@@ -1,3 +1,4 @@
+import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { FieldError } from '@shared/components/FieldError';
 import { CartonQtyField } from '@shared/components/CartonQtyInput';
 import { Input, Select, Table } from '@shared/ui';
@@ -24,6 +25,8 @@ export function SourceReceiptLinesGrid({ kind, rows, entries, onChange, location
   onQuantityBlur: (id: string) => void;
   locations: WarehouseLocationOption[]; disabled: boolean; errors?: Record<string, SourceLineErrors>;
 }) {
+  const {name: packagingName} = usePackagingUnit();
+
   const entry = (row: EligibleLine) => entries[row.id] ?? initialEntry(row, kind === 'CUSTOMER_RETURN');
   const columns: ColumnsType<EligibleLine> = [
     { title: 'Mặt hàng', render: (_, row) => kind === 'CUSTOMER_RETURN'
@@ -31,13 +34,13 @@ export function SourceReceiptLinesGrid({ kind, rows, entries, onChange, location
       : row.productName, width: kind === 'CUSTOMER_RETURN' ? 240 : undefined },
     { title: 'Số lô', dataIndex: 'lot', width: kind === 'CUSTOMER_RETURN' ? 115 : undefined },
     { title: 'Đơn vị cơ bản', render: (_, row) => row.unit || '—' },
-    { title: 'Còn được nhập', align: 'right', render: (_, row) => <span className="tabular-nums">{formatCartons(row.variants.find(v => v.quality === entry(row).quality)?.remaining, row.perPackage, row.unit ?? 'Viên')}</span> },
+    { title: 'Còn được nhập', align: 'right', render: (_, row) => <span className="tabular-nums">{formatCartons(row.variants.find(v => v.quality === entry(row).quality)?.remaining, row.perPackage, row.unit ?? 'Viên', packagingName)}</span> },
     { title: 'SL nhận', align: 'right', render: (_, row) =>
       <div className="space-y-1">
         <FieldError error={errors?.[row.id]?.quantity} compact>{(aria) => <CartonQtyField {...aria} label={`SL nhận ${row.productName}`} perCarton={row.perPackage} baseUnit={row.unit ?? '(thiếu ĐVT)'} disabled={disabled}
           documentQuantity={{ whole: row.whole }} onQuantityBlur={() => onQuantityBlur(row.id)} value={entry(row).quantity} onChange={(quantity, invalidQuantity) => onChange(row.id, { ...entry(row), quantity, invalidQuantity })} />}</FieldError>
         {kind === 'CUSTOMER_RETURN' && row.perPackage && row.unit && <div className="text-sm text-text-secondary">
-          1 thùng = {row.perPackage} {row.unit.toLocaleLowerCase('vi-VN')}
+          1 {packagingName.toLocaleLowerCase('vi')} = {row.perPackage} {row.unit.toLocaleLowerCase('vi-VN')}
         </div>}
       </div> },
     ...(kind === 'TRANSFER' ? [] : [{ title: 'Chất lượng', render: (_: unknown, row: EligibleLine) =>

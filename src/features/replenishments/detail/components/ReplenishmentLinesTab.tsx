@@ -1,3 +1,5 @@
+import { packagingLabel } from '@shared/lib/packagingLabel';
+import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { ExactDecimal, exactOrZero, parseExactDecimal } from '@shared/lib/exactDecimal';
 import React from "react";
 import {
@@ -109,6 +111,8 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
   onOpenSourceModal,
   onNavigatePurchaseOrder,
 }) => {
+  const {name: packagingName} = usePackagingUnit();
+
   const linePurchaseSummary = (lineId: string) => {
     const links = (detailData?.purchaseLineLinks || []).filter(
       (link) => link.replenishmentLineId === lineId,
@@ -171,8 +175,8 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
               }
             : null,
           {
-            piecesPerCarton: line.packagingSnapshot?.baseUnitsPerPackage ?? null,
-            packageUnit: line.packagingSnapshot?.packageUnit || "Thùng",
+            piecesPerCarton: line.lot?.piecesPerCarton ?? line.packagingSnapshot?.baseUnitsPerPackage ?? line.fallbackPiecesPerCarton ?? null,
+            packageUnit: packagingLabel(line.packagingSnapshot?.packageUnit || packagingName),
             baseUnit: line.baseUom?.code || fallbackProd?.baseUnit || "Viên",
           },
         );
@@ -201,6 +205,7 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
                   <span>{name}</span>
                 )}
               </div>
+              {line.lot?.manufacturerLot && <div>Lô {line.lot.manufacturerLot}</div>}
               {specParts.length > 0 && (
                 <div className="text-(length:--font-size-sm) text-text-secondary break-words">
                   {specParts.join(", ")}
@@ -299,7 +304,10 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
         const lookupUnits = productLookupMap.get(line.product.id)?.units;
         const unitSpec = getLineUnitSpec(line, lookupUnits);
         const lineUnits = getLineUnitsForBreakdown(line, lookupUnits);
-        const perCarton = line.packagingSnapshot?.baseUnitsPerPackage || undefined;
+        const perCarton = line.lot?.piecesPerCarton ?? line.packagingSnapshot?.baseUnitsPerPackage ?? line.fallbackPiecesPerCarton;
+        if (!lineUnits.some(unit => unit.isCarton) && perCarton) {
+          lineUnits.push({ name: packagingName, code: packagingName, isCarton: true, basePerUnit: String(perCarton) });
+        }
         const displayEnteredQty = line.qtyBase
           ? baseToUnitQty(line.qtyBase, unitSpec, line.product.wholeBaseUnits)
           : line.enteredQty;

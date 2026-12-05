@@ -1,3 +1,4 @@
+import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { downloadEvidenceFile } from '../../downloadEvidenceFile';
 import { AppstoreOutlined, FileTextOutlined, HistoryOutlined, PaperClipOutlined } from '@ant-design/icons';
 import { useState, type ReactNode } from 'react';
@@ -103,6 +104,8 @@ export function WorkflowRecordTabs({ doc, requestItems, agreementHistory, inspec
   canUploadEvidence: boolean;
   onUploaded: () => void;
 }) {
+  const {name: packagingName} = usePackagingUnit();
+
   const [posting, setPosting] = useState<WorkflowDocument>();
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
@@ -140,7 +143,7 @@ export function WorkflowRecordTabs({ doc, requestItems, agreementHistory, inspec
         const item = items.get(record.returnLineId);
         return record.portions.map((portion, index) => ({
           id: `${record._id}-${index}`,
-          item, text: item ? quantityLabel(portion.quantityBase || '0', item) : portion.quantityBase || '0',
+          item, text: item ? quantityLabel(portion.quantityBase || '0', item, packagingName) : portion.quantityBase || '0',
         }));
       }),
       documents: customerInspectionReceipts(doc, batch),
@@ -154,7 +157,7 @@ export function WorkflowRecordTabs({ doc, requestItems, agreementHistory, inspec
       path: inspectionPath(supplierInspectionPath, record._id),
       quantities: record.lines.map(line => {
         const item = items.get(line.itemId);
-        return { id: line.itemId, item, text: [item ? quantityLabel(line.qtyBase, item) : line.qtyBase, line.condition].filter(Boolean).join(' · ') };
+        return { id: line.itemId, item, text: [item ? quantityLabel(line.qtyBase, item, packagingName) : line.qtyBase, line.condition].filter(Boolean).join(' · ') };
       }),
       documents: supplierInspectionIssues(doc, record),
     });
@@ -191,7 +194,7 @@ export function WorkflowRecordTabs({ doc, requestItems, agreementHistory, inspec
               {lines?.length ? <Table rowKey="_id" size="small" dataSource={lines} pagination={false} columns={[
                 { title: 'Tên hàng hóa', render: (_, line) => <ReturnProductCell line={line} /> },
                 { title: 'Số lô', render: (_, line) => line.lotCode || doc.lines?.find(item => item.lotId === line.lotId)?.lotCode || '—' },
-                { title: 'Số lượng', render: (_, line) => quantityLabel(line.qtyBase, line) },
+                { title: 'Số lượng', render: (_, line) => quantityLabel(line.qtyBase, line, packagingName) },
               ]} /> : null}
               {document.acknowledgements && document.acknowledgements.length > 0 &&
                 <Table rowKey={row => row.line._id} size="small" pagination={false} scroll={{ x: 780 }}
@@ -213,7 +216,7 @@ export function WorkflowRecordTabs({ doc, requestItems, agreementHistory, inspec
                         </div>
                       </div>;
                     } },
-                    { title: 'Số lượng xác nhận', width: 126, align: 'right', render: (_, { line }) => quantityLabel(line.qtyBase, line) },
+                    { title: 'Số lượng xác nhận', width: 126, align: 'right', render: (_, { line }) => quantityLabel(line.qtyBase, line, packagingName) },
                     { title: 'Kết quả NCC', width: 130, render: (_, { line }) => acknowledgementOutcomes[line.details?.outcome ?? ''] ?? '—' },
                     { title: 'Ghi chú biên nhận', render: (_, { ack }) => <span className="whitespace-pre-wrap break-words">{ack.note || '—'}</span> },
                   ]} />}

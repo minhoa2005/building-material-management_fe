@@ -1,3 +1,5 @@
+import { packagingLabel } from '@shared/lib/packagingLabel';
+import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { exactOrZero } from '@shared/lib/exactDecimal';
 import { Table, Tag } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
@@ -7,6 +9,8 @@ import type { ReceiptLineItem } from '@shared/types/receipts/receipt.types';
 import { getQualityTag } from './utils';
 
 export function ReceiptLinesTable({ lines }: { lines: ReceiptLineItem[] }) {
+  const {name: packagingName} = usePackagingUnit();
+
   const productLookup = useProductSpecLookup(lines);
   const getProductSpec = (row: ReceiptLineItem) => row.productSpec ?? productLookup.get(row.productId);
   const getBaseUnit = (row: ReceiptLineItem) => row.baseUnitSnapshot?.trim() || getProductSpec(row)?.baseUnit?.trim();
@@ -96,7 +100,7 @@ export function ReceiptLinesTable({ lines }: { lines: ReceiptLineItem[] }) {
         const baseUnit = getBaseUnit(row);
         const enteredUnit = getEnteredUnit(row);
         const perPackage = row.packagingSnapshot?.baseUnitsPerPackage ?? row.lotSpec?.piecesPerCarton;
-        const pkgUnit = row.packagingSnapshot?.packageUnit || 'Thùng';
+        const pkgUnit = packagingLabel(row.packagingSnapshot?.packageUnit || packagingName);
         return (
           <div className="space-y-0.5">
             <div className="font-medium text-text-main text-(length:--font-size-md)">{enteredUnit || '(thiếu ĐVT)'}</div>
@@ -119,7 +123,7 @@ export function ReceiptLinesTable({ lines }: { lines: ReceiptLineItem[] }) {
         const baseUnit = getBaseUnit(row);
         const enteredUnit = getEnteredUnit(row);
         const perPackage = row.packagingSnapshot?.baseUnitsPerPackage ?? row.lotSpec?.piecesPerCarton;
-        const pkgUnit = row.packagingSnapshot?.packageUnit || 'Thùng';
+        const pkgUnit = packagingLabel(row.packagingSnapshot?.packageUnit || packagingName);
         return (
           <div className="text-right space-y-0.5">
             <div className="tabular-nums font-semibold text-text-main text-(length:--font-size-md)">

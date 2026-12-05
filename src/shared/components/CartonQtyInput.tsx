@@ -1,3 +1,6 @@
+import { usePackagingUnit } from '../hooks/usePackagingUnit';
+import { formatDecimal } from '../lib/format';
+import { packagingLabel } from '../lib/packagingLabel';
 import { useEffect, useRef, useState } from 'react';
 import { ExactDecimal } from '../lib/exactDecimal';
 import { isDocumentDecimal, readDocumentDecimal } from '../lib/unitQuantity';
@@ -38,14 +41,14 @@ export function joinCartons(cartons: string, loose: string, perCarton?: number |
   return fromUnits(cartonUnits + looseUnits);
 }
 
-/** Read-only text such as "10 Thùng + 35 Viên"; falls back to the base quantity when the lot has no carton size. */
-export function formatCartons(qtyBase: string | undefined, perCarton: number | string | undefined, baseUnit: string, cartonUnit = 'Thùng'): string {
+/** Falls back to the base quantity when the lot has no package size. */
+export function formatCartons(qtyBase: string | undefined, perCarton: number | string | undefined, baseUnit: string, cartonUnit = 'Hộp'): string {
   if (qtyBase === undefined || qtyBase === '') return '—';
   const { cartons, loose } = splitCartons(qtyBase, perCarton);
-  if (cartons === '') return `${qtyBase} ${baseUnit}`;
+  if (cartons === '') return `${formatDecimal(qtyBase)} ${baseUnit}`;
   const parts = [] as string[];
-  if (cartons !== '0') parts.push(`${cartons} ${cartonUnit}`);
-  if (loose !== '0' || parts.length === 0) parts.push(`${loose} ${baseUnit}`);
+  if (cartons !== '0') parts.push(`${formatDecimal(cartons)} ${packagingLabel(cartonUnit)}`);
+  if (loose !== '0' || parts.length === 0) parts.push(`${formatDecimal(loose)} ${baseUnit}`);
   return parts.join(' + ');
 }
 
@@ -81,9 +84,11 @@ type CartonQtyFieldProps = Omit<CartonQtyInputProps, 'onChange'> & {
 
 /** Exposes invalid typed parts separately from a cleared quantity. */
 export function CartonQtyField({
-  value, perCarton, baseUnit, cartonUnit = 'Thùng', onChange, disabled, invalid, label, cartonOnly,
+  value, perCarton, baseUnit, cartonUnit: explicitCartonUnit, onChange, disabled, invalid, label, cartonOnly,
   allowFractionalCartons = false, documentQuantity, onQuantityBlur, ...aria
 }: CartonQtyFieldProps) {
+  const catalogUnit = usePackagingUnit();
+  const cartonUnit = packagingLabel(explicitCartonUnit || catalogUnit.name);
   const hasCarton = Boolean(cartonSize(perCarton));
   const [parts, setParts] = useState(() => splitCartons(value, perCarton));
   const emitted = useRef(value);

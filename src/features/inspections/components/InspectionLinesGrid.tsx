@@ -1,3 +1,4 @@
+import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { exactOrZero, parseExactDecimal } from "@shared/lib/exactDecimal";
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -65,20 +66,6 @@ const QUALITY_OPTIONS = [
   { value: "PENDING", label: QUALITY_LABELS.PENDING },
 ];
 
-const PACKAGING_LABELS: Record<InspectionLineItem["packagingCondition"], string> = {
-  SEALED: "Nguyên thùng",
-  LOOSE: "Hàng lẻ",
-  OPENED: "Thùng mở/rách",
-  TORN: "Rách vỡ bao bì",
-  UNKNOWN: "Chưa rõ",
-};
-
-const PACKAGING_OPTIONS = [
-  { value: "SEALED", label: PACKAGING_LABELS.SEALED },
-  { value: "OPENED", label: PACKAGING_LABELS.OPENED },
-  { value: "LOOSE", label: PACKAGING_LABELS.LOOSE },
-];
-
 const DECISION_LABELS: Record<InspectionLineItem["ownershipDecision"], string> = {
   ACCEPT: "Nhận hàng",
   CUSTODY: "Tạm giữ",
@@ -101,6 +88,22 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
   errors = {},
   quantityErrors,
 }) => {
+  const {name: packagingName} = usePackagingUnit();
+  const PACKAGING_LABELS: Record<InspectionLineItem["packagingCondition"], string> = {
+    SEALED: `Nguyên ${packagingName.toLocaleLowerCase('vi')}`,
+    LOOSE: "Hàng lẻ",
+    OPENED: `${packagingName} mở/rách`,
+    TORN: "Rách vỡ bao bì",
+    UNKNOWN: "Chưa rõ",
+  };
+
+  const PACKAGING_OPTIONS = [
+    { value: "SEALED", label: PACKAGING_LABELS.SEALED },
+    { value: "OPENED", label: PACKAGING_LABELS.OPENED },
+    { value: "LOOSE", label: PACKAGING_LABELS.LOOSE },
+  ];
+
+
   const canCreateLot = useHasPermission("product_lot:create");
   const [lotDialogKey, setLotDialogKey] = useState<string | null>(null);
   const latestLines = useRef(lines);
@@ -315,7 +318,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
 
         const editSpecParts = formatProductSpecSummary(resolvedSpec, {
           piecesPerCarton: resolvedLotSpec?.piecesPerCarton,
-          packageUnit: "Thùng",
+          packageUnit: packagingName,
           baseUnit: resolvedSpec?.baseUnit || baseUnitOf(line.poLineId),
         });
 
@@ -389,7 +392,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
             onClick={() => setLotDialogKey(inspectionRowKey(line, idx))}
           >
             {batch
-              ? `${batch.manufacturerLot} (${batch.piecesPerCarton}/thùng)`
+              ? `${batch.manufacturerLot} (${batch.piecesPerCarton}/${packagingName.toLocaleLowerCase('vi')})`
               : (line.lotId && line.lotLabelSnapshot) || "Chọn số lô..."}
           </Button>}</FieldError>
         );

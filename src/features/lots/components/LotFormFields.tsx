@@ -1,3 +1,4 @@
+import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { useStackingFields } from '../components/StackingFields';
 import React, { useState } from 'react';
 import { Alert, Button, Input } from '@shared/ui';
@@ -36,6 +37,8 @@ const CARTON_FIELDS = [
  * Always VERIFIED: receiving only offers verified lots, and the carton spec is read from the delivered packaging.
  */
 export const LotFormFields: React.FC<LotFormFieldsProps> = ({ productId, manufacturerLot, defaults, saving, onSavingChange, onCreated }) => {
+  const {name: packagingName} = usePackagingUnit();
+
   const stacking = useStackingFields(defaults?.stacking);
   const [values, setValues] = useState(() => ({
     manufacturedOn: '', tone: '', calibre: '',
@@ -121,9 +124,9 @@ export const LotFormFields: React.FC<LotFormFieldsProps> = ({ productId, manufac
       </div>
 
       <div className="space-y-2">
-        <div className="text-sm font-semibold text-text-main">Quy cách thùng</div>
+        <div className="text-sm font-semibold text-text-main">Quy cách {packagingName.toLocaleLowerCase('vi')}</div>
         <div className="grid gap-4 sm:grid-cols-4">
-          {input('piecesPerCarton', 'Viên / thùng *', { inputMode: 'numeric', placeholder: '4' })}
+          {input('piecesPerCarton', `Viên / ${packagingName.toLocaleLowerCase('vi')} *`, { inputMode: 'numeric', placeholder: '4' })}
           {CARTON_FIELDS.map(([name, label]) => input(name, `${label} *`, { inputMode: 'decimal', placeholder: '0,62' }))}
         </div>
         <p className="text-xs text-text-secondary">

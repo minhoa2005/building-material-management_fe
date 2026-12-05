@@ -1,3 +1,5 @@
+import { packagingLabel } from '@shared/lib/packagingLabel';
+import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeftOutlined, CheckOutlined, CloseOutlined, ReloadOutlined, RollbackOutlined } from '@ant-design/icons';
@@ -39,6 +41,8 @@ function statusColor(workflowStatus: string) {
 }
 
 export function CustodyDetailPage() {
+  const {name: packagingName} = usePackagingUnit();
+
   const { id = '' } = useParams();
   const goBack = useNavigateBack('/custody-receipts');
   const query = useGetCustodyReceiptQuery(id, { skip: !id });
@@ -213,7 +217,7 @@ export function CustodyDetailPage() {
             const baseUnit = row.baseUnitSnapshot || spec?.baseUnit;
             if (doc.workflowStatus === 'POSTED' && row.custodyBalanceQty != null) return <CustodyStockSummary line={row} unit={baseUnit} />;
             const perPackage = row.packagingSnapshot?.baseUnitsPerPackage ?? row.lotSpec?.piecesPerCarton;
-            const pkgUnit = row.packagingSnapshot?.packageUnit || 'Thùng';
+            const pkgUnit = packagingLabel(row.packagingSnapshot?.packageUnit || packagingName);
             return (
               <div className="text-right space-y-0.5">
                 <div className="tabular-nums font-semibold text-text-main">

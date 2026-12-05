@@ -1,3 +1,4 @@
+import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Alert, Button, Form, Input, Select } from '@shared/ui';
@@ -39,6 +40,8 @@ export function GoodsIssueCreatePage() {
   </PageContainer>;
 }
 function ManualIssueForm({ options, reason, reasonSelector, setLocked }: { options?: IssueOptions; reason: 'SALE' | 'OTHER'; reasonSelector: ReactNode; setLocked: (value: boolean) => void }) {
+  const {name: packagingName} = usePackagingUnit();
+
   const [form] = Form.useForm<Values>(), navigate = useNavigate(), retry = useRetryableCommand();
   const [create, state] = useCreateGoodsIssueMutation(), [error, setError] = useState('');
   const lines = Form.useWatch('lines', form) as Values['lines'] | undefined;
@@ -85,7 +88,7 @@ function ManualIssueForm({ options, reason, reasonSelector, setLocked }: { optio
       return <div key={key} className="space-y-2 border border-border-divider rounded-lg p-4"><div className="flex items-center justify-between gap-4"><strong>{name + 1}. {product?.sku} · {product?.name}</strong><Button variant="outline" onClick={() => remove(name)} aria-label={`Bỏ sản phẩm ${name + 1}`}>Bỏ</Button></div><Form.Item name={[name, 'productId']} hidden><Input /></Form.Item><div className="grid grid-cols-1 gap-x-6 gap-y-4 lg:grid-cols-2">
         <Form.Item name={[name, 'conversionId']} label={`Đơn vị ${name + 1}`} initialValue="BASE"><Select aria-label={`Đơn vị ${name + 1}`} options={[{ value: 'BASE', label: product?.baseUnitName || product?.baseUnit || 'Đơn vị gốc' }, ...conversions.map(c => ({ value: c.id, label: `${c.unit}, ${c.basePerUnit} ${product?.baseUnitName || product?.baseUnit}/đơn vị` }))]} /></Form.Item>
         <Form.Item name={[name, 'quantity']} label={`Số lượng ${name + 1}`} dependencies={[[ 'lines', name, 'conversionId' ], [ 'lines', name, 'productId' ]]} rules={[{ required: true, message: 'Nhập số lượng.' }, { validator: async (_, value: string) => { const error = quantityError(value || ''); if (error) throw new Error(error); const base = convertedQuantity(value, conversion?.basePerUnit || '1', !!product?.wholeBaseUnits && !!conversion?.isArea); if (!base || product?.wholeBaseUnits && !/^\d+$/.test(base)) throw new Error('Quy đổi phải ra số nguyên đơn vị gốc.'); } }]}><Input aria-label={`Số lượng ${name + 1}`} inputMode="decimal" suffix={<span>{conversion?.unit || product?.baseUnitName || product?.baseUnit || 'đơn vị gốc'}</span>} /></Form.Item>
-        <div className="pb-4 lg:self-center"><p>Quy đổi: {preview ?? '—'} {product?.baseUnitName || product?.baseUnit || 'đơn vị gốc'}</p><p className="text-sm text-text-secondary">Được nhập thùng lẻ và mở thùng khi xuất.</p></div>
+        <div className="pb-4 lg:self-center"><p>Quy đổi: {preview ?? '—'} {product?.baseUnitName || product?.baseUnit || 'đơn vị gốc'}</p><p className="text-sm text-text-secondary">Được nhập {packagingName.toLocaleLowerCase('vi')} lẻ và mở {packagingName.toLocaleLowerCase('vi')} khi xuất.</p></div>
       </div>{stockError && <Alert type="warning" title={stockError} />}<Form.Item name={[name, 'note']} label={`Ghi chú dòng ${name + 1}`} rules={[{ max: 2000 }]}><Input aria-label={`Ghi chú dòng ${name + 1}`} maxLength={2000} /></Form.Item></div>;
     })}<Form.ErrorList errors={errors} /></div>}</Form.List></SectionCard>
       </section>

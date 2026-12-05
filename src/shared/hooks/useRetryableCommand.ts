@@ -30,11 +30,12 @@ export function useRetryableCommand() {
   }, []);
   async function runWithRackFit<T extends {body: {idempotencyKey: string}}>(
     kind: string, payload: T, execute: (value: T) => Promise<unknown>,
+    reviewedWarning?: string,
   ) {
     try {
       return await run(kind, payload, execute);
     } catch (cause) {
-      const acceptedRackFit = await acknowledgeRackFit(cause);
+      const acceptedRackFit = await acknowledgeRackFit(cause, reviewedWarning);
       return run(kind, {...payload, body: {...payload.body, acceptedRackFit,
         idempotencyKey: crypto.randomUUID()}}, execute);
     }

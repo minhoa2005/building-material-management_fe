@@ -16,6 +16,11 @@ export interface ApiResponse<T> {
 
 export const uomsApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
+    packagingUnit: builder.query<{code:string; name:string} | null, void>({
+      query: () => '/uoms/packaging-unit',
+      transformResponse: (response: ApiResponse<{code:string; name:string} | null>) => response.data,
+      providesTags: ['Uom'],
+    }),
     getUoms: builder.query<ApiResponse<UomPaginationResult>, GetUomsParams | void>({
       query: (params) => ({
         url: '/uoms',

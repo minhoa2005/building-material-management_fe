@@ -1,3 +1,4 @@
+import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { BranchesOutlined, DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import { Button, Form, Input, Select, Table, Typography } from '@shared/ui';
 import { splitCartons } from '@shared/components';
@@ -33,8 +34,10 @@ function withLot(row: LookupRow, lotId?: string) {
 const allowanceBasisLabels = { RECEIVED: 'Khách đã nhận', ISSUE: 'Hạn mức từ phiếu xuất', HISTORICAL: 'Hạn mức đã xác minh' };
 
 function AllowanceFacts({ index, label, row, facts }: { index: number; label: string; row: LookupRow; facts: [string, string | undefined][] }) {
+  const {name: packagingName} = usePackagingUnit();
+
   const unitCode = Form.useWatch(values => values.lines?.[index]?.enteredUnit);
-  const selectedUnit = returnRequestUnits(row).find(unit => unit.code === unitCode);
+  const selectedUnit = returnRequestUnits(row, packagingName).find(unit => unit.code === unitCode);
   const baseUnit = row.unit || row.baseUnitSnapshot;
   const display = (quantity: string | undefined) => {
     if (quantity != null && selectedUnit?.isCarton) {

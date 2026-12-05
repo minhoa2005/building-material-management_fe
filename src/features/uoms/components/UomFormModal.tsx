@@ -106,7 +106,7 @@ const UomFormSession: React.FC<UomFormModalProps> = ({
             value={code}
             onChange={(e) => setCode(e.target.value)}
             disabled={isEdit || isLoading}
-            placeholder="VD: VIEN, THUNG, M2, MET, CUON"
+            placeholder="VD: VIEN, HOP, M2, MET, CUON"
             className="font-mono uppercase"
             maxLength={60}
           />
@@ -125,7 +125,7 @@ const UomFormSession: React.FC<UomFormModalProps> = ({
             value={name}
             onChange={(e) => setName(e.target.value)}
             disabled={isLoading}
-            placeholder="VD: Viên, Thùng, Mét vuông, Cuộn"
+            placeholder="VD: Viên, Hộp, Mét vuông, Cuộn"
             maxLength={160}
           />
         </div>

@@ -4,9 +4,9 @@ export const inspectionQualityOptions = [
 ];
 
 export const inspectionPackagingOptions = [
-  { value: 'SEALED', label: 'Nguyên thùng' },
+  { value: 'SEALED', label: 'Bao bì nguyên' },
   { value: 'LOOSE', label: 'Hàng lẻ' },
-  { value: 'OPENED', label: 'Đã mở thùng' },
+  { value: 'OPENED', label: 'Bao bì đã mở' },
   { value: 'TORN', label: 'Rách vỡ bao bì' },
   { value: 'UNKNOWN', label: 'Chưa rõ' },
 ];

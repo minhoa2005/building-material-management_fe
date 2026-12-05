@@ -1,3 +1,4 @@
+import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import React, { useState } from "react";
 import { BarcodeOutlined } from "@ant-design/icons";
 import { Alert, Button, Dialog, Input } from "@shared/ui";
@@ -22,6 +23,8 @@ export interface LotPickerModalProps {
 
 /** QĐ-01: the worker types the lot number printed on the carton, then picks the match or registers the lot. */
 export const LotPickerModal: React.FC<LotPickerModalProps> = ({ product, batches, canCreate, onSelect, onCreated, onClose }) => {
+  const {name: packagingName} = usePackagingUnit();
+
   const [printed, setPrinted] = useState("");
   const [saving, setSaving] = useState(false);
   const key = printedKey(printed);
@@ -41,7 +44,7 @@ export const LotPickerModal: React.FC<LotPickerModalProps> = ({ product, batches
           <div className="text-sm font-semibold text-text-main">{product.label}</div>
         </div>
         <div>
-          <label htmlFor="printed-lot" className="mb-1 block text-sm">Số lô in trên thùng</label>
+          <label htmlFor="printed-lot" className="mb-1 block text-sm">Số lô in trên {packagingName.toLocaleLowerCase('vi')}</label>
           <Input id="printed-lot" autoFocus maxLength={100} className="font-mono" placeholder="Ví dụ: L2611-A01"
             value={printed} disabled={saving} onChange={(event) => setPrinted(event.target.value)} />
         </div>
@@ -52,7 +55,7 @@ export const LotPickerModal: React.FC<LotPickerModalProps> = ({ product, batches
                 ["Số lô", batch.manufacturerLot],
                 ["Tông màu", batch.tone || "—"],
                 ["Cỡ gạch", batch.calibre || "—"],
-                ["Viên / thùng", batch.piecesPerCarton],
+                [`Viên / ${packagingName.toLocaleLowerCase('vi')}`, batch.piecesPerCarton],
               ] as const).map(([label, value]) => (
                 <div key={label}>
                   <dt className="text-xs text-text-secondary">{label}</dt>

@@ -318,7 +318,7 @@ function validateDraft(
       line.selectedLotPiecesPerCarton === null &&
       !savedFactor(line)
     )
-      errors.lotId = "Lô đã chọn thiếu quy cách thùng.";
+      errors.lotId = "Lô đã chọn thiếu quy cách hộp.";
     const quantityError = !line.enteredQty?.trim()
       ? "Nhập số lượng."
       : normalizedDraftQuantity(line, product).error;

@@ -20,7 +20,7 @@ const poLineOf = (context: Ctx, poLineId: string) =>
 const productOf = (context: Ctx, productId?: string) =>
   context?.products?.find((row) => row.id === productId);
 
-/** The carton unit code of this context (e.g. "Thùng"), or undefined when none is configured. */
+/** The carton unit code of this context (e.g. "Hộp"), or undefined when none is configured. */
 export const cartonUnitOf = (context: Ctx, baseUnit: string) =>
   context?.cartonUnits?.find((code) => code !== baseUnit);
 
@@ -112,7 +112,7 @@ export function looseUnitError(
   const currentUnitIsCarton = Boolean(
     currentUnit && context.cartonUnits?.includes(currentUnit),
   );
-  if (baseUnitIsCarton) return "Hàng lẻ cần đơn vị gốc khác đơn vị thùng";
+  if (baseUnitIsCarton) return "Hàng lẻ cần đơn vị gốc khác đơn vị hộp";
   if ((baseUnit && currentUnit !== baseUnit) || currentUnitIsCarton) {
     return baseUnit
       ? `Hàng lẻ phải nhập theo đơn vị gốc (${baseUnit})`
@@ -137,13 +137,13 @@ function inspectionLineQuantity(context: InspectionContextResponse, row: Inspect
     return { ...result, error: row.enteredQty.trim() ? result.error : "Nhập số lớn hơn 0." };
   }
   if (baseUnit && unit !== baseUnit && !isCarton) {
-    return { ...result, error: "Kiểm hàng đếm theo thùng hoặc đơn vị gốc" };
+    return { ...result, error: "Kiểm hàng đếm theo hộp hoặc đơn vị gốc" };
   }
   if (isCarton && !ratio && row.lotId) return { ...result, error: "Thiếu hệ số quy đổi." };
   const packaging = packagingFactor(context, row);
   const error = (row.packagingCondition === "SEALED" && packaging?.gt(0) &&
       !exactOrZero(result.qtyBase).mod(packaging).isZero()
-      ? "Hàng nguyên thùng phải đủ số viên theo quy cách, phần lẻ ghi dòng riêng là hàng lẻ"
+      ? "Hàng nguyên hộp phải đủ số viên theo quy cách, phần lẻ ghi dòng riêng là hàng lẻ"
       : undefined);
   return { ...result, error };
 }
@@ -254,7 +254,7 @@ export function describeVariance(
   return `${amount.gt(0) ? "Dư" : "Thiếu"} ${withSqm ? `${base} ≈ ${sqm}` : base}`;
 }
 
-/** "10 Thùng + 35 Viên = 435 Viên, 156,6 m²" */
+/** "10 Hộp + 35 Viên = 435 Viên, 156,6 m²" */
 export function describeQuantities(q: ReturnType<typeof sumQuantities>) {
   const packs = q.cartonUnit
     ? `${formatQty(q.cartons, 0)} ${q.cartonUnit}${q.loose !== "0" ? ` + ${formatQty(q.loose)} ${q.baseUnit}` : ""} = `

@@ -1,3 +1,4 @@
+import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import React, { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -92,6 +93,8 @@ const formatDimensionString = (val: unknown): string | undefined => {
 };
 
 export const ProductCreatePage: React.FC = () => {
+  const {name: packagingName} = usePackagingUnit();
+
   const navigate = useNavigate();
   const role = useCurrentRole();
   const isOwner = role === "owner";
@@ -247,7 +250,7 @@ export const ProductCreatePage: React.FC = () => {
           const targetUom = uoms.find((u) => u.id === item.uomId);
           if (targetUom?.isCarton && !Number.isInteger(factor)) {
             setErrorMsg(
-              "Đơn vị thùng yêu cầu hệ số quy đổi là số nguyên.",
+              `Đơn vị ${packagingName.toLocaleLowerCase('vi')} yêu cầu hệ số quy đổi là số nguyên.`,
             );
             return;
           }

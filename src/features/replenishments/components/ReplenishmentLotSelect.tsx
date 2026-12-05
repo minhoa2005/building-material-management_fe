@@ -1,3 +1,4 @@
+import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { Select } from "@shared/ui";
 import { useGetReplenishmentLotOptionsInfiniteQuery } from "../api/replenishmentsApi";
 
@@ -24,9 +25,11 @@ export const ReplenishmentLotSelect: React.FC<ReplenishmentLotSelectProps> = ({
   placeholder = "Chưa chỉ định lô",
   className,
   onChange,
-  "aria-label": ariaLabel = "Lô và quy cách thùng",
+  "aria-label": ariaLabel = "Lô và quy cách hộp",
   ...field
 }) => {
+  const {name: packagingName} = usePackagingUnit();
+
   const skip = !allowed || !productId || !warehouseId;
   const lots = useGetReplenishmentLotOptionsInfiniteQuery(
     {
@@ -41,7 +44,7 @@ export const ReplenishmentLotSelect: React.FC<ReplenishmentLotSelectProps> = ({
   const lotOptions = items.map((lot) => ({
     value: lot.id,
     label: lot.piecesPerCarton
-      ? `${lot.manufacturerLot} (${lot.piecesPerCarton} viên/thùng)`
+      ? `${lot.manufacturerLot} (${lot.piecesPerCarton} viên/${packagingName.toLocaleLowerCase('vi')})`
       : lot.manufacturerLot,
   }));
 

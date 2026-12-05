@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import ExcelJS from 'exceljs';
 import { checkImportBodySize, loadWorkbook, readSheet } from '@shared/lib/excelImport';
+import { lotColumns, parseProductImportFile } from '@features/products/import/file';
 
 const testCols = {
   sku: 'SKU',
@@ -23,6 +24,15 @@ async function makeBookFile(
 }
 
 describe('excelImport', () => {
+  it.each(['hộp', 'thùng'])('reads a lot sheet with %s packaging headers', async unit => {
+    const file = await makeBookFile(book => {
+      const sheet = book.addWorksheet('Lo');
+      sheet.addRow(Object.values(lotColumns).map(label => label.replace('hộp', unit)));
+      sheet.addRow(['SKU-1', '', '', 'LOT-1', '', '', '4', '610', '610', '50']);
+    });
+    const { lots } = await parseProductImportFile(file);
+    expect(lots[0].values).toMatchObject({ piecesPerCarton: '4', cartonHeightMm: '50' });
+  });
   it('keeps leading zeros and converts Date cells in dateColumns to UTC YYYY-MM-DD', async () => {
     const file = await makeBookFile((book) => {
       const sheet = book.addWorksheet('Data');

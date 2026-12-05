@@ -1,3 +1,4 @@
+import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { downloadEvidenceFile } from '../../downloadEvidenceFile';
 import type { ReactNode } from 'react';
 import { ArrowLeftOutlined, FileAddOutlined } from '@ant-design/icons';
@@ -19,6 +20,8 @@ type CheckedLine = { key: string; lineId: string; quantity: string; result?: str
 export function ReturnInspectionSnapshot({ doc, inspectionId, parentPath, warehouse, customer, canOpenSupplierEditor, correctionAction }: {
   doc: WorkflowDocument; inspectionId: string; parentPath: string; warehouse: string; customer: boolean; canOpenSupplierEditor: boolean; correctionAction?: ReactNode;
 }) {
+  const {name: packagingName} = usePackagingUnit();
+
   const [getEvidence, { isFetching }] = useLazyWorkflowEvidenceQuery();
   const customerRecord = customer ? doc.inspections?.find(record => record._id === inspectionId) : undefined;
   const supplierRecord = customer ? undefined : doc.preDispatchInspections?.find(record => record._id === inspectionId);
@@ -86,13 +89,13 @@ export function ReturnInspectionSnapshot({ doc, inspectionId, parentPath, wareho
                 { title: 'Nguồn / Vị trí', width: 102, render: (_: unknown, row: CheckedLine) => items.get(row.lineId)?.sourceBinCode || '—' },
                 { title: 'NCC đồng ý hiện tại', width: 94, render: (_: unknown, row: CheckedLine) => {
                   const item = items.get(row.lineId);
-                  return item ? quantityLabel(item.progress?.agreed, item) : '—';
+                  return item ? quantityLabel(item.progress?.agreed, item, packagingName) : '—';
                 } },
                 { title: 'Lý do trả', width: 130, render: (_: unknown, row: CheckedLine) => items.get(row.lineId)?.details?.reason || doc.note || '—' },
               ] : []),
               { title: 'Thực kiểm', align: 'right', width: customer ? undefined : 84, render: (_, row) => {
                 const item = items.get(row.lineId);
-                return <span className="tabular-nums">{item ? quantityLabel(row.quantity, item) : row.quantity}</span>;
+                return <span className="tabular-nums">{item ? quantityLabel(row.quantity, item, packagingName) : row.quantity}</span>;
               } },
               { title: 'Chất lượng', width: customer ? undefined : 86, render: (_, row) => inspectionQualityOptions.find(option => option.value === row.qualityCode)?.label || '—' },
               { title: 'Bao bì', width: customer ? undefined : 86, render: (_, row) => inspectionPackagingOptions.find(option => option.value === row.packagingCondition)?.label || '—' },

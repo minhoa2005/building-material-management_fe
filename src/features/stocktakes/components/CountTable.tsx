@@ -62,7 +62,7 @@ export function CountTable({ doc, labels, canCount }: Props) {
   const multiLocation = doc.header.scopeLocationIds.length > 1;
   const corrected = useMemo(() => new Set(doc.counts.flatMap(count => (count.correctsEmptyCountId ? [count.correctsEmptyCountId] : []))), [doc.counts]);
 
-  // Countable units per line: the base unit plus the product's current conversions (Thùng + Viên ...).
+  // Countable units per line: the base unit plus the product's current conversions (Hộp + Viên ...).
   const conversions = doc.lookups?.conversions ?? NO_CONVERSIONS;
   const choicesByLine = useMemo(() => new Map<string, UnitChoice[]>(doc.lines.map(line => [line.snapshotId, unitChoicesOf(line, conversions)])), [doc.lines, conversions]);
 

@@ -162,6 +162,8 @@ export interface ReplenishmentCurrentStock {
 }
 
 export interface ReplenishmentLineDetail extends ReplenishmentLinePreviewDTO {
+  lot?: { manufacturerLot: string; piecesPerCarton?: number | null };
+  fallbackPiecesPerCarton?: number;
   enteredUnit?: string;
   lotId?: string;
   packagingSnapshot?: {

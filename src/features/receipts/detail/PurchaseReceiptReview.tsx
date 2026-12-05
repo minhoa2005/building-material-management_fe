@@ -1,3 +1,5 @@
+import { packagingLabel } from '@shared/lib/packagingLabel';
+import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { FieldError } from '@shared/components/FieldError';
 import { exactOrZero } from '@shared/lib/exactDecimal';
 import { useMemo } from 'react';
@@ -75,6 +77,8 @@ export function PurchaseReceiptReview({
   actions,
   onReload,
 }: PurchaseReceiptReviewProps) {
+  const {name: packagingName} = usePackagingUnit();
+
   const role = useCurrentRole().toLowerCase();
   const canSeeFinancials = role === 'owner' || role === 'accountant';
   const lines = useMemo(() => receipt.lines ?? [], [receipt.lines]);
@@ -195,7 +199,7 @@ export function PurchaseReceiptReview({
       width: 120,
       render: (_: unknown, { line, baseUnit, enteredUnit }: ResolvedReceiptRow) => {
         const perPackage = line.packagingSnapshot?.baseUnitsPerPackage ?? line.lotSpec?.piecesPerCarton;
-        const pkgUnit = line.packagingSnapshot?.packageUnit || 'Thùng';
+        const pkgUnit = packagingLabel(line.packagingSnapshot?.packageUnit || packagingName);
         return (
           <div className="space-y-0.5">
             <div className="font-medium text-text-main text-(length:--font-size-md)">{enteredUnit || '(thiếu ĐVT)'}</div>
@@ -215,7 +219,7 @@ export function PurchaseReceiptReview({
       width: 185,
       render: (_: unknown, { line, baseUnit, enteredUnit }: ResolvedReceiptRow) => {
         const perPackage = line.packagingSnapshot?.baseUnitsPerPackage ?? line.lotSpec?.piecesPerCarton;
-        const pkgUnit = line.packagingSnapshot?.packageUnit || 'Thùng';
+        const pkgUnit = packagingLabel(line.packagingSnapshot?.packageUnit || packagingName);
         return (
           <div className="text-right space-y-0.5">
             <div className="tabular-nums font-semibold text-text-main text-(length:--font-size-md)">

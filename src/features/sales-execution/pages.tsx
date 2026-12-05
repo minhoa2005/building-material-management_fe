@@ -1,3 +1,4 @@
+import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { ExcelDocumentExportButton, ExcelExportButton } from '@shared/components/ExcelExportButton';
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -120,6 +121,8 @@ function slipDeliveries(v: Record<string, unknown>, lines: { lineKey: string; qu
 }
 /** Customer, priced lines by lot (in cartons) and delivery plan; shared by the create and edit forms. */
 function SlipFields({ options }: { options: SlipOptions }) {
+  const {name: packagingName} = usePackagingUnit();
+
     const products = options.data?.products ?? [], batches = options.data?.batches ?? [];
     const cartonUnit = options.data?.units?.find(u => u.isCarton);
     return <>
@@ -142,8 +145,8 @@ function SlipFields({ options }: { options: SlipOptions }) {
       { title: 'STT', key: 'no', width: 64, render: (_: unknown, __: unknown, index: number) => index + 1 },
       { title: 'Hàng hóa', key: 'product', width: 360, render: (_: unknown, field) => <SlipProduct products={products} loading={options.isFetching} name={field.name}/> },
       { title: 'Lô', key: 'lot', width: 200, render: (_: unknown, field) => <SlipLot batches={batches} name={field.name}/> },
-      { title: 'Số lượng', key: 'quantity', width: 160, align: 'right' as const, render: (_: unknown, field) => <Form.Item name={[field.name, 'quantity']} className="mb-0" rules={[{ required: true, message: 'Nhập số lượng' }, { pattern: decimalPattern, message: 'Số lượng không hợp lệ' }, { validator: async (_r, value: string) => { if (value && decimalPattern.test(value) && Number(value) <= 0) throw new Error('Số lượng phải lớn hơn 0'); } }]}><Input aria-label={`Số lượng ${field.name + 1}`} inputMode="decimal" className="text-right" suffix={<span className="text-text-secondary">{cartonUnit?.name ?? 'Thùng'}</span>}/></Form.Item> },
-      { title: 'Đơn giá (VNĐ/thùng)', key: 'price', width: 180, align: 'right' as const, render: (_: unknown, field) => <Form.Item name={[field.name, 'unitSellingPrice']} className="mb-0" rules={[{ required: true, message: 'Nhập đơn giá' }, { pattern: decimalPattern, message: 'Đơn giá không hợp lệ' }]}><Input aria-label={`Đơn giá ${field.name + 1}`} inputMode="decimal" className="text-right"/></Form.Item> },
+      { title: 'Số lượng', key: 'quantity', width: 160, align: 'right' as const, render: (_: unknown, field) => <Form.Item name={[field.name, 'quantity']} className="mb-0" rules={[{ required: true, message: 'Nhập số lượng' }, { pattern: decimalPattern, message: 'Số lượng không hợp lệ' }, { validator: async (_r, value: string) => { if (value && decimalPattern.test(value) && Number(value) <= 0) throw new Error('Số lượng phải lớn hơn 0'); } }]}><Input aria-label={`Số lượng ${field.name + 1}`} inputMode="decimal" className="text-right" suffix={<span className="text-text-secondary">{cartonUnit?.name ?? packagingName}</span>}/></Form.Item> },
+      { title: `Đơn giá (VNĐ/${packagingName.toLocaleLowerCase('vi')})`, key: 'price', width: 180, align: 'right' as const, render: (_: unknown, field) => <Form.Item name={[field.name, 'unitSellingPrice']} className="mb-0" rules={[{ required: true, message: 'Nhập đơn giá' }, { pattern: decimalPattern, message: 'Đơn giá không hợp lệ' }]}><Input aria-label={`Đơn giá ${field.name + 1}`} inputMode="decimal" className="text-right"/></Form.Item> },
       { title: 'Thành tiền (VNĐ)', key: 'amount', width: 180, align: 'right' as const, render: (_: unknown, field) => <SlipLineAmount name={field.name}/> },
       { title: '', key: 'remove', width: 72, render: (_: unknown, field) => <Button variant="ghost" size="sm" aria-label={`Bỏ dòng ${field.name + 1}`} disabled={fields.length === 1} onClick={() => remove(field.name)}>Bỏ</Button> },
     ]}/>
@@ -156,14 +159,16 @@ function SlipFields({ options }: { options: SlipOptions }) {
 }
 /** The request is a copy of the customer's slip (26/11/2026): name, phone, optional address, lines by lot in cartons and the delivery plan. */
 export function CreateSalesOrderPage() {
+  const {name: packagingName} = usePackagingUnit();
+
     const navigate = useNavigate(), allowed = useHasPermission('sales_order:create'), options = useSalesExecutionOptionsQuery(undefined, { skip: !allowed });
-    // Quantities on the slip are in cartons (thùng); the lot's carton conversion gives the base units.
+    // Quantities on the slip are in cartons (hộp); the lot's carton conversion gives the base units.
     const cartonUnit = options.data?.units?.find(u => u.isCarton);
     const header = <PageHeader title="Tạo yêu cầu mua hàng của khách" breadcrumbItems={['Bán hàng', { title: 'Yêu cầu mua hàng của khách', path: '/orders' }, 'Tạo yêu cầu mua hàng của khách']} subtitle="Nhập lại thông tin trên phiếu của khách: tên, số điện thoại, địa chỉ, hàng hóa theo lô, số lượng, đơn giá và lịch giao." extra={<Button variant="outline" to="/orders">Về danh sách</Button>}/>;
     if (!allowed)
         return <PageContainer>{header}<Alert type="error" message="Bạn chưa có quyền tạo yêu cầu mua hàng của khách"/></PageContainer>;
     return <PageContainer>{header}{options.error && <Alert type="error" message={errorText(options.error)}/>}<ActionForm title="Tạo yêu cầu mua hàng của khách" url="/sales-orders" initial={{ singleDelivery: true, lines: [{ sourceLineKey: '1' }], deliveries: [{ lines: [{}] }] }} onDone={id => navigate('/orders/' + id)} prepare={v => {
-            if (!cartonUnit) throw Error('Chưa tải được đơn vị thùng. Tải lại trang rồi thử lại.');
+            if (!cartonUnit) throw Error(`Chưa tải được đơn vị ${packagingName.toLocaleLowerCase('vi')}. Tải lại trang rồi thử lại.`);
             const lines = (v.lines as SlipLine[]).map(l => ({ enteredUnit: cartonUnit.code, sourceLineKey: l.sourceLineKey, productId: l.productId, lotId: l.lotId, quantity: l.quantity, unitSellingPrice: l.unitSellingPrice }));
             return {
                 customerName: String(v.customerName ?? '').trim(),
@@ -188,6 +193,8 @@ const inUnit = (qtyBase: string, perUnit: string) => {
  * changed is sent as remove + new line; the whole delivery plan is resent and the server re-reserves stock.
  */
 function EditSalesOrderForm({ doc, onDone }: { doc: Document; onDone: () => void }) {
+  const {name: packagingName} = usePackagingUnit();
+
     const options = useSalesExecutionOptionsQuery();
     const cartonUnit = options.data?.units?.find(u => u.isCarton);
     const deliveries = (doc.deliverySchedule?.deliveries ?? []).filter(d => d.status !== 'CANCELLED');
@@ -201,7 +208,7 @@ function EditSalesOrderForm({ doc, onDone }: { doc: Document; onDone: () => void
         deliveries: planned.length ? planned : [{ lines: [{}] }],
     };
     return <ActionForm key={'edit' + doc.version} title="Sửa yêu cầu mua hàng của khách" url={`/sales-orders/${doc.id}/update`} version={doc.version} initial={initial} onDone={onDone} prepare={v => {
-        if (!cartonUnit) throw Error('Chưa tải được đơn vị thùng. Tải lại trang rồi thử lại.');
+        if (!cartonUnit) throw Error(`Chưa tải được đơn vị ${packagingName.toLocaleLowerCase('vi')}. Tải lại trang rồi thử lại.`);
         const original = new Map(doc.items.map(i => [i._id, i]));
         const kept = new Set<string>();
         const serverKey = new Map<string, string>();
