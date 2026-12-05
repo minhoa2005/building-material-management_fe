@@ -28,9 +28,11 @@ import {
 } from '@shared/components';
 import { getCurrentUser, useHasPermission } from '@shared/hooks';
 import { useMovementFilters } from '@shared/hooks/useMovementFilters';
+import { slotSizeWarning } from '@shared/lib/rackFit';
 import { MoveForm } from './MoveForm';
 import { MoveActions } from './MoveActions';
 import {
+  useGetLocationMoveOptionsQuery,
   useGetLiveLocationMovesQuery,
   useGetLiveLocationMoveQuery,
   type LocationMoveLine,
@@ -105,6 +107,21 @@ export function LiveLocationMoveDetailPage() {
   const isCreator = Boolean(user?.id) && user?.id === data?.createdBy;
   const creator = canCreate && isCreator;
   const active = data?.workflowStatus === 'OPEN' || data?.workflowStatus === 'PARTIAL';
+
+  const {currentData: options} = useGetLocationMoveOptionsQuery(data?.warehouseId,{skip:!active || !canCreate || !data});
+  const plannedWarnings = new Set<string>();
+  const quantities = new Map<string, number>();
+  for (const line of data?.lines ?? []) {
+    const key=line.sourceBalanceId+'/'+line.toLocationId;
+    quantities.set(key,(quantities.get(key) ?? 0)+Number(line.remainingQtyBase));
+  }
+  for (const [key,qty] of quantities) {
+    const [sourceId,destId]=key.split('/');
+    const row=options?.balances.find(b=>b.id===sourceId), slot=options?.locations.find(l=>l.id===destId);
+    if (!row || !slot || !active) continue;
+    const message=slotSizeWarning(slot,qty,Number(row.piecesPerCarton),row.stacking,qty===Number(row.qtyBase)?row.measuredLoad:undefined);
+    if (message) plannedWarnings.add(message);
+  }
 
   const lineColumns: ColumnsType<LocationMoveLine> = [
     {
@@ -244,6 +261,7 @@ export function LiveLocationMoveDetailPage() {
           >
             <div className="mt-5 border-t border-border-divider pt-5">
               <h3 className="m-0 mb-3 text-sm font-semibold text-text-main">Hàng hóa chuyển vị trí</h3>
+              {[...plannedWarnings].map(message=><Alert className="mb-3" key={message} type="warning" showIcon title={message} description="Tính theo số lượng còn phải chuyển. Thủ kho có thể xác nhận theo thực tế khi ghi chuyển." />)}
               <Table<LocationMoveLine>
                 rowKey="id"
                 columns={lineColumns}

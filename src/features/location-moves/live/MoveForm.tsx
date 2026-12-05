@@ -1,5 +1,5 @@
-import { fitsSlot } from '@shared/lib/rackFit';
-import { useState, type FormEvent } from 'react';
+import { fitsSlot, slotSizeWarning } from '@shared/lib/rackFit';
+import { lazy, Suspense, useState, type FormEvent } from 'react';
 import {
   CheckSquareOutlined,
   ClearOutlined,
@@ -27,6 +27,7 @@ import {
   type LocationMoveFormLine,
 } from './api';
 
+const MoveSlotMap = lazy(()=>import('./MoveSlotMap'));
 const MIXED_UNIT = '__cartons_loose__';
 type LocationChoice = { id: string; code: string; name?: string; lockedByStocktake?: boolean };
 /** A location frozen by a stocktake is listed but not selectable. */
@@ -69,6 +70,7 @@ export function MoveForm({
   const [warehouse, setWarehouse] = useState(initial?.warehouseId ?? prefill?.warehouseId ?? '');
   const [source, setSource] = useState(initial?.lines[0]?.fromLocationId ?? prefill?.fromLocationId ?? '');
   const [destination, setDestination] = useState(initial?.lines[0]?.toLocationId ?? '');
+  const [mapField,setMapField] = useState<'source'|'destination'>();
   const [reason, setReason] = useState(initial?.reason ?? prefill?.reason ?? '');
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<Record<string, Selection>>(
@@ -97,17 +99,35 @@ export function MoveForm({
   );
   const locations = data?.locations ?? [];
 
+  function selectedQuantity(row:BalanceRow) {
+    const choice=selected[row.id];
+    return choice.unit===MIXED_UNIT ? Number(choice.cartons||0)*Number(row.piecesPerCarton)+Number(choice.loose||0)
+      : Number(choice.quantity||0)*Number(row.units.find(u=>u.unit===choice.unit)?.basePerUnit??1);
+  }
+  function warningFor(id:string) {
+    const slot=locations.find(loc=>loc.id===id);
+    if (!slot) return '';
+    return rows.filter(row=>selected[row.id]).map(row=>{
+      const qty=selectedQuantity(row);
+      return slotSizeWarning(slot,qty,Number(row.piecesPerCarton),row.stacking,qty===Number(row.qtyBase)?row.measuredLoad:undefined);
+    }).filter(Boolean).join(' ');
+  }
   const destinationFits = (slot:LocationMoveOptions['locations'][number], allowSizeWarning = false) => {
     if (slot.id === source || slot.rackOccupied || slot.rackSetupPending) return false;
     const picked = rows.filter(row=>selected[row.id]);
     if (slot.rack && new Set(picked.map(row=>row.id)).size>1) return false;
     return picked.every(row=>{
-      const choice=selected[row.id], per=Number(row.piecesPerCarton);
-      const qty=choice.unit===MIXED_UNIT ? Number(choice.cartons||0)*per+Number(choice.loose||0)
-        : Number(choice.quantity||0)*Number(row.units.find(u=>u.unit===choice.unit)?.basePerUnit??1);
+      const qty=selectedQuantity(row), per=Number(row.piecesPerCarton);
       return fitsSlot(slot,qty,per,row.stacking,qty === Number(row.qtyBase) ? row.measuredLoad : undefined,allowSizeWarning);
     });
   };
+  function chooseSource(next:string) {
+    if (next===source) return;
+    setPendingPrefill(false);
+    setSource(next);
+    if (next===destination) setDestination('');
+    reset();
+  }
   const reset = () => {
     setSelected({});
     setError('');
@@ -163,6 +183,8 @@ export function MoveForm({
       if (source === destination) {
         throw Error('Vị trí đích phải khác vị trí nguồn.');
       }
+      const target=locations.find(slot=>slot.id===destination);
+      if (!target || target.lockedByStocktake || !destinationFits(target,true)) throw Error('Ô đích không khả dụng. Hãy chọn lại vị trí.');
       const entries = Object.entries(selected);
       if (!entries.length) {
         throw Error('Vui lòng chọn ít nhất 1 dòng hàng cần chuyển.');
@@ -384,6 +406,12 @@ export function MoveForm({
 
   return (
     <form onSubmit={submit} className="space-y-6">
+      {mapField && <Suspense fallback={<p role="status">Đang mở bản đồ…</p>}><MoveSlotMap warehouse={warehouse} field={mapField}
+        current={mapField==='source'?source:destination} warning={mapField==='source'?()=>'':warningFor}
+        allowed={id=>locations.some(slot=>slot.id===id && !slot.lockedByStocktake && (mapField==='source'
+          ? !!data?.balances.some(row=>row.locationId===id) : destinationFits(slot,true)))}
+        onPick={id=>{if(mapField==='source')chooseSource(id);else setDestination(id);setMapField(undefined);}}
+        onClose={()=>setMapField(undefined)}/></Suspense>}
       <SectionCard
         className="mb-0!"
         title={
@@ -441,14 +469,11 @@ export function MoveForm({
                 loading={query.isFetching}
                 value={source || undefined}
                 onChange={(value) => {
-                  setPendingPrefill(false);
-                  const next = (value as string) ?? '';
-                  setSource(next);
-                  if (next === destination) setDestination('');
-                  reset();
+                  chooseSource((value as string) ?? '');
                 }}
                 options={locations.map(locationOption)}
               />
+              <Button htmlType="button" variant="link" disabled={formDisabled || !warehouse || query.isFetching} onClick={()=>setMapField('source')}>Chọn vị trí nguồn bằng bản đồ</Button>
             </div>
 
             <div className="min-w-0">
@@ -470,6 +495,8 @@ export function MoveForm({
                   return destinationFits(slot) ? option : {...option, label: option.label + " · Có thể không vừa pallet"};
                 })}
               />
+              <Button htmlType="button" variant="link" disabled={formDisabled || !source || query.isFetching} onClick={()=>setMapField('destination')}>Chọn vị trí đích bằng bản đồ</Button>
+              {warningFor(destination) && <Alert type="warning" title={warningFor(destination)} showIcon/>}
             </div>
           </div>
 
