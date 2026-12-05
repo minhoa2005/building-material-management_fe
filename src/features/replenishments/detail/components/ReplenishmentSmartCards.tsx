@@ -28,7 +28,7 @@ export const ReplenishmentSmartCards: React.FC<ReplenishmentSmartCardsProps> = (
   totalLines,
   totalRequestedQtyBase,
   purchaseOrdersCount,
-  baseUomName = 'm²',
+  baseUomName = 'Viên',
   onViewPurchaseOrders,
   warehouseDisplay,
   neededOnFormatted,

@@ -189,12 +189,7 @@ function QuantityConversionHint({
   );
   if (norm.error || !exactOrZero(norm.qtyBase).gt(0)) return null;
 
-  const breakdown = quantityBreakdown(
-    norm.qtyBase,
-    units,
-    lotPerCarton,
-    wholeBaseUnits,
-  );
+  const breakdown = quantityBreakdown(norm.qtyBase, units, lotPerCarton);
   if (!breakdown) return null;
 
   return (

@@ -287,9 +287,10 @@ describe('purchase order detail', () => {
 
     // Progress table metrics
     expect(await screen.findByText('Tiến độ nhận hàng theo dòng (1)')).toBeInTheDocument();
-    expect(screen.getByText('100')).toBeInTheDocument();
-    expect(screen.getAllByText('40').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText('50')).toBeInTheDocument();
+    // QĐ-02: no carton size on the line, so quantities stay in the base unit.
+    expect(screen.getByText('100 Viên')).toBeInTheDocument();
+    expect(screen.getAllByText('40 Viên').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText('50 Viên')).toBeInTheDocument();
 
     // Documents list
     fireEvent.click(screen.getByRole('tab', { name: /Phiếu liên quan/ }));

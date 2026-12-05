@@ -85,6 +85,8 @@ interface LineRowState {
   sourceFactor: string;
   sourceRoundArea: boolean;
   sourceIsCarton: boolean;
+  /** QĐ-02: carton size of the RR line (lot, snapshot, else newest lot in use) for the "= X Thùng + Y Viên" note. */
+  cartonSize?: string | number;
   baseUomCode?: string | null;
   baseUomName?: string | null;
   wholeBaseUnits?: boolean;
@@ -243,6 +245,7 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
           sourceFactor: factor,
           sourceRoundArea: roundArea,
           sourceIsCarton: isCarton,
+          cartonSize: line.lot?.piecesPerCarton ?? line.packagingSnapshot?.baseUnitsPerPackage ?? line.fallbackPiecesPerCarton ?? undefined,
           baseUomCode: line.baseUom?.code,
           baseUomName: formatUomLabel(line.baseUom),
           wholeBaseUnits: line.product?.wholeBaseUnits,
@@ -640,7 +643,7 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
                 : quantityLimitText(limit, row.uomName)}
             </div>}
             {!qtyError && row.uomCode !== row.baseUomCode && (() => {
-              const note = orderedBaseNote(row.enteredQty, row.factor, row.roundArea, row.remainingQtyBase, row.baseUomName || row.baseUomCode || '');
+              const note = orderedBaseNote(row.enteredQty, row.factor, row.roundArea, row.remainingQtyBase, row.baseUomName || row.baseUomCode || '', row.isCarton ? row.factor : row.cartonSize);
               return note && <div className="mt-0.5 text-(length:--font-size-sm) text-status-info tabular-nums text-right leading-normal">{note}</div>;
             })()}
           </div>

@@ -1,4 +1,5 @@
 import { ExactDecimal, exactOrZero, parseExactDecimal } from '@shared/lib/exactDecimal';
+import { formatCartons } from '@shared/components/CartonQtyInput';
 import { DOCUMENT_DECIMAL_LIMIT, normalizeQuantity, readDocumentDecimal } from '@shared/lib/unitQuantity';
 import { formatDecimal } from '@shared/lib/format';
 
@@ -107,15 +108,17 @@ export function orderedBaseQuantity(
   return { ordered: ordered.toFixed(), over: ExactDecimal.max(0, ordered.minus(exactOrZero(remainingBase))).toFixed() };
 }
 
+/** "= 3 Thùng + 2 Viên" (QĐ-02); without a carton size it stays in the base unit. */
 export function orderedBaseNote(
   enteredQty: string,
   factor: string | number,
   roundArea: boolean,
   remainingBase: string | number,
   baseUnitName: string,
+  perCarton?: string | number | null,
 ): string | null {
   const result = orderedBaseQuantity(enteredQty, factor, roundArea, remainingBase);
-  return result ? '= ' + formatDecimal(result.ordered) + ' ' + baseUnitName : null;
+  return result ? '= ' + formatCartons(result.ordered, perCarton ?? undefined, baseUnitName) : null;
 }
 
 export function exceedsQuantityLimit(qty: InstanceType<typeof ExactDecimal>, limit: ReturnType<typeof maxEnteredQty>) {

@@ -39,16 +39,16 @@ it('shows quantity breakdown using lot carton size when available', () => {
     { id: 'm', code: 'M2', name: 'M2', basePerUnit: '2.5' },
     { id: 't', code: 'THUNG', name: 'Thùng', basePerUnit: '10', isCarton: true },
   ];
-  expect(quantityConversions('10', 'M2', units)).toBe('2 Thùng + 5 Viên, 25 Viên, 10 M2');
-  expect(quantityConversions('25', 'VIEN', units)).toBe('2 Thùng + 5 Viên, 25 Viên, 10 M2');
-  expect(quantityConversions('2', 'THUNG', units, { piecesPerCarton: 5 })).toBe('2 Thùng, 10 Viên, 4 M2');
-  expect(quantityConversions('10', 'M2', units, {})).toBe('25 Viên, 10 M2');
+  expect(quantityConversions('10', 'M2', units)).toBe('2 Thùng + 5 Viên = 25 Viên');
+  expect(quantityConversions('25', 'VIEN', units)).toBe('2 Thùng + 5 Viên = 25 Viên');
+  expect(quantityConversions('2', 'THUNG', units, { piecesPerCarton: 5 })).toBe('2 Thùng = 10 Viên');
+  expect(quantityConversions('10', 'M2', units, {})).toBe('25 Viên');
   expect(quantityConversions('', 'M2', units)).toBeNull();
   expect(quantityBreakdown('58', [
     { id: 'v', code: 'VIEN', name: 'Viên', basePerUnit: '1' },
     { id: 't', code: 'THUNG', name: 'Thùng', basePerUnit: '4', isCarton: true },
     { id: 'm', code: 'M2', name: 'm²', basePerUnit: '2.777777777778', areaMm2: '1000000' },
-  ])).toBe('14 Thùng + 2 Viên, 58 Viên, 20,88 m²');
+  ])).toBe('14 Thùng + 2 Viên = 58 Viên');
 });
 
 it('checks roundsUpToWhole for area units on whole-piece products', () => {

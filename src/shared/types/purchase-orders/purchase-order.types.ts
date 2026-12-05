@@ -28,6 +28,8 @@ export interface PurchaseOrderLinePreview {
     packageUnit?: string | null;
     baseUnitsPerPackage?: string | null;
   } | null;
+  /** QĐ-02: pieces per carton of the newest lot in use, sent only when the line has no packaging snapshot. */
+  fallbackPiecesPerCarton?: string | number | null;
   productSpec?: ProductSpecInfo | null;
   priceUnitsPerBase?: string | null;
   priceUnit?: string | null;

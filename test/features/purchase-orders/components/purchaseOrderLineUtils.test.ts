@@ -69,6 +69,7 @@ describe('ordered base quantity', () => {
     expect(orderedBaseQuantity('2', '16', false, 28)).toEqual({ ordered: '32', over: '4' });
     expect(orderedBaseNote('2', '16', false, 28, 'viên')).toBe('= 32 viên');
     expect(orderedBaseNote('1', '16', false, 28, 'viên')).toBe('= 16 viên');
+    expect(orderedBaseNote('2', '16', false, 28, 'Viên', 6)).toBe('= 5 Thùng + 2 Viên');
   });
 
   it('ignores empty or invalid input', () => {

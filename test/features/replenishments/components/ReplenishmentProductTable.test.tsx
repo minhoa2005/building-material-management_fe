@@ -205,7 +205,7 @@ describe("ReplenishmentProductTable", () => {
     const onInvalidate = vi.fn();
     render(<AreaWrapper initialEnteredQty="20" onInvalidate={onInvalidate} />);
     const input = screen.getByLabelText("Số lượng yêu cầu");
-    expect(screen.getByText("14 Thùng, 56 Viên, 20,16 m²")).toBeInTheDocument();
+    expect(screen.getByText("14 Thùng = 56 Viên")).toBeInTheDocument();
     expect(screen.queryByText(/Làm tròn lên/)).not.toBeInTheDocument();
 
     fireEvent.blur(input);
@@ -371,7 +371,7 @@ describe("ReplenishmentProductTable", () => {
     const qtyInputs = screen.getAllByLabelText("Số lượng yêu cầu");
     await waitFor(() => {
       expect(qtyInputs[0]).toHaveValue("50");
-      expect(screen.getByText("12 Thùng + 2 viên, 50 viên")).toBeInTheDocument();
+      expect(screen.getByText("12 Thùng + 2 viên = 50 viên")).toBeInTheDocument();
     });
     expect(onInvalidate).toHaveBeenCalled();
   });
@@ -413,8 +413,8 @@ describe("ReplenishmentProductTable", () => {
 
     render(<SavedWrapper />);
 
-    expect(screen.getByText("10 Thùng, 40 viên")).toBeInTheDocument();
-    expect(screen.getByText("10 Thùng, 50 viên")).toBeInTheDocument();
+    expect(screen.getByText("10 Thùng = 40 viên")).toBeInTheDocument();
+    expect(screen.getByText("10 Thùng = 50 viên")).toBeInTheDocument();
   });
 
   it("drops the saved factor once the product, unit or lot changes", () => {

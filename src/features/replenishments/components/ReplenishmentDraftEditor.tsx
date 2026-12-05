@@ -179,7 +179,6 @@ const checkEvaluationWarnings = (
               norm.qtyBase,
               product?.units,
               saved && unit?.isCarton ? saved : line.lotId ? null : undefined,
-              product?.wholeBaseUnits,
             )
           : null;
       warnings.push({

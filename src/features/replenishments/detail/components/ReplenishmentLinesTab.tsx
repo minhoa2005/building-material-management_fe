@@ -7,7 +7,6 @@ import {
 import { Button, EmptyState, Table, Tag } from "@shared/ui";
 import type { ColumnsType } from "@shared/ui/Table";
 import { formatProductSpecSummary } from "@shared/components";
-import type { UnitDescriptor } from "@shared/lib";
 import type {
   ReplenishmentItem,
   ReplenishmentOrder,
@@ -18,12 +17,11 @@ import type {
   ReplenishmentOptionUnit,
   ReplenishmentWorkflowStatus,
 } from "@shared/types/replenishments/replenishment.types";
+import { formatCartons } from "@shared/components/CartonQtyInput";
 import {
-  baseToUnitQty,
   formatDateTime,
   formatDecimalNumber,
   formatQuantity,
-  quantityBreakdown,
   triggerTypeMeta,
 } from "../../components/replenishmentUtils";
 
@@ -37,58 +35,9 @@ interface ProductLookupEntry {
   units?: ReplenishmentOptionUnit[];
 }
 
-function getLineUnitSpec(
-  line: ReplenishmentLineDetail,
-  lookupUnits?: ReplenishmentOptionUnit[],
-): UnitDescriptor {
-  const code = line.enteredUom?.code || line.enteredUnit || line.baseUom?.code || "";
-  const isBase = Boolean(line.baseUom?.code && code === line.baseUom.code);
-  const matched = lookupUnits?.find((u) => u.code === code);
-  const areaMm2 = line.enteredUom?.areaMm2 ?? matched?.areaMm2 ?? null;
-  const isCarton =
-    line.enteredUom?.isCarton ?? matched?.isCarton ?? (!isBase && areaMm2 == null && Number(line.conversionSnapshot || 1) > 1);
-  return {
-    code,
-    name: line.enteredUom?.name || matched?.name || code,
-    basePerUnit: line.conversionSnapshot || matched?.basePerUnit || "1",
-    areaMm2,
-    isCarton,
-    isBase,
-  };
-}
-
-function getLineUnitsForBreakdown(
-  line: ReplenishmentLineDetail,
-  lookupUnits?: ReplenishmentOptionUnit[],
-): UnitDescriptor[] {
-  const result: UnitDescriptor[] = [];
-  const seen = new Set<string>();
-  const addUnit = (u: UnitDescriptor) => {
-    const key = u.code || u.name || "";
-    if (!key || seen.has(key)) return;
-    seen.add(key);
-    result.push(u);
-  };
-  if (line.baseUom?.code || line.baseUom?.name) {
-    addUnit({
-      code: line.baseUom.code,
-      name: line.baseUom.name || line.baseUom.code,
-      basePerUnit: "1",
-      isBase: true,
-    });
-  }
-  const unitSpec = getLineUnitSpec(line, lookupUnits);
-  if (unitSpec.code) {
-    addUnit(unitSpec);
-  }
-  (lookupUnits || []).forEach((u) =>
-    addUnit({
-      ...u,
-      isBase: Boolean(line.baseUom?.code && u.code === line.baseUom.code),
-    }),
-  );
-  return result;
-}
+// QĐ-02: pieces per carton by the line's lot, else its packaging snapshot, else the newest lot in use.
+const linePerCarton = (line: ReplenishmentLineDetail) =>
+  line.lot?.piecesPerCarton ?? line.packagingSnapshot?.baseUnitsPerPackage ?? line.fallbackPiecesPerCarton ?? undefined;
 
 export interface ReplenishmentLinesTabProps {
   detailData: ReplenishmentDetail | null;
@@ -171,7 +120,7 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
               }
             : null,
           {
-            piecesPerCarton: line.packagingSnapshot?.baseUnitsPerPackage ?? null,
+            piecesPerCarton: linePerCarton(line) ?? null,
             packageUnit: line.packagingSnapshot?.packageUnit || "Thùng",
             baseUnit: line.baseUom?.code || fallbackProd?.baseUnit || "Viên",
           },
@@ -204,6 +153,11 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
               {specParts.length > 0 && (
                 <div className="text-(length:--font-size-sm) text-text-secondary break-words">
                   {specParts.join(", ")}
+                </div>
+              )}
+              {line.lot && (
+                <div className="text-(length:--font-size-sm) text-text-main">
+                  Lô: <span className="font-semibold">{line.lot.manufacturerLot}</span>
                 </div>
               )}
               {line.product.isActive === false && (
@@ -295,34 +249,11 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
       key: "requestedQty",
       width: 195,
       align: "right",
-      render: (_, line) => {
-        const lookupUnits = productLookupMap.get(line.product.id)?.units;
-        const unitSpec = getLineUnitSpec(line, lookupUnits);
-        const lineUnits = getLineUnitsForBreakdown(line, lookupUnits);
-        const perCarton = line.packagingSnapshot?.baseUnitsPerPackage || undefined;
-        const displayEnteredQty = line.qtyBase
-          ? baseToUnitQty(line.qtyBase, unitSpec, line.product.wholeBaseUnits)
-          : line.enteredQty;
-        const breakdown = quantityBreakdown(
-          line.qtyBase,
-          lineUnits,
-          perCarton,
-          line.product.wholeBaseUnits,
-        );
-        return (
-          <div className="space-y-0.5 py-1 text-right">
-            <div className="font-bold text-text-main text-(length:--font-size-md) tabular-nums">
-              {formatDecimalNumber(displayEnteredQty)}{" "}
-              {line.enteredUom?.name || line.enteredUom?.code || ""}
-            </div>
-            {breakdown && (
-              <div className="font-semibold text-brand text-(length:--font-size-sm) tabular-nums">
-                {breakdown}
-              </div>
-            )}
-          </div>
-        );
-      },
+      render: (_, line) => (
+        <div className="py-1 text-right font-bold text-text-main text-(length:--font-size-md) tabular-nums">
+          {formatCartons(line.qtyBase || undefined, linePerCarton(line), line.baseUom?.name || line.baseUom?.code || "")}
+        </div>
+      ),
     },
     {
       title: "Lượng duyệt",
@@ -330,22 +261,15 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
       width: 220,
       align: "right",
       render: (_, line) => {
-        const lookupUnits = productLookupMap.get(line.product.id)?.units;
-        const unitSpec = getLineUnitSpec(line, lookupUnits);
         const baseUomLabel =
           line.baseUom?.name || line.baseUom?.code || "ĐV chuẩn";
-        const unitLabel = line.enteredUom?.name || line.enteredUom?.code || "";
+        const qty = (value: { toFixed(): string }) => formatCartons(value.toFixed(), linePerCarton(line), baseUomLabel);
 
         if (line.approvedQtyBase != null) {
           const approved = exactOrZero(line.approvedQtyBase);
           const { linkedBase, receivedBase } = linePurchaseSummary(line.id);
           const remainingBase = ExactDecimal.max(0, approved.minus(linkedBase));
           const reductionReason = lineApprovalReason(line);
-          const approvedInUnit = baseToUnitQty(
-            line.approvedQtyBase,
-            unitSpec,
-            line.product.wholeBaseUnits,
-          );
           const renderLinePurchaseStatus = () => {
             if (!approved.gt(0)) return null;
             if (normalizedStatus !== "APPROVED" && normalizedStatus !== "CLOSED") {
@@ -357,19 +281,19 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
                 : "Chờ lập đơn mua";
             }
             if (linkedBase.gte(approved) && receivedBase.gte(approved)) {
-              return `Đã nhận đủ (${formatDecimalNumber(receivedBase.toFixed())} / ${formatDecimalNumber(approved.toFixed())} ${baseUomLabel})`;
+              return `Đã nhận đủ (${qty(receivedBase)} / ${qty(approved)})`;
             }
             const parts = [
-              `Đã lập PO: ${formatDecimalNumber(linkedBase.toFixed())} / ${formatDecimalNumber(approved.toFixed())} ${baseUomLabel}`,
+              `Đã lập PO: ${qty(linkedBase)} / ${qty(approved)}`,
             ];
             if (receivedBase.gt(0)) {
-              parts.push(`Đã nhận: ${formatDecimalNumber(receivedBase.toFixed())} ${baseUomLabel}`);
+              parts.push(`Đã nhận: ${qty(receivedBase)}`);
             }
             if (remainingBase.gt(0)) {
               parts.push(
                 normalizedStatus === "CLOSED"
                   ? "Đã đóng phần còn lại"
-                  : `Còn chờ đặt: ${formatDecimalNumber(remainingBase.toFixed())} ${baseUomLabel}`,
+                  : `Còn chờ đặt: ${qty(remainingBase)}`,
               );
             }
             return parts.join(" · ");
@@ -378,22 +302,7 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
           return (
             <div className="space-y-2 py-1 text-right">
               <div className="font-bold text-text-main text-(length:--font-size-md) tabular-nums">
-                {line.enteredUnit && line.enteredUnit !== line.baseUom?.code ? (
-                  <>
-                    {formatDecimalNumber(approvedInUnit)}{" "}
-                    <span className="text-(length:--font-size-sm) font-semibold text-text-secondary">
-                      {unitLabel} ({formatDecimalNumber(line.approvedQtyBase)}{" "}
-                      {baseUomLabel})
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    {formatDecimalNumber(line.approvedQtyBase)}{" "}
-                    <span className="text-(length:--font-size-sm) font-semibold text-text-secondary">
-                      {baseUomLabel}
-                    </span>
-                  </>
-                )}
+                {qty(approved)}
               </div>
               {purchaseStatusText && (
                 <div className="text-(length:--font-size-sm) text-text-secondary tabular-nums">

@@ -547,7 +547,9 @@ export function EditPurchaseOrderDraftModal({ order: initialOrder, onClose }: {
                       const baseLabel = formatUomLabel(context.source.baseUom);
                       const showBaseNote = unitCode !== context.source.baseUom?.code;
                       const note = showBaseNote
-                        ? orderedBaseNote(line.enteredQty, context.factor, context.roundArea, context.remainingBase, baseLabel)
+                        ? orderedBaseNote(line.enteredQty, context.factor, context.roundArea, context.remainingBase, baseLabel,
+                          context.isCarton ? context.factor
+                            : context.source.lot?.piecesPerCarton ?? context.source.packagingSnapshot?.baseUnitsPerPackage ?? context.source.fallbackPiecesPerCarton)
                         : null;
                       return (
                         <>

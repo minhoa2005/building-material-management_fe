@@ -76,6 +76,14 @@ export interface ReplenishmentLinePreviewDTO {
   conversionSnapshot: string | null;
   qtyBase: string;
   baseUom: UomReference | null;
+  /** Lot chosen on the RR; the PO does not carry it (QĐ-03, 03/12/2026). */
+  lot?: { id: string; manufacturerLot: string; piecesPerCarton?: number | null } | null;
+  packagingSnapshot?: {
+    packageUnit?: string;
+    baseUnitsPerPackage?: string;
+  } | null;
+  /** QĐ-02: pieces per carton of the newest lot in use, sent only when the line has no packaging snapshot. */
+  fallbackPiecesPerCarton?: string | number | null;
 }
 
 export interface ReplenishmentListItem {
@@ -164,10 +172,6 @@ export interface ReplenishmentCurrentStock {
 export interface ReplenishmentLineDetail extends ReplenishmentLinePreviewDTO {
   enteredUnit?: string;
   lotId?: string;
-  packagingSnapshot?: {
-    packageUnit?: string;
-    baseUnitsPerPackage?: string;
-  } | null;
   sourceInput?: ReplenishmentSourceInput;
   approvedQtyBase: string | null;
   reasonNote: string | null;

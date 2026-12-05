@@ -24,14 +24,13 @@ import {
   EmptyState,
 } from "@shared/ui";
 import type { ColumnsType } from "@shared/ui/Table";
-import { formatQuantity } from "@shared/lib/format";
 import {
   useGetPurchaseOrdersQuery,
   useGetPurchaseOrderSupplierOptionsQuery,
 } from "@features/purchase-orders/api/purchaseOrdersApi";
 import type { PurchaseOrderListItem } from "@shared/types/purchase-orders/purchase-order.types";
 import { CreatePurchaseOrderModal } from "../components/CreatePurchaseOrderModal";
-import { orderUnitQuantity } from "../api/purchasePresentation";
+import { formatCartons } from "@shared/components/CartonQtyInput";
 
 const PURCHASE_ORDER_STATUS_TABS: readonly StatusTabDefinition[] = [
   { key: "all", label: "Tất cả" },
@@ -190,18 +189,16 @@ export const PurchaseOrdersListPage: React.FC = () => {
                 {order.lineCount} dòng mặt hàng
               </div>
               {preview.slice(0, 2).map((line) => {
-                const ordered = orderUnitQuantity(
-                  line.enteredQty,
-                  line.enteredUnit,
-                  line.baseUom?.code,
-                );
+                // QĐ-02: "X Thùng + Y Viên" by the line's carton snapshot, else the newest lot in use.
+                const perCarton = line.packagingSnapshot?.baseUnitsPerPackage ?? line.fallbackPiecesPerCarton ?? undefined;
+                const unit = line.baseUom?.name ?? line.baseUom?.code ?? "";
+                const qty = (value: string) => formatCartons(value, perCarton, unit);
                 return (
                   <div
                     key={line.lineId}
                     className="text-(length:--font-size-sm) text-text-secondary flex items-center justify-between gap-2"
                   >
                     <span className="truncate max-w-[220px]">
-                      ,{" "}
                       {line.product.sku && line.product.name
                         ? `${line.product.sku} - ${line.product.name}`
                         : line.product.name || line.product.sku}
@@ -213,14 +210,11 @@ export const PurchaseOrdersListPage: React.FC = () => {
                         </Tag>
                       ) : (
                         <span>
-                          {ordered && `Đặt ${ordered}, `}
-                          Đã nhận {line.receivedQtyBase ?? "—"}/
-                          {line.orderedQtyBase}{" "}
-                          {line.baseUom?.name ?? line.baseUom?.code}
+                          Đã nhận {line.receivedQtyBase ? qty(line.receivedQtyBase) : "—"} / {qty(line.orderedQtyBase)}
                           {line.outstandingQtyBase &&
                             exactOrZero(line.outstandingQtyBase).gt(0) && (
                               <span className="text-text-main font-semibold ml-1">
-                                (Còn {formatQuantity(line.outstandingQtyBase, line.baseUom?.name ?? line.baseUom?.code)})
+                                (Còn {qty(line.outstandingQtyBase)})
                               </span>
                             )}
                         </span>

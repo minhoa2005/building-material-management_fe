@@ -28,6 +28,7 @@ import type {
 } from "@shared/types/inspections/inspection.types";
 import {
   cartonUnitOf,
+  describeQuantities,
   formatQty,
   inspectionRowKey,
   lineQuantities,
@@ -427,9 +428,9 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
                 }
               />}</FieldError>
             )}
-            {exactOrZero(q.sqm).gt(0) && (
+            {q.cartonUnit && exactOrZero(q.base).gt(0) && (
               <div className="text-(length:--font-size-sm) text-text-secondary tabular-nums">
-                {formatQty(q.sqm, 6)} m²
+                {describeQuantities(sumQuantities(context, [line]))}
               </div>
             )}
           </div>

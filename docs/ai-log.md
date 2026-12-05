@@ -35,6 +35,19 @@ Validation performed / not performed:
 
 ## Log entries
 
+### 2026-12-05 - Quantities as cartons plus loose pieces (QĐ-02, BR-CM-08)
+
+- **Tool and model:** Claude Code (Claude Opus 5.5).
+- **Prompt summary (sanitized):** Implement phase 5 of the 02/12/2026 purchasing decision plan: show "X Thùng + Y Viên" without m² on RR, PO and inspection screens.
+- **Result used:**
+  - `formatCartons` groups thousands and is the shared display. Pieces per carton come from the line's lot, then `packagingSnapshot`, then the server's `fallbackPiecesPerCarton`.
+  - RR list and detail, PO list and progress table, and the "= ..." note in the PO create/edit modals use it. The RR detail shows the chosen lot. The inspection line and totals drop m².
+  - `quantityBreakdown` (RR quantity hint) reads "X Thùng + Y Viên = N Viên" and no longer lists m² or other units. `orderUnitQuantity` and its test were removed (no caller left).
+- **Intervention:** Adopted (pending user review).
+- **Human changes:** The user supplied the plan and the 03/12/2026 fallback rule.
+- **Files affected:** `src/shared/components/CartonQtyInput.tsx`, `src/shared/lib/unitQuantity.ts`, `src/shared/types/{purchase-orders,replenishments}/*.types.ts`, `src/features/replenishments/**`, `src/features/purchase-orders/**`, `src/features/inspections/{components,detail}/*`, and their tests.
+- **Validation:** `tsc --noEmit` and ESLint on `src` passed (one existing warning in `sales-delivery`). Vitest on purchase-orders, replenishments, inspections, receipts and shared: every phase 5 test passes, including the prepared `ReplenishmentCartonDisplay`, `PurchaseOrderProgressTable`, `inspectionQuantities` and `CartonQtyInput` cases. `InspectionFormPage` passes 35/35 with `--testTimeout=60000`; at the default 5 s a few inspection tests time out under parallel load. Still failing and not touched: the DatePicker/FloatingInput tests in `test/shared/ui` (an unfinished migration). Not checked in the browser.
+
 ### 2026-12-04 - Lot picker at inspection and reopening a confirmed inspection (UC-26, UC-37)
 
 - **Tool and model:** Claude Code (Claude Sonnet 5.5, then Claude Opus 5.5 for the follow-up analysis).

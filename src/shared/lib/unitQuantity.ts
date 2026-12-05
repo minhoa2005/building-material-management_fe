@@ -173,14 +173,14 @@ export function baseToUnitQty(
 }
 
 /**
- * Formats a breakdown line from a base quantity, e.g.
- * "14 Thùng + 2 Viên, 58 Viên, 20,88 m²".
+ * QĐ-02 conversion hint for a base quantity: "14 Thùng + 2 Viên = 58 Viên", "14 Thùng = 56 Viên" or "2 Viên";
+ * never m² or other units. Same shape as the inspection totals (describeQuantities).
+ * `perCarton` (the lot's carton size) wins over the carton unit's factor; `null` means no carton size.
  */
 export function quantityBreakdown(
   qtyBase: string | number | null | undefined,
   units: readonly UnitDescriptor[] = [],
   perCarton?: number | string | null,
-  wholeBaseUnits = true,
 ): string | null {
   const base = parseExactDecimal(String(qtyBase ?? '').replace(/,/g, '.'));
   if (!base?.gt(0)) return null;
@@ -189,36 +189,15 @@ export function quantityBreakdown(
     (u) => !u.isCarton && u.areaMm2 == null && parseExactDecimal(u.basePerUnit ?? 1)?.eq(1),
   ) ?? units[0];
   const baseLabel = baseUnit?.name || baseUnit?.code || 'Viên';
-
   const cartonUnit = units.find((u) => u.isCarton);
   const cartonFactor = perCarton === null ? undefined : factor(perCarton) ?? factor(cartonUnit?.basePerUnit);
   const cartonLabel = cartonUnit?.name || cartonUnit?.code || 'Thùng';
 
+  const cartons = cartonFactor ? base.divToInt(cartonFactor) : new ExactDecimal(0);
+  const loose = cartonFactor ? base.mod(cartonFactor) : base;
   const segments: string[] = [];
-
-  if (cartonFactor) {
-    const cartons = base.divToInt(cartonFactor);
-    const loose = base.mod(cartonFactor);
-    if (cartons.gt(0)) {
-      segments.push(
-        loose.gt(0)
-          ? `${formatViQty(cartons.toFixed())} ${cartonLabel} + ${formatViQty(loose.toFixed())} ${baseLabel}`
-          : `${formatViQty(cartons.toFixed())} ${cartonLabel}`,
-      );
-    }
-  }
-
-  segments.push(`${formatViQty(base.toFixed())} ${baseLabel}`);
-
-  for (const u of units) {
-    if (u === baseUnit || u.isCarton || (baseUnit?.code && u.code === baseUnit.code)) continue;
-    if (!factor(u.basePerUnit)) continue;
-    const uQty = baseToUnitQty(qtyBase, u, wholeBaseUnits);
-    const uLabel = u.name || u.code || '';
-    if (parseExactDecimal(uQty)?.gt(0)) {
-      segments.push(`${formatViQty(uQty)} ${uLabel}`.trim());
-    }
-  }
-
-  return segments.length > 0 ? segments.join(', ') : null;
+  if (cartons.gt(0)) segments.push(`${formatViQty(cartons.toFixed())} ${cartonLabel}`);
+  if (loose.gt(0)) segments.push(`${formatViQty(loose.toFixed())} ${baseLabel}`);
+  const packs = segments.join(' + ');
+  return cartons.gt(0) ? `${packs} = ${formatViQty(base.toFixed())} ${baseLabel}` : packs;
 }

@@ -831,7 +831,7 @@ const InspectionFormContent: React.FC = () => {
   if (!isCreate && !inspectionDoc)
     return <Alert type="error" message="Không tải được phiếu kiểm hàng" />;
 
-  // Counted units differ per line, so totals are shown as cartons + loose pieces, base units and m².
+  // Counted units differ per line, so totals are shown as cartons + loose pieces and base units.
   const summarizeDecision = (
     decision: InspectionLineItem["ownershipDecision"],
   ) => {

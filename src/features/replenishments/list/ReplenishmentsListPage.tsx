@@ -1,4 +1,5 @@
 import { ExcelExportButton } from '@shared/components/ExcelExportButton';
+import { formatCartons } from "@shared/components/CartonQtyInput";
 import React, { useState, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
@@ -27,7 +28,6 @@ import {
   workflowStatusMeta,
   decisionMeta,
   formatDate,
-  formatDecimalNumber,
 } from "../components/replenishmentUtils";
 import { useGetReplenishmentsQuery } from "@features/replenishments/api/replenishmentsApi";
 import type {
@@ -191,13 +191,19 @@ export const ReplenishmentsListPage: React.FC = () => {
             {record.lineCount} dòng sản phẩm
           </div>
           <div className="text-(length:--font-size-sm) text-text-secondary mt-0.5 space-y-0.5 tabular-nums">
-            {record.linePreview?.slice(0, 2).map((line) => (
+            {record.linePreview?.slice(0, 2).map((line) => {
+              // QĐ-02: "X Thùng + Y Viên" by the lot, else the carton snapshot, else the newest lot in use.
+              const qty = formatCartons(
+                line.qtyBase || undefined,
+                line.lot?.piecesPerCarton ?? line.packagingSnapshot?.baseUnitsPerPackage ?? line.fallbackPiecesPerCarton ?? undefined,
+                line.baseUom?.name || line.baseUom?.code || "",
+              );
+              return (
               <div
                 key={line.id}
                 className="break-words"
-                title={`${line.product.name || line.product.sku}: ${formatDecimalNumber(line.enteredQty)} ${line.enteredUom?.name || line.enteredUom?.code || ""}`}
+                title={`${line.product.name || line.product.sku}: ${qty}`}
               >
-                ,{" "}
                 {line.product.sku && line.product.name ? (
                   <>
                     <span>{line.product.sku}</span>
@@ -209,10 +215,10 @@ export const ReplenishmentsListPage: React.FC = () => {
                     {line.product.name || line.product.sku}
                   </span>
                 )}
-                : {formatDecimalNumber(line.enteredQty)}{" "}
-                {line.enteredUom?.name || line.enteredUom?.code || ""}
+                : {qty}
               </div>
-            ))}
+              );
+            })}
             {record.lineCount > 2 && (
               <div>
                 và {record.lineCount - 2} sản phẩm khác...

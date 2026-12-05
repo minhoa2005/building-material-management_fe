@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ExactDecimal } from '../lib/exactDecimal';
-import { isDocumentDecimal, readDocumentDecimal } from '../lib/unitQuantity';
+import { formatViQty, isDocumentDecimal, readDocumentDecimal } from '../lib/unitQuantity';
 import { Input } from '../ui/Input';
 
 // Quantities use the API's six-decimal contract; BigInt keeps the maths exact (no float rounding).
@@ -38,14 +38,14 @@ export function joinCartons(cartons: string, loose: string, perCarton?: number |
   return fromUnits(cartonUnits + looseUnits);
 }
 
-/** Read-only text such as "10 Thùng + 35 Viên"; falls back to the base quantity when the lot has no carton size. */
+/** QĐ-02 shared display: "1.087 Thùng + 20 Viên"; falls back to the base quantity when there is no carton size. */
 export function formatCartons(qtyBase: string | undefined, perCarton: number | string | undefined, baseUnit: string, cartonUnit = 'Thùng'): string {
   if (qtyBase === undefined || qtyBase === '') return '—';
   const { cartons, loose } = splitCartons(qtyBase, perCarton);
-  if (cartons === '') return `${qtyBase} ${baseUnit}`;
+  if (cartons === '') return `${formatViQty(qtyBase)} ${baseUnit}`;
   const parts = [] as string[];
-  if (cartons !== '0') parts.push(`${cartons} ${cartonUnit}`);
-  if (loose !== '0' || parts.length === 0) parts.push(`${loose} ${baseUnit}`);
+  if (cartons !== '0') parts.push(`${formatViQty(cartons)} ${cartonUnit}`);
+  if (loose !== '0' || parts.length === 0) parts.push(`${formatViQty(loose)} ${baseUnit}`);
   return parts.join(' + ');
 }
 

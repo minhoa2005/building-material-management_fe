@@ -551,7 +551,7 @@ const ReplenishmentDetailContent: React.FC<{
     ).length ??
     (storeOrder?.items.filter((i) => Boolean(i.purchaseOrderId)).length ? 1 : 0);
 
-  const baseUomName = detailData?.lines?.[0]?.baseUom?.name || 'm²';
+  const baseUomName = detailData?.lines?.[0]?.baseUom?.name || 'Viên';
 
   const detailEligibleLines =
     detailData && normalizedStatus === 'APPROVED'

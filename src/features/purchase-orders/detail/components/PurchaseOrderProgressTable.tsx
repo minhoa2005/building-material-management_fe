@@ -1,5 +1,5 @@
 import { exactOrZero } from '@shared/lib/exactDecimal';
-import { formatViQty } from '@shared/lib/unitQuantity';
+import { formatCartons } from '@shared/components/CartonQtyInput';
 import React from 'react';
 import { Card, Table, Tag } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
@@ -7,7 +7,6 @@ import { formatCurrency, sumDecimalValues } from '@shared/lib';
 import { useCurrentRole } from '@shared/hooks';
 import { ProductSpecificationCell, type ProductSpecInfo } from '@shared/components';
 import type { PurchaseOrderDetail, ReceivingSummaryQuantity } from '@shared/types/purchase-orders/purchase-order.types';
-import { orderUnitQuantity } from '../../api/purchasePresentation';
 
 export interface PurchaseOrderProgressTableProps {
   order: PurchaseOrderDetail;
@@ -28,8 +27,8 @@ interface DisplayLine {
   priceUnit: string | null;
   unitPurchasePrice: string | null;
   lineAmount: string | null;
-  /** "100 M2" when ordered in a non-base unit; other quantities stay in the base unit. */
-  orderUnitQty: string | null;
+  /** QĐ-02: pieces per carton from the line snapshot, else the newest lot in use. */
+  perCarton: string | number | undefined;
   orderedQty: string;
   receivedQty: string;
   draftCommitmentQty: string;
@@ -105,11 +104,8 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
           priceUnit: snapshot?.priceUnit ?? line?.priceUnit ?? null,
           unitPurchasePrice,
           lineAmount,
-          orderUnitQty: orderUnitQuantity(
-            (snapshot?.enteredQty as string | undefined) ?? line?.enteredQty,
-            enteredUnit,
-            uom,
-          ),
+          perCarton: (snapshot?.packagingSnapshot ?? line?.packagingSnapshot)?.baseUnitsPerPackage
+            ?? line?.fallbackPiecesPerCarton ?? undefined,
           orderedQty,
           receivedQty,
           draftCommitmentQty,
@@ -140,7 +136,7 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
         priceUnit: line.priceUnit ?? null,
         unitPurchasePrice: canSeeFinancials ? (line.unitPurchasePrice ?? null) : null,
         lineAmount: canSeeFinancials ? (line.lineAmount ?? null) : null,
-        orderUnitQty: orderUnitQuantity(line.enteredQty, line.enteredUnit, line.baseUom?.code),
+        perCarton: line.packagingSnapshot?.baseUnitsPerPackage ?? line.fallbackPiecesPerCarton ?? undefined,
         orderedQty,
         receivedQty,
         draftCommitmentQty: '0',
@@ -157,6 +153,9 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
     lines.some((r) => (r.unitPurchasePrice != null && r.unitPurchasePrice !== '') || (r.lineAmount != null && r.lineAmount !== ''));
 
   const totalOrderAmount = showFinancials ? sumDecimalValues(lines.map((r) => r.lineAmount)) : '0';
+
+  // QĐ-02: every quantity reads "X Thùng + Y Viên"; without a carton size it stays in the base unit.
+  const qty = (val: string, r: DisplayLine) => formatCartons(val, r.perCarton, r.uom !== '—' ? r.uom : '');
 
   const columns: ColumnsType<DisplayLine> = [
     {
@@ -186,22 +185,7 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
       dataIndex: 'orderedQty',
       key: 'orderedQty',
       align: 'right',
-      render: (val, r) =>
-        r.orderUnitQty ? (
-          <div className="tabular-nums">
-            <div className="font-semibold text-text-main">{r.orderUnitQty}</div>
-            <div className="text-(length:--font-size-sm) text-text-secondary">
-              = {formatViQty(val)} {r.uom}
-            </div>
-          </div>
-        ) : (
-          <span className="font-semibold tabular-nums text-text-main">
-            <span>{val}</span>
-            {r.uom && r.uom !== '—' && (
-              <span className="ml-1 font-normal text-text-secondary text-(length:--font-size-sm)">{r.uom}</span>
-            )}
-          </span>
-        ),
+      render: (val, r) => <span className="font-semibold tabular-nums text-text-main">{qty(val, r)}</span>,
     },
     {
       title: 'Đã nhập',
@@ -214,10 +198,7 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
             exactOrZero(val).gt(0) ? 'text-text-main' : 'text-text-secondary'
           }`}
         >
-          <span>{val}</span>
-          {r.uom && r.uom !== '—' && (
-            <span className="ml-1 font-normal text-text-secondary text-(length:--font-size-sm)">{r.uom}</span>
-          )}
+          {qty(val, r)}
         </span>
       ),
     },
@@ -232,10 +213,7 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
             exactOrZero(val).gt(0) ? 'font-medium text-text-main' : 'text-text-secondary'
           }`}
         >
-          <span>{val}</span>
-          {r.uom && r.uom !== '—' && (
-            <span className="ml-1 font-normal text-text-secondary text-(length:--font-size-sm)">{r.uom}</span>
-          )}
+          {qty(val, r)}
         </span>
       ),
     },
@@ -250,10 +228,7 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
             exactOrZero(val).gt(0) ? 'text-brand' : 'text-text-secondary'
           }`}
         >
-          <span>{val}</span>
-          {r.uom && r.uom !== '—' && (
-            <span className="ml-1 font-normal text-text-secondary text-(length:--font-size-sm)">{r.uom}</span>
-          )}
+          {qty(val, r)}
         </span>
       ),
     },
@@ -268,10 +243,7 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
             exactOrZero(val).gt(0) ? 'text-status-danger font-medium' : 'text-text-secondary'
           }`}
         >
-          <span>{val}</span>
-          {r.uom && r.uom !== '—' && (
-            <span className="ml-1 font-normal text-text-secondary text-(length:--font-size-sm)">{r.uom}</span>
-          )}
+          {qty(val, r)}
         </span>
       ),
     },

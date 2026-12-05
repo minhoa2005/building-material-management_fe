@@ -129,8 +129,8 @@ describe('UC-02 View replenishment request details (ReplenishmentDetailPage)', (
     expect(screen.getByText('Gạch Prime Khắc Kim 80x80')).toBeInTheDocument();
 
     // Requested entered quantity & breakdown
-    expect(screen.getAllByText('50 Thùng').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText('50 Thùng, 72 Mét vuông')).toBeInTheDocument();
+    // QĐ-02: the line has no carton size (no lot, snapshot or fallback), so it reads in the base unit.
+    expect(screen.getAllByText('72 Mét vuông').length).toBeGreaterThanOrEqual(1);
 
     // Current warehouse available stock
     expect(screen.getByText('15,5 Mét vuông')).toBeInTheDocument();
@@ -285,7 +285,8 @@ describe('UC-02 View replenishment request details (ReplenishmentDetailPage)', (
 
     renderApiDetail('671e00000000000000000099', 'owner', ['replenishment_request:approve']);
 
-    expect(await screen.findByText('100,08 m²')).toBeInTheDocument();
+    expect((await screen.findAllByText('278 Viên')).length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText('100,08 m²')).not.toBeInTheDocument();
     expect(screen.queryByRole('spinbutton', { name: /Số lượng duyệt/ })).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/Lý do duyệt giảm dòng/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Tổng duyệt:/)).not.toBeInTheDocument();
@@ -445,7 +446,7 @@ describe('UC-02 View replenishment request details (ReplenishmentDetailPage)', (
     ]);
 
     expect(
-      await screen.findByText('Đã lập PO: 36 / 72 Mét vuông · Còn chờ đặt: 36 Mét vuông'),
+      await screen.findByText('Đã lập PO: 36 Mét vuông / 72 Mét vuông · Còn chờ đặt: 36 Mét vuông'),
     ).toBeInTheDocument();
   });
 
@@ -512,7 +513,7 @@ describe('UC-02 View replenishment request details (ReplenishmentDetailPage)', (
       'supplier:read',
     ]);
 
-    expect(await screen.findByText('Đã nhận đủ (72 / 72 Mét vuông)')).toBeInTheDocument();
+    expect(await screen.findByText('Đã nhận đủ (72 Mét vuông / 72 Mét vuông)')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Tạo đơn/i })).not.toBeInTheDocument();
 
     const closeBtn = screen.getByRole('button', { name: /Đóng đề nghị/i });

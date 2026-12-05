@@ -24,6 +24,8 @@ interface NativeItem {
   approvedQtyBase?: string;
   lineNo: number;
   packagingSnapshot?: { packageUnit?: string; baseUnitsPerPackage?: string };
+  lotSpec?: { manufacturerLot: string; piecesPerCarton?: number | null };
+  fallbackPiecesPerCarton?: string;
   details?: {
     triggerType?: ReplenishmentSourceInput["triggerType"];
     reasonNote?: string;
@@ -156,7 +158,11 @@ function nativeLine(item: NativeItem): ReplenishmentLineDetail {
     enteredQty: item.enteredQty,
     enteredUnit: item.enteredUnit,
     lotId: item.lotId,
+    lot: item.lotId && item.lotSpec
+      ? { id: item.lotId, manufacturerLot: item.lotSpec.manufacturerLot, piecesPerCarton: item.lotSpec.piecesPerCarton ?? null }
+      : null,
     packagingSnapshot: item.packagingSnapshot ?? null,
+    fallbackPiecesPerCarton: item.fallbackPiecesPerCarton ?? null,
     enteredUom: {
       id: item.enteredUnit,
       code: item.enteredUnit,
