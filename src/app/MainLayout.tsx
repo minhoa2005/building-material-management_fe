@@ -1,4 +1,5 @@
 import { Suspense, useEffect, useMemo, useState, type FC, type ReactNode } from 'react';
+import { PackagingUnitProvider } from '../features/uoms/PackagingUnitProvider';
 import { Outlet, useNavigate } from 'react-router-dom';
 import {
   AlertOutlined,
@@ -256,7 +257,7 @@ export const MainLayout: FC<MainLayoutProps> = ({
         >
           {isLoggingOut ? <Loader /> : (
             <Suspense fallback={<PageSkeleton />}>
-              <Outlet />
+              <PackagingUnitProvider><Outlet /></PackagingUnitProvider>
             </Suspense>
           )}
         </main>

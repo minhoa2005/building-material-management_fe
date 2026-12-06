@@ -1,3 +1,4 @@
+import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeftOutlined, CheckCircleOutlined, CloseOutlined, SaveOutlined, UndoOutlined } from '@ant-design/icons';
@@ -6,6 +7,7 @@ import { moveSlotGroup } from './slot-resize';
 import { useHasPermission } from '@shared/hooks';
 import { useWarehouseDetailQuery, type Location, type Warehouse } from '../warehouse-stock/api';
 import { useSaveWarehouseLayoutMutation } from './api';
+import { RackViewer } from './RackViewer';
 import { Scene } from './Scene';
 import { PlanCanvas } from './PlanCanvas';
 import { PalletPlacement } from './PalletPlacement';
@@ -53,19 +55,25 @@ function Editor({
   warehouse: Warehouse & { locations: Location[]; layout3d?: Layout; layout3dApplied?: Layout; layout3dAppliedAt?: string };
   refreshWarehouse: () => Promise<unknown>;
 }) {
+  const {name: packagingName} = usePackagingUnit();
+
   const navigate = useNavigate();
   const editable = useHasPermission('warehouse_location:update');
   const canCreateLocation = useHasPermission('warehouse_location:create');
   const [layout, setLayout] = useState<Layout>(
-    warehouse.layout3d ?? { points: [], height: Number(warehouse.clearHeightMm) / 1000 || 4, doors: [] },
+    () => warehouse.layout3d ? { ...warehouse.layout3d, zones:warehouse.layout3d.zones?.map(zone=>({
+      ...zone,slots:zone.slots.map(slot=>{const copy={...slot};delete copy.pallets;delete copy.palletPlan;return copy;})
+    })) } : { points: [], height: Number(warehouse.clearHeightMm) / 1000 || 4, doors: [] },
   );
   const [closed, setClosed] = useState(!!warehouse.layout3d);
   const [history, setHistory] = useState<{ layout: Layout; closed: boolean }[]>([]);
   const [stamp, setStamp] = useState(warehouse.updatedAt);
   const [params, setParams] = useSearchParams();
   const requestedView = params.get('view');
+  const [rackLocationId,setRackLocationId] = useState<string>();
+  const rackLocation=warehouse.locations.find(row=>row.id===rackLocationId);
   const [mode, setMode] = useState<DesignMode>(requestedView === '3d' || requestedView === 'split' ? requestedView : '2d');
-  const [showWalls, setShowWalls] = useState(true);
+  const [showWalls, setShowWalls] = useState(!warehouse.locations.some(location=>location.rack));
   const [canvasTool, setCanvasTool] = useState<'select' | 'edit' | 'pan'>('select');
   /** Every selected slot; one entry for a normal selection, several after Shift/Ctrl + click or a selection box. */
   const [selectedSlots, setSelectedSlots] = useState<string[]>([]);
@@ -188,7 +196,9 @@ function Editor({
     }
     return true;
   };
-  const selectSlot = (zoneId: string, slotId = 'new') => {
+  const selectSlot = (zoneId: string, slotId = 'new', locationId?:string) => {
+    const linkedId=layout.zones?.find(zone=>zone.id===zoneId)?.slots.find(slot=>slot.id===slotId)?.locationId;
+    setRackLocationId(locationId??linkedId);
     setFloorSelected(false);
     setSelectedZone(zoneId);
     setSelectedSlot(slotId);
@@ -463,6 +473,8 @@ function Editor({
   for (const slot of slots) {
     if (slot.locationId) byLocation.set(slot.locationId, [...(byLocation.get(slot.locationId) ?? []), slot]);
   }
+  const occupiedBays = new Set(warehouse.locations.filter(row=>row.rack && row.contents).map(row=>JSON.stringify([row.rack!.code,row.rack!.bay])));
+  const occupiedColumns = new Set(warehouse.locations.filter(row=>row.rack && occupiedBays.has(JSON.stringify([row.rack.code,row.rack.bay]))).map(row=>row.id));
   const locationCodes = new Map(warehouse.locations.map(location => [location.id, location.code]));
   const target = warehouse.locations.find(location => location.id === targetLocation);
   const targetLinked = !!target && byLocation.has(target.id);
@@ -489,7 +501,7 @@ function Editor({
             : drawn || drawnSlot ? 'Kiểm tra thông tin ở cột Chi tiết rồi bấm Thêm để xác nhận.'
               : canvasTool === 'pan' ? 'Kéo để di chuyển khung nhìn. Dùng Chọn hoặc Chỉnh sửa để quay lại bản vẽ.'
                 : canvasTool === 'edit' ? 'Chỉnh sửa: kéo khu vực, ô, pallet, đỉnh hoặc tường để di chuyển; kéo ô vuông nhỏ ở mép ô để đổi kích thước; phím mũi tên dịch mục đang chọn.'
-                  : 'Chọn: bấm khu vực, ô, pallet hoặc tường để xem chi tiết; kéo để di chuyển khung nhìn. Phím mũi tên dịch mục đang chọn; dùng Chỉnh sửa để kéo, đổi kích thước.';
+                  : 'Chọn: bấm khu vực, ô kệ hoặc tường để xem chi tiết; kéo để di chuyển khung nhìn. Phím mũi tên dịch mục đang chọn; dùng Chỉnh sửa để kéo, đổi kích thước.';
   const saveState = !editable ? 'Chỉ xem' : isLoading ? 'Đang lưu…' : dirty ? (problem ? 'Chưa lưu được' : 'Có thay đổi chưa lưu')
     : warehouse.layout3d || message ? 'Đã lưu' : 'Chưa có thiết kế';
   const applyHint = !closed || problem ? problem ?? undefined
@@ -531,6 +543,7 @@ function Editor({
       onZoneSelect={selectSlot}
       onZoneMove={(id, x, y) => editZones({ ...layout, zones: layout.zones?.map((zone) => (zone.id === id ? { ...zone, x, y } : zone)) })}
       layout={layout}
+      occupiedColumns={occupiedColumns}
       locationCodes={locationCodes}
       onSlotResize={(_zoneId, slotId, rect) => updateSlot(slotId, slot => ({ ...slot, ...rect }))}
       closed={closed}
@@ -558,7 +571,7 @@ function Editor({
     />
   );
   const renderScene = () => (
-    <Scene layout={layout} showWalls={showWalls} selectedEdge={edge} editable={editable && !isLoading}
+    <Scene locations={warehouse.locations} layout={layout} showWalls={showWalls} selectedEdge={edge} editable={editable && !isLoading}
       selected={selectedPallet} onSelect={selectPallet} onSelectSlot={selectSlot} onMove={movePallet} />
   );
 
@@ -583,6 +596,7 @@ function Editor({
           ))}
         </ol>
         <div className="design-topbar-actions">
+          {warehouse.locations.some(row=>row.rack) && <Button onClick={()=>navigate('/warehouses/'+warehouse.id+'/design?view=rack')}>Xem kệ và pallet</Button>}
           <span className="design-save-state" role="status">{saveState}{closed ? ` · ${area(layout.points).toFixed(2)} m²` : ''}</span>
           {editable && <Button variant="outline" leftIcon={<UndoOutlined aria-hidden />} disabled={!history.length || isLoading} onClick={undo}>Hoàn tác</Button>}
           {editable && <Button className="warehouse3d-save" leftIcon={<SaveOutlined aria-hidden />} loading={isLoading} disabled={!canSave} onClick={() => void submit()}>Lưu bản nháp</Button>}
@@ -637,6 +651,15 @@ function Editor({
           </dl>
 
           <div className="design-inspector-body">
+            {rackLocation?.rack && <section><h3>{rackLocation.code}</h3>
+              <label>Tầng kệ<select value={rackLocation.id} onChange={e=>setRackLocationId(e.target.value)}>
+                {warehouse.locations.filter(row=>row.rack?.code===rackLocation.rack?.code && row.rack?.bay===rackLocation.rack?.bay)
+                  .sort((a,b)=>a.rack!.level-b.rack!.level).map(row=><option key={row.id} value={row.id}>Tầng {row.rack!.level} · {row.code}</option>)}
+              </select></label>
+              <p>Kệ {rackLocation.rack.code} · Tầng {rackLocation.rack.level} · Ô {rackLocation.rack.bay}</p>
+              <p>{rackLocation.usableLengthMm} × {rackLocation.usableWidthMm} × {rackLocation.rack.heightMm} mm</p>
+              <p>{rackLocation.contents ? `Lô ${rackLocation.contents.lot} · ${rackLocation.contents.cartons} ${packagingName.toLocaleLowerCase('vi')} nguyên` : 'Ô trống'}</p>
+            </section>}
             {selectedSlots.length > 1 && (
               <section className="design-multi" aria-label="Các ô đang chọn">
                 <p><strong>Đã chọn {selectedSlots.length} ô:</strong> {slots.filter(slot => selectedSlots.includes(slot.id)).map(slot => slot.name).join(', ')}</p>
@@ -715,8 +738,11 @@ function WarehouseHeight({ layout, editable, onHeight }: { layout: Layout; edita
 
 export default function Warehouse3DPage() {
   const { id = '' } = useParams();
-  const query = useWarehouseDetailQuery(id);
+  const [search]=useSearchParams();
+  const query = useWarehouseDetailQuery(id,{refetchOnMountOrArgChange:true});
   if (query.error) return <Alert type="error" message="Không tải được kho hoặc bạn không có quyền xem kho này." />;
   if (!query.currentData) return <p role="status">Đang tải thiết kế kho…</p>;
+  const applied=query.currentData.layout3dApplied??query.currentData.layout3d;
+  if(search.get('view')==='rack' && applied)return <RackViewer key={id} refresh={query.refetch} warehouse={query.currentData} layout={applied}/>;
   return <Editor key={id} warehouse={query.currentData} refreshWarehouse={query.refetch} />;
 }

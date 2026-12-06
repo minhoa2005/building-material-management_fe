@@ -1,3 +1,4 @@
+import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import React, { useState } from 'react';
 import {
   AppstoreAddOutlined,
@@ -21,48 +22,48 @@ import type { TileProduct } from '@features/products/types';
 export const DIMENSION_PRESETS = [
   {
     dimensions: '800x800 mm',
-    label: '800x800 mm, Gạch lát nền lớn (3 viên/thùng, 1.92 m²)',
-    packaging: '3 viên/thùng, 1.92 m²',
+    label: '800x800 mm, Gạch lát nền lớn (3 viên/hộp, 1.92 m²)',
+    packaging: '3 viên/hộp, 1.92 m²',
     m2PerBox: 1.92,
     pcsPerBox: 3,
     approxWeightKg: 48,
   },
   {
     dimensions: '600x600 mm',
-    label: '600x600 mm, Gạch lát tiêu chuẩn (4 viên/thùng, 1.44 m²)',
-    packaging: '4 viên/thùng, 1.44 m²',
+    label: '600x600 mm, Gạch lát tiêu chuẩn (4 viên/hộp, 1.44 m²)',
+    packaging: '4 viên/hộp, 1.44 m²',
     m2PerBox: 1.44,
     pcsPerBox: 4,
     approxWeightKg: 32,
   },
   {
     dimensions: '300x600 mm',
-    label: '300x600 mm, Gạch ốp tường vệ sinh/bếp (8 viên/thùng, 1.44 m²)',
-    packaging: '8 viên/thùng, 1.44 m²',
+    label: '300x600 mm, Gạch ốp tường vệ sinh/bếp (8 viên/hộp, 1.44 m²)',
+    packaging: '8 viên/hộp, 1.44 m²',
     m2PerBox: 1.44,
     pcsPerBox: 8,
     approxWeightKg: 29,
   },
   {
     dimensions: '300x300 mm',
-    label: '300x300 mm, Gạch chống trơn ban công (11 viên/thùng, 0.99 m²)',
-    packaging: '11 viên/thùng, 0.99 m²',
+    label: '300x300 mm, Gạch chống trơn ban công (11 viên/hộp, 0.99 m²)',
+    packaging: '11 viên/hộp, 0.99 m²',
     m2PerBox: 0.99,
     pcsPerBox: 11,
     approxWeightKg: 18,
   },
   {
     dimensions: '600x1200 mm',
-    label: '600x1200 mm, Gạch Porcelain Slab đại bản (2 viên/thùng, 1.44 m²)',
-    packaging: '2 viên/thùng, 1.44 m²',
+    label: '600x1200 mm, Gạch Porcelain Slab đại bản (2 viên/hộp, 1.44 m²)',
+    packaging: '2 viên/hộp, 1.44 m²',
     m2PerBox: 1.44,
     pcsPerBox: 2,
     approxWeightKg: 38,
   },
   {
     dimensions: '150x800 mm',
-    label: '150x800 mm, Gạch thanh vân gỗ xương cá (8 viên/thùng, 0.96 m²)',
-    packaging: '8 viên/thùng, 0.96 m²',
+    label: '150x800 mm, Gạch thanh vân gỗ xương cá (8 viên/hộp, 0.96 m²)',
+    packaging: '8 viên/hộp, 0.96 m²',
     m2PerBox: 0.96,
     pcsPerBox: 8,
     approxWeightKg: 21,
@@ -82,6 +83,8 @@ export const CreateBatchModal: React.FC<CreateBatchModalProps> = ({
   onSuccess,
   existingProducts = [],
 }) => {
+  const {name: packagingName} = usePackagingUnit();
+
   // Mode: Nhập mẻ lô mới cho sản phẩm có sẵn OR Khai báo mặt hàng gạch mới + Lô đầu tiên
   const [mode, setMode] = useState<'existing_product' | 'new_product'>('existing_product');
 
@@ -239,7 +242,7 @@ export const CreateBatchModal: React.FC<CreateBatchModalProps> = ({
       brand,
       category,
       dimensions: currentPreset.dimensions,
-      packaging: currentPreset.packaging,
+      packaging: currentPreset.packaging.replace('viên/hộp', `viên/${packagingName.toLocaleLowerCase('vi')}`),
       batchNumber: batchNumber.trim(),
       colorTone: colorTone.trim(),
       manufactureDate,
@@ -422,7 +425,7 @@ export const CreateBatchModal: React.FC<CreateBatchModalProps> = ({
                 onChange={(val) => handleDimensionChange(Number(val))}
                 options={DIMENSION_PRESETS.map((p, idx) => ({
                   value: idx,
-                  label: p.label,
+                  label: p.label.replace('viên/hộp', `viên/${packagingName.toLocaleLowerCase('vi')}`),
                 }))}
               />
             </div>
@@ -580,7 +583,7 @@ export const CreateBatchModal: React.FC<CreateBatchModalProps> = ({
               Khối Lượng Nhập Kho &amp; Quy Đổi Hộp ⟷ m² Tự Động
             </span>
             <span className="text-(length:--font-size-sm) text-brand font-semibold">
-              Hệ số: 1 thùng = {currentPreset.m2PerBox} m²
+              Hệ số: 1 {packagingName.toLocaleLowerCase('vi')} = {currentPreset.m2PerBox} m²
             </span>
           </div>
 
@@ -588,15 +591,15 @@ export const CreateBatchModal: React.FC<CreateBatchModalProps> = ({
             <div className="rounded-md bg-bg-app p-3 border border-border-divider">
               <div className="flex items-center justify-between mb-1">
                 <label className="font-semibold text-text-main">
-                  Nhập Theo Số Thùng (Hộp)
+                  Nhập theo số {packagingName.toLocaleLowerCase('vi')}
                 </label>
-                <Tag className="bg-brand-light text-brand border-border-brand/30 font-mono text-(length:--font-size-sm)">{currentPreset.pcsPerBox} viên/thùng</Tag>
+                <Tag className="bg-brand-light text-brand border-border-brand/30 font-mono text-(length:--font-size-sm)">{currentPreset.pcsPerBox} viên/{packagingName.toLocaleLowerCase('vi')}</Tag>
               </div>
               <Input
                 type="number"
                 value={boxesQty}
                 onChange={(e) => handleBoxesChange(e.target.value)}
-                suffix="Thùng"
+                suffix={packagingName}
                 className="text-base font-bold"
               />
               <span className="mt-1 block text-(length:--font-size-sm) text-text-muted">
@@ -729,7 +732,7 @@ export const CreateBatchModal: React.FC<CreateBatchModalProps> = ({
           <div>
             <span className="text-text-muted">Tổng diện tích lô nhập:</span>
             <div className="font-bold text-text-main text-sm">
-              {areaM2.toLocaleString('vi-VN')} m² ({boxesQty.toLocaleString('vi-VN')} thùng)
+              {areaM2.toLocaleString('vi-VN')} m² ({boxesQty.toLocaleString('vi-VN')} {packagingName.toLocaleLowerCase('vi')})
             </div>
           </div>
 

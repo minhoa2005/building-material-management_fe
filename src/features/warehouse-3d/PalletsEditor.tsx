@@ -1,3 +1,4 @@
+import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { useState } from 'react';
 import { PlusOutlined, DeleteOutlined, SaveOutlined } from '@ant-design/icons';
 import { Alert, Button, Input, Select } from '@shared/ui';
@@ -32,6 +33,8 @@ export function PalletsEditor({ slot, limit, editable, onSave }: Props) {
 function PalletForm({ initial, limit, editable, onSave, onDelete }: {
   initial: Pallet; limit: number; editable: boolean; onSave: (value: Pallet) => void; onDelete?: () => void;
 }) {
+  const {name: packagingName} = usePackagingUnit();
+
   const [value, setValue] = useState(initial);
   const [resetMeasurement, setResetMeasurement] = useState(false);
   const layers = value.layers??[];
@@ -50,7 +53,7 @@ function PalletForm({ initial, limit, editable, onSave, onDelete }: {
           value={value[key]} onChange={event => setValue({ ...value, [key]: Number(event.target.value) })} />
       </label>)}</div>
       <h4>Lớp hàng từ dưới lên</h4>
-      <p>Mỗi lớp khai báo chiều cao và các mã sản phẩm/lô riêng. Một thùng chỉ chứa một sản phẩm từ một lô.</p>
+      <p>Mỗi lớp khai báo chiều cao và các mã sản phẩm/lô riêng. Một {packagingName.toLocaleLowerCase('vi')} chỉ chứa một sản phẩm từ một lô.</p>
       {!layers.length && <label className="grid gap-2">Cao hàng dự kiến (m)<Input type="number" min={0} max={100} step="any" required
         value={value.stackHeight} onChange={event => setValue({ ...value, stackHeight: Number(event.target.value), actualHeight: undefined, measuredCargoHeight: undefined })} /></label>}
       {layers.map((layer,index) => <section key={layer.id} className="grid gap-4">
@@ -62,7 +65,7 @@ function PalletForm({ initial, limit, editable, onSave, onDelete }: {
             onChange={event => updateLayer(index, { ...layer, items: layer.items.map(row => row.id===item.id ? { ...row, productCode: event.target.value } : row) })} /></label>
           <label className="grid gap-2">Mã lô, lớp {index+1}, dòng {itemIndex+1}<Input required maxLength={120} value={item.lotCode}
             onChange={event => updateLayer(index, { ...layer, items: layer.items.map(row => row.id===item.id ? { ...row, lotCode: event.target.value } : row) })} /></label>
-          <label className="grid gap-2">Số thùng, lớp {index+1}, dòng {itemIndex+1}<Input type="number" required min={1} step={1} value={item.cartons}
+          <label className="grid gap-2">Số {packagingName.toLocaleLowerCase('vi')}, lớp {index+1}, dòng {itemIndex+1}<Input type="number" required min={1} step={1} value={item.cartons}
             onChange={event => updateLayer(index, { ...layer, items: layer.items.map(row => row.id===item.id ? { ...row, cartons: Number(event.target.value) } : row) })} /></label>
           {editable && <Button variant="outline" leftIcon={<DeleteOutlined aria-hidden />} disabled={layer.items.length===1}
             onClick={() => updateLayer(index, { ...layer, items: layer.items.filter(row => row.id!==item.id) })}>Xóa dòng {itemIndex+1}</Button>}

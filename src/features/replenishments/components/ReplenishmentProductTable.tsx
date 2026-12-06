@@ -1,3 +1,4 @@
+import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { exactOrZero } from "@shared/lib/exactDecimal";
 import { unitSelectOptions } from "@shared/lib/useUnitName";
 import { useState } from "react";
@@ -232,6 +233,8 @@ export const ReplenishmentProductTable = ({
   onQtyBlur,
 }: ReplenishmentProductTableProps) => {
   const isCompact = useIsMobile(1023);
+  const {name: packagingName} = usePackagingUnit();
+
   const [selectedRowKey, setSelectedRowKey] = useState<string>();
   const rowKey = (line: DraftLine, index: number) =>
     line._rowKey ?? line.id ?? String(index);
@@ -604,7 +607,7 @@ export const ReplenishmentProductTable = ({
             {(aria) => (
               <ReplenishmentLotSelect
                 {...aria}
-                aria-label="Lô và quy cách thùng"
+                aria-label={`Lô và quy cách ${packagingName.toLocaleLowerCase('vi')}`}
                 productId={line.productId}
                 warehouseId={warehouseId}
                 requestId={requestId}

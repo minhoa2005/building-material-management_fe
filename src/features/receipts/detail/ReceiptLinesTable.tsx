@@ -1,3 +1,4 @@
+import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { exactOrZero } from '@shared/lib/exactDecimal';
 import { cartonLabel, useUnitName } from '@shared/lib/useUnitName';
 import { Table, Tag } from '@shared/ui';
@@ -8,8 +9,9 @@ import { ProductSpecificationCell, formatCartons, useProductSpecLookup } from '@
 import type { ReceiptLineItem } from '@shared/types/receipts/receipt.types';
 import { getQualityTag } from './utils';
 
-export function ReceiptLinesTable({ lines }: { lines: ReceiptLineItem[] }) {
+export function ReceiptLinesTable({ lines, customerReturn }: { lines: ReceiptLineItem[]; customerReturn?: boolean }) {
   const isMobile = useIsMobile();
+  const {name: packagingName} = usePackagingUnit();
   const productLookup = useProductSpecLookup(lines);
   const getProductSpec = (row: ReceiptLineItem) => row.productSpec ?? productLookup.get(row.productId);
   const unitName = useUnitName();
@@ -18,6 +20,7 @@ export function ReceiptLinesTable({ lines }: { lines: ReceiptLineItem[] }) {
   const getEnteredUnit = (row: ReceiptLineItem) => (
     unitName(row.enteredUnit?.trim() || row.enteredUomCodeSnapshot?.trim() || row.packagingSnapshot?.packageUnit?.trim()) || getBaseUnit(row)
   );
+  const cartonName = (row: ReceiptLineItem) => cartonLabel(row, unitName) ?? (customerReturn ? packagingName : '');
   const getQuantity = (row: ReceiptLineItem) => row.qtyBase != null
     ? { qty: row.qtyBase, unit: getBaseUnit(row) }
     : { qty: row.enteredQty, unit: getEnteredUnit(row) };
@@ -99,9 +102,9 @@ export function ReceiptLinesTable({ lines }: { lines: ReceiptLineItem[] }) {
       width: 115,
       render: (_, row) => {
         const baseUnit = getBaseUnit(row);
-        const enteredUnit = getEnteredUnit(row);
+        const enteredUnit = customerReturn ? baseUnit : getEnteredUnit(row);
         const perPackage = row.packagingSnapshot?.baseUnitsPerPackage ?? row.lotSpec?.piecesPerCarton;
-        const pkgUnit = cartonLabel(row, unitName);
+        const pkgUnit = cartonName(row);
         return (
           <div className="space-y-0.5">
             <div className="font-medium text-text-main text-(length:--font-size-md)">{enteredUnit || '(thiếu ĐVT)'}</div>
@@ -124,18 +127,20 @@ export function ReceiptLinesTable({ lines }: { lines: ReceiptLineItem[] }) {
         const baseUnit = getBaseUnit(row);
         const enteredUnit = getEnteredUnit(row);
         const perPackage = row.packagingSnapshot?.baseUnitsPerPackage ?? row.lotSpec?.piecesPerCarton;
-        const pkgUnit = cartonLabel(row, unitName);
+        const pkgUnit = cartonName(row);
         return (
           <div className="text-right space-y-0.5">
             <div className="tabular-nums font-semibold text-text-main text-(length:--font-size-md)">
-              {formatQuantity(qty, unit)}
+              {customerReturn && row.qtyBase != null
+                ? formatCartons(row.qtyBase, perPackage ?? undefined, baseUnit || 'đơn vị gốc', pkgUnit)
+                : formatQuantity(qty, unit)}
             </div>
-            {baseUnit && pkgUnit && perPackage != null && exactOrZero(perPackage).gt(0) && row.qtyBase != null && (
+            {!customerReturn && baseUnit && pkgUnit && perPackage != null && exactOrZero(perPackage).gt(0) && row.qtyBase != null && (
               <div className="text-(length:--font-size-sm) text-text-secondary tabular-nums">
                 {formatCartons(row.qtyBase, perPackage, baseUnit, pkgUnit)}
               </div>
             )}
-            {row.enteredQty !== undefined && (row.enteredQty !== qty || enteredUnit !== unit) && (
+            {!customerReturn && row.enteredQty !== undefined && (row.enteredQty !== qty || enteredUnit !== unit) && (
               <div className="text-(length:--font-size-sm) text-text-secondary tabular-nums">
                 {formatQuantity(row.enteredQty, enteredUnit)} (chứng từ)
               </div>
@@ -171,7 +176,7 @@ export function ReceiptLinesTable({ lines }: { lines: ReceiptLineItem[] }) {
           const baseUnit = getBaseUnit(row);
           const enteredUnit = getEnteredUnit(row);
           const perPackage = row.packagingSnapshot?.baseUnitsPerPackage ?? row.lotSpec?.piecesPerCarton;
-          const pkgUnit = cartonLabel(row, unitName);
+          const pkgUnit = cartonName(row);
           const quality = getQualityTag(row.qualityCode ?? row.details?.qualityCode);
           const code = row.destinationLocationCode ?? row.destinationLocationId ?? row.details?.receivingLocationId;
           const lotDetails = [
@@ -233,14 +238,16 @@ export function ReceiptLinesTable({ lines }: { lines: ReceiptLineItem[] }) {
                   <dt className="text-text-secondary">Số lượng</dt>
                   <dd className="m-0 text-right space-y-0.5">
                     <div className="tabular-nums font-semibold text-text-main text-(length:--font-size-md)">
-                      {formatQuantity(qty, unit)}
+                      {customerReturn && row.qtyBase != null
+                        ? formatCartons(row.qtyBase, perPackage ?? undefined, baseUnit || 'đơn vị gốc', pkgUnit)
+                        : formatQuantity(qty, unit)}
                     </div>
-                    {baseUnit && pkgUnit && perPackage != null && exactOrZero(perPackage).gt(0) && row.qtyBase != null && (
+                    {!customerReturn && baseUnit && pkgUnit && perPackage != null && exactOrZero(perPackage).gt(0) && row.qtyBase != null && (
                       <div className="text-text-secondary tabular-nums">
                         {formatCartons(row.qtyBase, perPackage, baseUnit, pkgUnit)}
                       </div>
                     )}
-                    {row.enteredQty !== undefined && (row.enteredQty !== qty || enteredUnit !== unit) && (
+                    {!customerReturn && row.enteredQty !== undefined && (row.enteredQty !== qty || enteredUnit !== unit) && (
                       <div className="text-text-secondary tabular-nums">
                         {formatQuantity(row.enteredQty, enteredUnit)} (chứng từ)
                       </div>

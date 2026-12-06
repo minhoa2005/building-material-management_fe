@@ -1,3 +1,4 @@
+import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { FieldError, focusFirstFieldError } from '@shared/components/FieldError';
 import { useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -77,6 +78,8 @@ function sourceQuantity(row: EligibleLine, entry: Entry) {
 export function SourceReceiptForm({ kind, id, onDone, onCancel, headerActions }: {
   kind: SourceKind; id: string; onDone?: (receiptId?: string) => void; onCancel?: () => void; headerActions?: ReactNode;
 }) {
+  const {name: packagingName} = usePackagingUnit();
+
   const navigate = useNavigate();
   const goBack = useNavigateBack('/receipts');
   const source = sources[kind];
@@ -139,7 +142,8 @@ export function SourceReceiptForm({ kind, id, onDone, onCancel, headerActions }:
       if (!variants.length) return [];
       return [{ id: row._id, productName: row.productNameSnapshot ?? row.productId, lot: row.lotCode ?? row.lotId ?? '—',
         productImageUrl: row.productImageUrl, productSku: row.productSku,
-        unit: row.baseUnitSnapshot, whole: row.wholeBaseUnits, perPackage: row.baseUnitsPerPackage, packageUnit: row.packageUnit, variants }];
+        unit: row.baseUnitSnapshot, whole: row.wholeBaseUnits, perPackage: row.baseUnitsPerPackage ?? row.packagingSnapshot?.baseUnitsPerPackage,
+        packageUnit: row.packageUnit ?? row.packagingSnapshot?.packageUnit, variants }];
     });
     return [...available, ...Object.values(enteredSources)
       .filter(row => !available.some(item => item.id === row.id))
@@ -188,7 +192,7 @@ export function SourceReceiptForm({ kind, id, onDone, onCancel, headerActions }:
         if (entry.packaging === 'SEALED') {
           const carton = parseExactDecimal(row.perPackage);
           if (!quantity.error && (!carton?.gt(0) || (quantity.value && !quantity.value.mod(carton).isZero())))
-            errors.packaging = 'SL phải là bội số của quy cách thùng nguyên.';
+            errors.packaging = `SL phải là bội số của quy cách ${packagingName.toLocaleLowerCase('vi')} nguyên.`;
         } else if (entry.volume.trim() && volumeError(entry.volume)) errors.volume = volumeError(entry.volume);
       }
       if (Object.keys(errors).length) lineErrors[row.id] = errors;

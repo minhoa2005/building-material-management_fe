@@ -1,3 +1,5 @@
+import { packagingLabel } from '@shared/lib/packagingLabel';
+import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeftOutlined, CheckOutlined, CloseOutlined, ReloadOutlined, RollbackOutlined } from '@ant-design/icons';
@@ -40,6 +42,8 @@ function statusColor(workflowStatus: string) {
 
 export function CustodyDetailPage() {
   const isMobile = useIsMobile();
+  const {name: packagingName} = usePackagingUnit();
+
   const { id = '' } = useParams();
   const goBack = useNavigateBack('/custody-receipts');
   const query = useGetCustodyReceiptQuery(id, { skip: !id });
@@ -173,7 +177,7 @@ export function CustodyDetailPage() {
             const spec = row.productSpec ?? (row.productId ? productLookup.get(row.productId) : undefined) ?? null;
             const baseUnit = row.baseUnitSnapshot || spec?.baseUnit;
             const perPackage = row.packagingSnapshot?.baseUnitsPerPackage ?? row.lotSpec?.piecesPerCarton;
-            const pkgUnit = row.packagingSnapshot?.packageUnit || 'Thùng';
+            const pkgUnit = packagingLabel(row.packagingSnapshot?.packageUnit || packagingName);
             return (
               <article key={row._id} className="rounded-lg border border-border-divider bg-bg-card p-3.5 space-y-3">
                 <ProductSpecificationCell

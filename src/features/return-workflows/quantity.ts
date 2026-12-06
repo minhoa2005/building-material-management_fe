@@ -1,3 +1,4 @@
+import { packagingLabel } from '@shared/lib/packagingLabel';
 import { m3ToMm3 } from '@shared/lib/units';
 import { formatScaled6, normalizeQuantity, type UnitDescriptor } from '@shared/lib/unitQuantity';
 import type { LookupRow } from './api';
@@ -18,8 +19,8 @@ export function quantityError(value: string | undefined, maximum?: string, allow
 }
 
 export const receiptPackagingOptions = [
-  { value: 'SEALED', label: 'Thùng nguyên' },
-  { value: 'OPEN', label: 'Thùng đã mở' },
+  { value: 'SEALED', label: 'Bao bì nguyên' },
+  { value: 'OPEN', label: 'Bao bì đã mở' },
   { value: 'LOOSE', label: 'Hàng lẻ' },
 ] as const satisfies ReadonlyArray<{ value: ReceiptPackaging; label: string }>;
 
@@ -40,13 +41,13 @@ export function receiptPortions(packagingState: string | undefined, quantityBase
 
 export type ReturnQuantitySource = Pick<LookupRow, '_id' | 'unit' | 'baseUnitSnapshot' | 'baseUnitsPerPackage' | 'packagingSnapshot' | 'enteredUnit' | 'baseUnitsPerUnit' | 'wholeBaseUnits' | 'availableQty'>;
 
-export function returnRequestUnits(source?: ReturnQuantitySource): (UnitDescriptor & { code: string; name: string })[] {
+export function returnRequestUnits(source?: ReturnQuantitySource, packagingName = 'Hộp'): (UnitDescriptor & { code: string; name: string })[] {
   if (!source) return [];
   const units: (UnitDescriptor & { code: string; name: string })[] = [
     { code: 'BASE', name: source.unit || source.baseUnitSnapshot || 'Đơn vị gốc', isBase: true },
   ];
   const perCarton = source.baseUnitsPerPackage ?? source.packagingSnapshot?.baseUnitsPerPackage;
-  if (Number(perCarton) > 0) units.push({ code: 'CARTON', name: 'Thùng', isCarton: true, basePerUnit: perCarton });
+  if (Number(perCarton) > 0) units.push({ code: 'CARTON', name: packagingLabel(packagingName), isCarton: true, basePerUnit: perCarton });
   if (['m2', 'm²', 'mét vuông'].includes(source.enteredUnit?.toLowerCase() || '') && Number(source.baseUnitsPerUnit) > 0) {
     units.push({ code: 'AREA', name: 'm²', areaMm2: '1000000', basePerUnit: source.baseUnitsPerUnit });
   }

@@ -1,3 +1,4 @@
+import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { useRef, useState } from 'react';
 import { CheckOutlined, SaveOutlined } from '@ant-design/icons';
 import { Alert, Button, Card, Form, Input, Modal, Select, Table } from '@shared/ui';
@@ -23,6 +24,8 @@ function combinedQuantity(parts: SupplierInspectionPart[]) {
 export function SupplierInspectionEditor({ doc, warehouse, inspection, onSaved }: {
   doc: WorkflowDocument; warehouse: string; inspection?: SupplierInspection; onSaved: (result?: WorkflowCommandResult) => void;
 }) {
+  const {name: packagingName} = usePackagingUnit();
+
   const [form] = Form.useForm<Values>();
   const [run, { isLoading }] = useWorkflowCommandMutation();
   const [error, setError] = useState('');
@@ -105,8 +108,8 @@ export function SupplierInspectionEditor({ doc, warehouse, inspection, onSaved }
           </div>}
         </div> },
         { title: 'NCC đã đồng ý nhận', width: 128, render: (_, line) => <div className="tabular-nums">
-          <div className="font-medium">{quantityLabel(line.progress?.agreed, line)}</div>
-          <div className="text-sm text-text-secondary">Còn theo thỏa thuận {quantityLabel(line.progress?.remaining, line)}</div>
+          <div className="font-medium">{quantityLabel(line.progress?.agreed, line, packagingName)}</div>
+          <div className="text-sm text-text-secondary">Còn theo thỏa thuận {quantityLabel(line.progress?.remaining, line, packagingName)}</div>
         </div> },
         { title: 'Lý do trả', width: 104, render: (_, line) => <span className="break-words">{line.details?.reason || doc.note || '—'}</span> },
         { title: 'Thực kiểm đợt này', width: 185, render: (_, line, index) => <>
@@ -167,7 +170,7 @@ export function SupplierInspectionEditor({ doc, warehouse, inspection, onSaved }
         onCancel={() => { if (!isLoading) setReview(undefined); }} onOk={() => void submit('confirm')}>
         {lines.map(line => <p key={line._id}>
           {[line.productNameSnapshot, line.lotCode, line.sourceBinCode].filter(Boolean).join(' · ')}
-          {' — '}{review && quantityLabel(combinedQuantity(review.parts.filter(part => part.lineId === line._id)), line)}
+          {' — '}{review && quantityLabel(combinedQuantity(review.parts.filter(part => part.lineId === line._id)), line, packagingName)}
         </p>)}
         <p>Lượng kiểm dương được đưa vào phiếu xuất nháp.</p>
         {error && <Alert type="error" message={error} showIcon />}

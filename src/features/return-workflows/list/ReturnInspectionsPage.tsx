@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { EyeOutlined, ReloadOutlined } from '@ant-design/icons';
+import { ReloadOutlined } from '@ant-design/icons';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AdvancedSearchDrawer } from '@shared/components/AdvancedSearchDrawer';
+import { issuePath } from '@features/goods-issues/presentation';
 import { useDebounce } from '@shared/hooks/useDebounce';
 import { formatDateTimeVi } from '@shared/lib/format';
 import { Alert, Button, EmptyState, PageContainer, PageHeader, SearchFilterInput, Select, Table, Tabs, Tag } from '@shared/ui';
@@ -24,6 +25,24 @@ function inspectionUrl(row: ReturnInspectionRow) {
   return parentPath(row) + '?' + search;
 }
 
+const nextActionLabels = {
+  OPEN_RECEIPT_DRAFT: 'Mở phiếu nhập nháp',
+  OPEN_DISPATCH_DRAFT: 'Mở phiếu xuất nháp',
+  REVIEW_REVERSED_RECEIPT: 'Đối chiếu nhập đã hoàn tác',
+  REVIEW_REVERSED_DISPATCH: 'Đối chiếu xuất đã hoàn tác',
+  REPLACE_INSPECTION: 'Mở phiếu kiểm thay thế',
+} satisfies Record<NonNullable<ReturnInspectionRow['nextAction']>, string>;
+
+function nextActionUrl(row: ReturnInspectionRow) {
+  if (row.nextAction === 'OPEN_RECEIPT_DRAFT' && row.postingDraftId) {
+    return `/receipts/${encodeURIComponent(row.postingDraftId)}?kind=CUSTOMER_RETURN`;
+  }
+  if (row.nextAction === 'OPEN_DISPATCH_DRAFT') {
+    return row.postingDraftId ? issuePath(row.postingDraftId) : parentPath(row) + '?posting=dispatch';
+  }
+  return inspectionUrl(row);
+}
+
 const columns: ColumnsType<ReturnInspectionRow> = [
   { title: 'Phiếu kiểm', key: 'inspection', render: (_, row) => (
     <Link to={inspectionUrl(row)} className="font-semibold text-brand hover:underline" aria-label={`Mở phiếu kiểm ${row.returnNo}${row.sequence ? `, lần ${row.sequence}` : ''}`}>
@@ -39,9 +58,10 @@ const columns: ColumnsType<ReturnInspectionRow> = [
   { title: 'Trạng thái', dataIndex: 'status', render: (value: ReturnInspectionStatus) => (
     <Tag color={inspectionStatuses[value].color}>{inspectionStatuses[value].label}</Tag>
   ) },
-  { title: 'Thao tác', key: 'action', render: (_, row) => (
-    <Button size="small" variant="outline" to={inspectionUrl(row)} leftIcon={<EyeOutlined aria-hidden />}>
-      {row.status === 'WAITING' ? 'Bắt đầu kiểm' : row.editMode ? 'Mở bản nháp' : 'Xem'}
+  { title: 'Bước tiếp theo', key: 'action', render: (_, row) => (
+    <Button size="small" variant="outline" to={nextActionUrl(row)}>
+      {row.nextAction ? nextActionLabels[row.nextAction] :
+        row.status === 'WAITING' ? 'Bắt đầu kiểm' : row.editMode ? 'Mở bản nháp' : 'Xem kết quả kiểm'}
     </Button>
   ) },
 ];

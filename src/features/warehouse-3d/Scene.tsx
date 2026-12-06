@@ -1,10 +1,10 @@
-import { COLORS } from '../../config/colors';
 import { SLOT_COLORS } from './plan-colors';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { Layout } from './types';
-import { corners, slotCorners, palletCorners, palletHeight } from './layout-geometry';
+import type { Location } from '../warehouse-stock/api';
+import { corners, slotCorners } from './layout-geometry';
 import { bindPalletInteraction, type PalletInteraction, type ScenePallet, type SceneSlot } from './scene-pallet-interaction';
 import type { PalletSelection } from './pallet-placement';
 
@@ -46,10 +46,10 @@ function useRendererFailure() {
   return [useSyncExternalStore(store.subscribe, store.get), store.fail] as const;
 }
 
-type SceneProps = { layout: Layout; selected?: PalletSelection; showWalls?: boolean; selectedEdge?: number } & PalletInteraction;
+type SceneProps = { rackViewer?:boolean; selectedLocationId?:string; locations?:Location[]; layout: Layout; selected?: PalletSelection; showWalls?: boolean; selectedEdge?: number } & PalletInteraction;
 
 function SceneCanvas({
-  layout,
+  layout, locations, rackViewer, selectedLocationId,
   editable,
   selected,
   onSelect,
@@ -63,6 +63,13 @@ function SceneCanvas({
   const targets = useRef<ScenePallet[]>([]);
   const options = useRef<PalletInteraction>({ editable, onSelect, onMove, onSelectSlot });
   const selection = useRef(selected);
+  const activeLocation = useRef(selectedLocationId);
+  const showSelected = useRef<((id?:string) => void) | undefined>(undefined);
+  const [hoveredId, setHoveredId] = useState<string>();
+  useEffect(() => {
+    activeLocation.current = selectedLocationId;
+    showSelected.current?.(selectedLocationId);
+  }, [selectedLocationId]);
   const walls = useRef<THREE.Group | null>(null);
   const wallsVisible = useRef(showWalls);
   useEffect(() => {
@@ -104,10 +111,13 @@ function SceneCanvas({
     const maxY = Math.max(5, ...bounds.map((p) => p.y));
     const centerX = (minX + maxX) / 2, centerY = (minY + maxY) / 2;
     const size = Math.max(maxX - minX, maxY - minY, height);
-    camera.position.set(centerX + size, centerY + size, size);
+    camera.position.set(centerX + size*0.78, centerY - size*1.02, size*0.75);
     camera.up.set(0, 0, 1);
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.set(centerX, centerY, 0);
+    controls.target.set(centerX, centerY, height*0.25);
+    controls.maxPolarAngle=Math.PI*0.485;
+    controls.minDistance=1;
+    controls.maxDistance=size*4;
     controls.enableDamping = true;
     if (viewpoint.current?.hadFloor && points.length >= 3) {
       camera.position.copy(viewpoint.current.position);
@@ -115,6 +125,10 @@ function SceneCanvas({
     }
     targets.current = [];
     const slots: SceneSlot[] = [];
+    const rackHits = new Map<string, THREE.Mesh>();
+    const hitMaterial = new THREE.MeshBasicMaterial();
+    const rackParts:{transform:THREE.Object3D;color:string;bin:SceneSlot}[]=[];
+    const rackGeometry=new THREE.BoxGeometry(1,1,1);
     scene.add(new THREE.HemisphereLight(0xffffff, 0x657590, 2.5));
     const light = new THREE.DirectionalLight(0xffffff, 2);
     light.position.set(10, -10, 30);
@@ -143,37 +157,91 @@ function SceneCanvas({
         for (const slot of zone.slots) {
           const mesh = drawRegion(slotCorners(zone, slot), slot.locationId ? SLOT_COLORS.linked : SLOT_COLORS.unlinked, 0.04, 0.8);
           slots.push({ mesh, zoneId: zone.id, slotId: slot.id });
-          for (const pallet of slot.pallets ?? []) {
-            const pHeight = palletHeight(pallet);
-            const over = pHeight > (zone.maxHeight ?? layout.maxStackHeight ?? layout.height) + 1e-7;
-            const mesh = new THREE.Mesh(
-              new THREE.BoxGeometry(pallet.width, pallet.length, pHeight),
-              new THREE.MeshStandardMaterial({
-                color: over ? COLORS.status.danger.text : COLORS.brand.primary,
-                transparent: true,
-                opacity: 0.85,
-              }),
-            );
-            const polygon = palletCorners(zone, slot, pallet);
-            mesh.position.set((polygon[0].x + polygon[2].x) / 2, (polygon[0].y + polygon[2].y) / 2, pHeight / 2);
-            mesh.rotation.z = (zone.rotation * Math.PI) / 180;
-            const outline = new THREE.LineSegments(
-              new THREE.EdgesGeometry(mesh.geometry),
-              new THREE.LineBasicMaterial({ color: COLORS.text.main }),
-            );
-            outline.visible = selection.current?.palletId === pallet.id;
-            mesh.add(outline);
-            targets.current.push({
-              mesh,
-              outline,
-              selection: { zoneId: zone.id, slotId: slot.id, palletId: pallet.id },
-              origin: { x: pallet.x, y: pallet.y },
-              rotation: zone.rotation,
-            });
-            scene.add(mesh);
+          const anchor = locations?.find(row => row.id === slot.locationId);
+          if (!anchor?.rack) continue;
+          const rack = locations!.filter(row => row.rack?.code === anchor.rack!.code);
+          const heights = new Map(rack.map(row => [row.rack!.level, Number(row.rack!.heightMm) / 1000]));
+          const polygon = slotCorners(zone, slot);
+          const cx = (polygon[0].x + polygon[2].x) / 2, cy = (polygon[0].y + polygon[2].y) / 2;
+          let bottom = 0.05;
+          for (const [level, height] of [...heights].sort(([a],[b]) => a-b)) {
+            const bin = rack.find(row => row.rack!.level === level && row.rack!.bay === anchor.rack!.bay);
+            if (bin) {
+              const part = (width:number, length:number, h:number, z:number, color:string) => {
+                const box = new THREE.Object3D();
+                box.position.set(cx,cy,z);
+                box.scale.set(width,length,h);
+                box.rotation.z=zone.rotation*Math.PI/180;
+                rackParts.push({transform:box,color,bin:{mesh,zoneId:zone.id,slotId:slot.id,locationId:bin.id}});
+                return box;
+              };
+              const width = Number(bin.usableWidthMm)/1000, length = Number(bin.usableLengthMm)/1000;
+              if (rackViewer) {
+                const hit = new THREE.Mesh(rackGeometry, hitMaterial);
+                hit.position.set(cx, cy, bottom + height / 2);
+                hit.scale.set(slot.width, slot.length, height);
+                hit.rotation.z = zone.rotation * Math.PI / 180;
+                hit.updateMatrixWorld();
+                hit.visible = false;
+                rackHits.set(bin.id, hit);
+                slots.push({mesh:hit, zoneId:zone.id, slotId:slot.id, locationId:bin.id});
+              }
+              part(width,length,0.035,bottom,'#657785');
+              for (const [a,b] of [[0,1],[2,3]]) {
+                const beam=part(slot.width,0.05,0.055,bottom+height,'#dd752e');
+                beam.position.x=(polygon[a].x+polygon[b].x)/2;
+                beam.position.y=(polygon[a].y+polygon[b].y)/2;
+              }
+              for (const corner of polygon) {
+                const post = part(0.035,0.035,height,bottom+height/2,'#285877');
+                post.position.x=corner.x; post.position.y=corner.y;
+              }
+              if (bin.contents) {
+                const load = bin.contents, h=Number(load.heightMm)/1000;
+                const w=Number(load.widthMm)/1000, l=Number(load.lengthMm)/1000;
+                const rotated=w>width || l>length;
+                const loadWidth=rotated?l:w, loadLength=rotated?w:l;
+                const base=Math.min(h,Number(load.baseHeightMm??0)/1000);
+                const offset=(x:number,y:number,z:number,dx:number,dy:number,dz:number,color:string)=>{
+                  const item=part(dx,dy,dz,z,color);
+                  const angle=item.rotation.z;
+                  item.position.x+=x*Math.cos(angle)-y*Math.sin(angle);
+                  item.position.y+=x*Math.sin(angle)+y*Math.cos(angle);
+                };
+                if(base>0){
+                  for(const x of [-0.4,0,0.4]) offset(x*loadWidth,0,bottom+base*0.42,loadWidth*0.12,loadLength,base*0.75,'#976639');
+                  for(let k=0;k<6;k++) offset(0,(k-2.5)*loadLength/6,bottom+base*0.86,loadWidth,loadLength*0.14,base*0.28,'#ce9c64');
+                }
+                if(h>base){
+                  const per=load.cartonsPerLayer??0;
+                  if(per>0 && load.cartons>0 && load.cartons<=120 && per<=120){
+                    const cols=Math.ceil(Math.sqrt(per)),rows=Math.ceil(per/cols);
+                    const layers=Math.ceil(load.cartons/per), ch=(h-base)/layers;
+                    const cw=loadWidth/cols,cl=loadLength/rows;
+                    for(let k=0;k<load.cartons;k++){
+                      const n=k%per,x=(n%cols+0.5-cols/2)*cw,y=(Math.floor(n/cols)+0.5-rows/2)*cl;
+                      const z=bottom+base+(Math.floor(k/per)+0.5)*ch;
+                      offset(x,y,z,cw*0.976,cl*0.976,ch*0.92,k%2?'#b98652':'#c99b67');
+                      offset(x,y,z+ch*0.465,cw*0.065,cl*0.97,ch*0.025,'#ead1a5');
+                    }
+                  } else part(loadWidth,loadLength,h-base,bottom+(h+base)/2,'#bc905e');
+                }
+              }
+            }
+            bottom += height;
           }
         }
       }
+      if(rackParts.length){
+        const batch=new THREE.InstancedMesh(rackGeometry,new THREE.MeshStandardMaterial({roughness:0.84}),rackParts.length);
+        rackParts.forEach((item,i)=>{
+          item.transform.updateMatrix();
+          batch.setMatrixAt(i,item.transform.matrix);
+          batch.setColorAt(i,new THREE.Color(item.color));
+        });
+        scene.add(batch);
+        if (!rackViewer) slots.push({mesh:batch,zoneId:'',slotId:'',instances:rackParts.map(item=>item.bin)});
+      }else rackGeometry.dispose();
       points.forEach((a, index) => {
         const b = points[(index + 1) % points.length];
         const length = Math.hypot(b.x - a.x, b.y - a.y);
@@ -214,10 +282,46 @@ function SceneCanvas({
     grid.position.set(centerX, centerY, -0.02);
     scene.add(grid);
     renderer.domElement.tabIndex = 0;
-    renderer.domElement.setAttribute('aria-label', 'Mô hình kho 3D; chọn và kéo pallet để bố trí');
+    renderer.domElement.setAttribute('aria-label', 'Mô hình kệ kho 3D, chọn ô để xem tồn');
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     host.appendChild(renderer.domElement);
-    const unbind = bindPalletInteraction(renderer.domElement, camera, controls, targets.current, () => options.current, slots);
+    function makeHighlight(color: string, opacity: number) {
+      const box = new THREE.Mesh(rackGeometry, new THREE.MeshBasicMaterial({
+        color, transparent:true, opacity, depthWrite:false,
+      }));
+      const border = new THREE.LineSegments(new THREE.EdgesGeometry(rackGeometry), new THREE.LineBasicMaterial({color}));
+      box.add(border);
+      scene.add(box);
+      box.visible = false;
+      return (id?:string) => {
+        const hit = id && rackHits.get(id);
+        box.visible = Boolean(hit);
+        if (hit) {
+          box.position.copy(hit.position);
+          box.rotation.copy(hit.rotation);
+          box.scale.copy(hit.scale).multiplyScalar(0.99);
+        }
+      };
+    }
+    let hover: ((slot?:SceneSlot) => void) | undefined;
+    if (rackViewer) {
+      const selectedBox = makeHighlight('#1455bc', 0.21);
+      const hoverBox = makeHighlight('#008381', 0.15);
+      let hovered: string | undefined;
+      showSelected.current = id => {
+        selectedBox(id);
+        hoverBox(hovered === id ? undefined : hovered);
+      };
+      showSelected.current(activeLocation.current);
+      hover = slot => {
+        if (hovered === slot?.locationId) return;
+        hovered = slot?.locationId;
+        setHoveredId(hovered);
+        hoverBox(hovered === activeLocation.current ? undefined : hovered);
+        renderer.domElement.style.cursor = hovered ? 'pointer' : '';
+      };
+    }
+    const unbind = bindPalletInteraction(renderer.domElement, camera, controls, targets.current, () => options.current, slots, hover);
     const resize = new ResizeObserver(() => {
       const w = host.clientWidth;
       const h = host.clientHeight;
@@ -240,6 +344,8 @@ function SceneCanvas({
         target: controls.target.clone(),
       };
       unbind();
+      hitMaterial.dispose();
+      showSelected.current = undefined;
       cancelAnimationFrame(frame);
       resize.disconnect();
       controls.dispose();
@@ -256,10 +362,14 @@ function SceneCanvas({
       renderer.dispose();
       renderer.domElement.remove();
     };
-  }, [layout, selectedEdge, reportFailure]);
+  }, [layout, locations, selectedEdge, rackViewer, reportFailure]);
 
+  const focus = rackViewer && locations?.find(bin => bin.id === (hoveredId ?? selectedLocationId));
   return (
     <div className="warehouse-scene" ref={container}>
+      {focus && <div className="rack-slot-feedback">
+        {focus.id === selectedLocationId ? 'Đã chọn' : 'Đang trỏ'} · <strong>{focus.code}</strong> · {focus.contents ? 'Có hàng' : 'Ô trống'}
+      </div>}
       {failed && <p role="alert">{WEBGL_FAILURE}</p>}
     </div>
   );

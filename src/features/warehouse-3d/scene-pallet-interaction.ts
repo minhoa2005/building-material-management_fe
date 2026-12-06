@@ -3,12 +3,12 @@ import { palletDragPosition, type PalletSelection } from './pallet-placement';
 import type { Point } from './types';
 
 export type ScenePallet = { mesh:THREE.Mesh; outline:THREE.LineSegments; selection:PalletSelection; origin:Point; rotation:number };
-export type SceneSlot = { mesh:THREE.Mesh; zoneId:string; slotId:string };
+export type SceneSlot = { mesh:THREE.Mesh; zoneId:string; slotId:string; locationId?:string; instances?:SceneSlot[] };
 export type PalletInteraction = { editable?:boolean; onSelect?:(selection:PalletSelection)=>void;
-  onMove?:(selection:PalletSelection,position:Point)=>boolean; onSelectSlot?:(zoneId:string,slotId:string)=>void };
+  onMove?:(selection:PalletSelection,position:Point)=>boolean; onSelectSlot?:(zoneId:string,slotId:string,locationId?:string)=>void };
 
 export function bindPalletInteraction(canvas:HTMLCanvasElement,camera:THREE.Camera,controls:{enabled:boolean},
-  targets:ScenePallet[],getOptions:()=>PalletInteraction,slots:SceneSlot[] = []) {
+  targets:ScenePallet[],getOptions:()=>PalletInteraction,slots:SceneSlot[] = [], onHover?:(slot?:SceneSlot)=>void) {
   const raycaster=new THREE.Raycaster(),cursor=new THREE.Vector2();
   let floorPress:{pointerId:number;screen:Point}|undefined;
   let drag:{target:ScenePallet;pointerId:number;plane:THREE.Plane;start:THREE.Vector3;original:THREE.Vector3;
@@ -34,7 +34,17 @@ export function bindPalletInteraction(canvas:HTMLCanvasElement,camera:THREE.Came
     const dx=drag.position.x-drag.target.origin.x,dy=drag.position.y-drag.target.origin.y,r=drag.target.rotation*Math.PI/180;
     drag.target.mesh.position.set(drag.original.x+dx*Math.cos(r)-dy*Math.sin(r),drag.original.y+dx*Math.sin(r)+dy*Math.cos(r),drag.original.z);
   }
+  const slotByMesh = new Map(slots.map(slot => [slot.mesh, slot]));
+  const slotMeshes = [...slotByMesh.keys()];
+  function hitSlot() {
+    const hit = raycaster.intersectObjects(slotMeshes, false)[0];
+    if (!hit) return;
+    const target = slotByMesh.get(hit.object as THREE.Mesh);
+    return hit.instanceId != null ? target?.instances?.[hit.instanceId] : target;
+  }
+  function leave() { onHover?.(); }
   function down(event:PointerEvent) {
+    leave();
     if(drag||event.button!==0||event.ctrlKey||!ray(event))return;
     floorPress=undefined;
     for(const target of targets)target.mesh.updateMatrixWorld();
@@ -51,6 +61,7 @@ export function bindPalletInteraction(canvas:HTMLCanvasElement,camera:THREE.Came
     controls.enabled=false;canvas.setPointerCapture(event.pointerId);
   }
   function move(event:PointerEvent) {
+    if (onHover && !event.buttons && event.pointerType !== 'touch' && ray(event)) onHover(hitSlot());
     if(drag?.pointerId!==event.pointerId)return;
     event.stopImmediatePropagation();update(event);
   }
@@ -59,9 +70,9 @@ export function bindPalletInteraction(canvas:HTMLCanvasElement,camera:THREE.Came
       const {screen}=floorPress;
       floorPress=undefined;
       if(Math.hypot(event.clientX-screen.x,event.clientY-screen.y)<=4&&ray(event)){
-        const hit=raycaster.intersectObjects(slots.map(slot=>slot.mesh),false)[0];
-        const slot=slots.find(item=>item.mesh===hit?.object);
-        if(slot)getOptions().onSelectSlot?.(slot.zoneId,slot.slotId);
+        const slot=hitSlot();
+        if(slot?.locationId)getOptions().onSelectSlot?.(slot.zoneId,slot.slotId,slot.locationId);
+        else if(slot)getOptions().onSelectSlot?.(slot.zoneId,slot.slotId);
       }
     }
     if(drag?.pointerId!==event.pointerId)return;
@@ -76,10 +87,12 @@ export function bindPalletInteraction(canvas:HTMLCanvasElement,camera:THREE.Came
     if(drag?.pointerId===event.pointerId)stop();
   }
   function key(event:KeyboardEvent) {if(event.key==='Escape'&&drag){event.preventDefault();stop();}}
+  canvas.addEventListener('pointerleave',leave);
   canvas.addEventListener('pointerdown',down,true);canvas.addEventListener('pointermove',move,true);
   canvas.addEventListener('pointerup',up,true);canvas.addEventListener('pointercancel',cancel,true);
   canvas.addEventListener('lostpointercapture',cancel,true);canvas.addEventListener('keydown',key);
   return ()=>{
+    canvas.removeEventListener('pointerleave',leave);
     stop();canvas.removeEventListener('pointerdown',down,true);canvas.removeEventListener('pointermove',move,true);
     canvas.removeEventListener('pointerup',up,true);canvas.removeEventListener('pointercancel',cancel,true);
     canvas.removeEventListener('lostpointercapture',cancel,true);canvas.removeEventListener('keydown',key);

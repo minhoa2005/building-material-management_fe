@@ -1,3 +1,4 @@
+import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { FieldError } from '@shared/components/FieldError';
 import { CartonQtyField } from '@shared/components/CartonQtyInput';
 import { useState } from 'react';
@@ -51,7 +52,7 @@ function readingDamage(row: DamageRow, group?: TransferGroup) {
   const parsed = readDocumentDecimal(row.amount, { ...optionalQuantity, whole: carton || group?.wholeBaseUnits });
   if (!parsed.value?.gt(0) || !group || !carton) return parsed;
   const factor = exactOrZero(group.perPackage);
-  if (!factor.gt(0)) return { error: 'Thiếu quy cách thùng.' };
+  if (!factor.gt(0)) return { error: 'Thiếu quy cách hộp.' };
   const value = parsed.value.mul(factor);
   if (!isDocumentDecimal(value) || (group.wholeBaseUnits && !value.isInteger())) {
     return { error: 'Số lượng hư hỏng sau quy đổi không hợp lệ.' };
@@ -169,13 +170,15 @@ export function TransferGoodsTable({ groups, good, locations, disabled, errors, 
   onChange: (key: string, next: TransferGood) => void;
 }) {
   const isMobile = useIsMobile();
+  const {name: packagingName} = usePackagingUnit();
+
   const entry = (group: TransferGroup) => good[group.key] ?? { quantity: group.remaining };
   const columns: ColumnsType<TransferGroup> = [
     { title: 'Mặt hàng', dataIndex: 'productName' },
     { title: 'Lô', dataIndex: 'lot' },
-    { title: 'Đơn vị', render: (_, group) => (group.perPackage ? 'Thùng' : group.unit) },
+    { title: 'Đơn vị', render: (_, group) => (group.perPackage ? packagingName : group.unit) },
     { title: 'Còn được nhập', align: 'right', render: (_, group) =>
-      <span className="tabular-nums">{formatCartons(group.remaining, group.perPackage, group.unit)}</span> },
+      <span className="tabular-nums">{formatCartons(group.remaining, group.perPackage, group.unit, packagingName)}</span> },
     { title: 'SL nhận', align: 'right', render: (_, group) => {
       const current = entry(group);
       const quantityError = errors?.[group.key]?.quantity ?? (current.quantityTouched ? readingGood(current, group).error : undefined);
@@ -242,6 +245,8 @@ export function TransferDamageSection({ groups, rows, locations, disabled, error
   onChange: (rows: DamageRow[]) => void;
 }) {
   const isMobile = useIsMobile();
+  const {name: packagingName} = usePackagingUnit();
+
   const [open, setOpen] = useState(rows.length > 0);
   const products = [...new Map(groups.map(group => [group.productId, group.productName])).entries()];
   const lotsOf = (productId?: string) => groups.filter(group => group.productId === productId);
@@ -273,7 +278,7 @@ export function TransferDamageSection({ groups, rows, locations, disabled, error
             update(row.key, { amount, quantityTouched: Boolean(quantityError && readingDamage({ ...row, amount }, group).error) });
           }} />}</FieldError>
         <Select aria-label="Đơn vị hư hỏng" size="small" className="w-24" disabled={disabled} value={row.unit}
-          options={[{ value: 'CARTON', label: 'Thùng', disabled: Boolean(group) && !group?.perPackage }, { value: 'PIECE', label: group?.unit ?? 'Viên' }]}
+          options={[{ value: 'CARTON', label: packagingName, disabled: Boolean(group) && !group?.perPackage }, { value: 'PIECE', label: group?.unit ?? 'Viên' }]}
           onChange={unit => update(row.key, { unit })} />
       </div>;
     } },

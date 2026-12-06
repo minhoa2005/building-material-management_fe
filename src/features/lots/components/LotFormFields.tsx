@@ -1,3 +1,5 @@
+import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
+import { useStackingFields } from '../components/StackingFields';
 import React, { useState } from 'react';
 import { Alert, Button, Input } from '@shared/ui';
 import { FieldError, focusFirstFieldError } from '@shared/components/FieldError';
@@ -12,6 +14,7 @@ export interface LotFormFieldsProps {
   manufacturerLot: string;
   /** Carton spec copied from an earlier lot of the same product; the user can still edit it. */
   defaults?: {
+    stacking?:import('@shared/lib/rackFit').Stacking;
     manufacturerLot: string;
     piecesPerCarton?: number;
     cartonLengthMm?: string;
@@ -34,6 +37,9 @@ const CARTON_FIELDS = [
  * Always VERIFIED: receiving only offers verified lots, and the carton spec is read from the delivered packaging.
  */
 export const LotFormFields: React.FC<LotFormFieldsProps> = ({ productId, manufacturerLot, defaults, saving, onSavingChange, onCreated }) => {
+  const {name: packagingName} = usePackagingUnit();
+
+  const stacking = useStackingFields(defaults?.stacking);
   const [values, setValues] = useState(() => ({
     manufacturedOn: '', tone: '', calibre: '',
     piecesPerCarton: defaults?.piecesPerCarton ? String(defaults.piecesPerCarton) : '',
@@ -94,6 +100,7 @@ export const LotFormFields: React.FC<LotFormFieldsProps> = ({ productId, manufac
         tone: values.tone.trim(),
         calibre: values.calibre.trim(),
         manufacturedOn: values.manufacturedOn || undefined,
+        stacking: stacking.read(),
         piecesPerCarton: Number(values.piecesPerCarton),
         cartonLengthMm: mToMm(values.cartonLengthMm) ?? '',
         cartonWidthMm: mToMm(values.cartonWidthMm) ?? '',
@@ -117,9 +124,9 @@ export const LotFormFields: React.FC<LotFormFieldsProps> = ({ productId, manufac
       </div>
 
       <div className="space-y-2">
-        <div className="text-sm font-semibold text-text-main">Quy cách thùng</div>
+        <div className="text-sm font-semibold text-text-main">Quy cách {packagingName.toLocaleLowerCase('vi')}</div>
         <div className="grid gap-4 sm:grid-cols-4">
-          {input('piecesPerCarton', 'Viên / thùng *', { inputMode: 'numeric', placeholder: '4' })}
+          {input('piecesPerCarton', `Viên / ${packagingName.toLocaleLowerCase('vi')} *`, { inputMode: 'numeric', placeholder: '4' })}
           {CARTON_FIELDS.map(([name, label]) => input(name, `${label} *`, { inputMode: 'decimal', placeholder: '0,62' }))}
         </div>
         <p className="text-xs text-text-secondary">
@@ -130,6 +137,7 @@ export const LotFormFields: React.FC<LotFormFieldsProps> = ({ productId, manufac
         </p>
       </div>
 
+      {stacking.fields}
       <div className="flex justify-end">
         <Button type="primary" loading={saving} onClick={handleSubmit}>
           Lưu lô và chọn

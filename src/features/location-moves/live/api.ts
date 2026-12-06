@@ -1,3 +1,5 @@
+import type { MeasuredLoad } from '@shared/components/MeasuredLoadFields';
+import type { Stacking, SlotDimensions } from '@shared/lib/rackFit';
 import type {
   MovementListData,
   MovementQuery,
@@ -66,15 +68,15 @@ export type LocationMoveDetail = LocationMoveSummary & {
 };
 export type LocationMoveOptions = {
   warehouses: { id: string; name: string; code: string }[];
-  locations: {
+  locations: (SlotDimensions & {
     id: string;
     code: string;
     name?: string;
     kind: string;
     allocatable: boolean;
-    /** Frozen by an active stocktake: neither a source nor a destination. */ lockedByStocktake?: boolean;
-  }[];
-  balances: {
+    /** Frozen by an active stocktake: neither a source nor a destination. */ lockedByStocktake?: boolean; rackOccupied?: boolean;
+  })[];
+  balances: { stacking?:Stacking; measuredLoad?:MeasuredLoad;
     id: string;
     version: number;
     qtyBase: string;
@@ -93,7 +95,7 @@ export type LocationMoveOptions = {
       openQtyBase: string;
       looseQtyBase: string;
     };
-    units: { unit: string; basePerUnit: string; isCarton: boolean }[];
+    units: { unit: string; name?:string; basePerUnit: string; isCarton: boolean }[];
   }[];
 };
 export type LocationMoveFormLine = {

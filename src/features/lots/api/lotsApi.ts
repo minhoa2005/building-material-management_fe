@@ -18,6 +18,7 @@ export type LotOption = {
 };
 
 export interface LotListItem {
+  stacking?:import('@shared/lib/rackFit').Stacking;
   id: string;
   _id?: string;
   productId?: string;
@@ -115,6 +116,7 @@ export interface ListLotsResponse {
 
 // Khớp createLotSchema của BE (strict).
 export interface CreateLotInput {
+  stacking?: { cartonsPerLayer:number; maxLayers:number; lengthMm:string; widthMm:string; baseHeightMm:string; layerHeightMm:string };
   productId: string;
   manufacturerLot: string;
   tone?: string;
@@ -130,6 +132,7 @@ export interface CreateLotInput {
 }
 
 export interface UpdateLotInput {
+  stacking?:import('@shared/lib/rackFit').Stacking;
   id: string;
   expectedVersion?: number;
   expectedUpdatedAt?: string;
@@ -216,6 +219,7 @@ export const lotsApi = baseApi.injectEndpoints({
         if (raw.piecesPerCarton) body.piecesPerCarton = Number(raw.piecesPerCarton);
         if (raw.cartonLengthMm) body.cartonLengthMm = String(raw.cartonLengthMm);
         if (raw.cartonWidthMm) body.cartonWidthMm = String(raw.cartonWidthMm);
+        if (raw.stacking) body.stacking=raw.stacking;
         if (raw.cartonHeightMm) body.cartonHeightMm = String(raw.cartonHeightMm);
         return {
           url: `/lots/${id}`,

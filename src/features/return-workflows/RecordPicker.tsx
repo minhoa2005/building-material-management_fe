@@ -1,3 +1,4 @@
+import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { isDocumentKindVisible } from '@config/salesVisibility';
 import { useState } from 'react';
 import { formatCartons } from '@shared/components';
@@ -18,6 +19,8 @@ export function RecordPicker({ kind, title, value, selectedRow, onChange, onSele
   kind: LookupKind; title: string; value?: string; selectedRow?: LookupRow; onChange?: (value?: string) => void; onSelect?: (row: LookupRow) => void;
   filters?: LookupFilters; disabled?: boolean; id?: string; allowClear?: boolean; compactDocument?: boolean;
 }) {
+  const {name: packagingName} = usePackagingUnit();
+
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<LookupRow>();
   const [search, setSearch] = useState('');
@@ -29,7 +32,7 @@ export function RecordPicker({ kind, title, value, selectedRow, onChange, onSele
     (kind !== 'documents' && kind !== 'sources') || isDocumentKindVisible(row.documentKind) ||
     (kind === 'sources' && filters.purpose === 'customer-returns' && ['GI_SALE', 'HISTORICAL_DELIVERY'].includes(row.documentKind ?? '')));
   const cartons = filters.purpose === 'customer-returns' || filters.purpose === 'supplier-returns';
-  const options = rows.map(row => ({ value: row._id, label: [recordLabel(row), quality[row.qualityCode || ''], row.ownerType === 'STORE' ? 'Sở hữu cửa hàng' : row.ownerType === 'SUPPLIER' ? 'Giữ hộ NCC' : row.ownerType === 'CUSTOMER' ? 'Giữ hộ khách' : '', row.qtyBase != null ? `${formatCartons(row.qtyBase, cartons ? row.baseUnitsPerPackage : undefined, row.unit || '').trim()}` : '', row.availableQty != null ? `Còn ${formatCartons(row.availableQty, cartons ? row.baseUnitsPerPackage : undefined, row.unit || '').trim()}` : '', row.lockedByStocktake ? (filters.purpose === 'defects' ? STOCKTAKE_LOCK_DEFECT_TAG : 'Đang khóa kiểm kê') : ''].filter(Boolean).join(', '), disabled: (kind === 'sources' && row.availableQty === '0') || lockedStock(kind, row, filters) }));
+  const options = rows.map(row => ({ value: row._id, label: [recordLabel(row), quality[row.qualityCode || ''], row.ownerType === 'STORE' ? 'Sở hữu cửa hàng' : row.ownerType === 'SUPPLIER' ? 'Giữ hộ NCC' : row.ownerType === 'CUSTOMER' ? 'Giữ hộ khách' : '', row.qtyBase != null ? `${formatCartons(row.qtyBase, cartons ? row.baseUnitsPerPackage : undefined, row.unit || '', packagingName).trim()}` : '', row.availableQty != null ? `Còn ${formatCartons(row.availableQty, cartons ? row.baseUnitsPerPackage : undefined, row.unit || '', packagingName).trim()}` : '', row.lockedByStocktake ? (filters.purpose === 'defects' ? STOCKTAKE_LOCK_DEFECT_TAG : 'Đang khóa kiểm kê') : ''].filter(Boolean).join(', '), disabled: (kind === 'sources' && row.availableQty === '0') || lockedStock(kind, row, filters) }));
   const current = selectedRow ?? selected;
   if (value && current?._id === value && !rows.some(row => row._id === value)) options.unshift({ value, label: recordLabel(current), disabled: false });
   return <div className="w-full min-w-0 space-y-2">

@@ -1,3 +1,7 @@
+import { PutawayLocationField } from './PutawayLocationField';
+import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
+import { putawayFitWarning } from '@shared/lib/rackFit';
+import { MeasuredLoadFields, type MeasuredLoad } from '@shared/components/MeasuredLoadFields';
 import { useState } from 'react';
 import { CheckOutlined, DeleteOutlined, InboxOutlined, PlusOutlined } from '@ant-design/icons';
 import { Alert, Button, Dialog, Select, Table, TableSkeleton } from '@shared/ui';
@@ -11,8 +15,8 @@ type TaskLine = TransferPutawayTask['lines'][number];
 /** 30/11/2026: receipt lines of the same product, lot and receiving bin are put away as one row. */
 export type PutawayGroup = { key: string; productName: string; lotLabel: string | null; fromLocationLabel: string | null; baseUnit: string;
   piecesPerCarton?: string | null; lines: TaskLine[]; total: string };
-export type Allocation = { key: string; locationId?: string; qtyBase: string };
-type Destination = { receiptLineId: string; locationId: string; qtyBase: string };
+export type Allocation = { measuredLoad?:MeasuredLoad; key: string; locationId?: string; qtyBase: string };
+type Destination = { measuredLoad?:MeasuredLoad; receiptLineId: string; locationId: string; qtyBase: string };
 
 const SCALE = 1_000_000n;
 const fromUnits = (units: bigint) => {
@@ -35,7 +39,7 @@ export function putawayGroups(lines: TaskLine[]): PutawayGroup[] {
 }
 
 /** Checks each row's bins and splits them over the receipt lines in order, so the server gets per-line destinations. */
-export function putawayDestinations(groups: PutawayGroup[], allocations: Record<string, Allocation[]>): { destinations: Destination[] } | { error: string } {
+export function putawayDestinations(groups: PutawayGroup[], allocations: Record<string, Allocation[]>, packagingName='Hộp'): { destinations: Destination[] } | { error: string } {
   const destinations: Destination[] = [];
   for (const group of groups) {
     const rows = allocations[group.key] ?? [];
@@ -44,7 +48,7 @@ export function putawayDestinations(groups: PutawayGroup[], allocations: Record<
     const units = rows.map(row => quantityUnits(row.qtyBase.trim()));
     if (units.some(value => !value)) return { error: `${group.productName}, Nhập số lượng cho từng vị trí.` };
     const total = units.reduce<bigint>((sum, value) => sum + value!, 0n);
-    if (total !== quantityUnits(group.total)) return { error: `${group.productName}, Tổng số lượng cất phải bằng ${formatCartons(group.total, group.piecesPerCarton ?? undefined, group.baseUnit)}.` };
+    if (total !== quantityUnits(group.total)) return { error: `${group.productName}, Tổng số lượng cất phải bằng ${formatCartons(group.total, group.piecesPerCarton ?? undefined, group.baseUnit, packagingName)}.` };
     const left = [...units] as bigint[];
     for (const line of group.lines) {
       let need = quantityUnits(line.qtyBase) ?? 0n;
@@ -52,7 +56,7 @@ export function putawayDestinations(groups: PutawayGroup[], allocations: Record<
         const part = need < left[index] ? need : left[index];
         if (part <= 0n) return;
         left[index] -= part; need -= part;
-        destinations.push({ receiptLineId: line.receiptLineId, locationId: row.locationId!, qtyBase: fromUnits(part) });
+        destinations.push({ receiptLineId: line.receiptLineId, locationId: row.locationId!, qtyBase: fromUnits(part), ...(row.measuredLoad && {measuredLoad:row.measuredLoad}) });
       });
     }
   }
@@ -76,6 +80,8 @@ export function PutawayDialog({ tasks, open, onClose, onDone }: {
 }
 
 function PutawayTaskForm({ id, onClose, onDone }: { id: string; onClose: () => void; onDone: () => void }) {
+  const {name: packagingName} = usePackagingUnit();
+
   const query = useTransferPutawayTaskQuery(id);
   const task = query.currentData;
   const options = useTransferOptionsQuery({ warehouseId: task?.warehouseId || '', mode: 'locations' }, { skip: !task || task.status !== 'OPEN' });
@@ -86,14 +92,18 @@ function PutawayTaskForm({ id, onClose, onDone }: { id: string; onClose: () => v
   const locked = state.isLoading || retry.uncertain;
   if (query.isError) return <Alert type="error" title="Không tải được lệnh cất hàng." />;
   if (!task) return <TableSkeleton rows={2} columns={5} ariaLabel="Đang tải lệnh cất hàng" />;
-  const locations = (options.currentData?.locations || []).filter(row => row.locationType === 'STORAGE' && row.isActive);
+  const locations = (options.currentData?.locations || []).filter(row => row.locationType === 'STORAGE' && row.isActive && !row.rackOccupied);
   const groups = putawayGroups(task.lines);
   const allocationsOf = (group: PutawayGroup): Allocation[] => edited[group.key]
     ?? [{ key: 'first', locationId: group.lines[0].toLocationId ?? undefined, qtyBase: group.total }];
   const allocations = Object.fromEntries(groups.map(group => [group.key, allocationsOf(group)]));
   const setRows = (group: PutawayGroup, rows: Allocation[]) => setEdited(current => ({ ...current, [group.key]: rows }));
+  const warnings = groups.flatMap(group => allocations[group.key].flatMap(row => {
+    const warning = putawayFitWarning(locations.find(slot => slot.id === row.locationId), Number(row.qtyBase), Number(group.piecesPerCarton), group.lines[0]?.stacking, row.measuredLoad);
+    return warning ? [warning] : [];
+  }));
   const submit = async () => {
-    const result = retry.uncertain ? undefined : putawayDestinations(groups, allocations);
+    const result = retry.uncertain ? undefined : putawayDestinations(groups, allocations, packagingName);
     if (result && 'error' in result) { setError(result.error); return; }
     setError('');
     try {
@@ -102,8 +112,6 @@ function PutawayTaskForm({ id, onClose, onDone }: { id: string; onClose: () => v
       onDone();
     } catch (cause) { setError(errorText(cause)); }
   };
-  const binOptions = locations.map(location => ({ value: location.id,
-    label: location.lockedByStocktake ? `${location.code}, Đang khóa kiểm kê` : location.code, disabled: !!location.lockedByStocktake }));
   return <div className="space-y-4">
     <dl className="m-0 grid gap-4 sm:grid-cols-3">
       <div><dt className="text-text-secondary">Lệnh cất hàng</dt><dd className="m-0">{task.documentNo}</dd></div>
@@ -116,23 +124,25 @@ function PutawayTaskForm({ id, onClose, onDone }: { id: string; onClose: () => v
       { title: 'Lô', render: (_, group) => group.lotLabel || '—' },
       { title: 'Vị trí nhận', render: (_, group) => group.fromLocationLabel || 'Không còn trong danh mục' },
       { title: 'Số lượng', align: 'right', render: (_, group) =>
-        <span className="tabular-nums">{formatCartons(group.total, group.piecesPerCarton ?? undefined, group.baseUnit)}</span> },
+        <span className="tabular-nums">{formatCartons(group.total, group.piecesPerCarton ?? undefined, group.baseUnit, packagingName)}</span> },
       { title: 'Vị trí cất', render: (_, group) => {
         if (task.status === 'CONFIRMED') {
           const placed = group.lines.flatMap(line => line.placements ?? []);
           const byBin = new Map<string, bigint>();
           for (const row of placed) byBin.set(row.locationLabel ?? '—', (byBin.get(row.locationLabel ?? '—') ?? 0n) + (quantityUnits(row.qtyBase) ?? 0n));
           return <ul className="m-0 list-none space-y-1 p-0">{[...byBin].map(([label, units]) =>
-            <li key={label}>{label}: <span className="tabular-nums">{formatCartons(fromUnits(units), group.piecesPerCarton ?? undefined, group.baseUnit)}</span></li>)}</ul>;
+            <li key={label}>{label}: <span className="tabular-nums">{formatCartons(fromUnits(units), group.piecesPerCarton ?? undefined, group.baseUnit, packagingName)}</span></li>)}</ul>;
         }
-        const rows = allocationsOf(group);
+        const rows = allocations[group.key];
         const placed = rows.reduce<bigint>((sum, row) => sum + (quantityUnits(row.qtyBase.trim()) ?? 0n), 0n);
         const left = (quantityUnits(group.total) ?? 0n) - placed;
         return <div className="space-y-2">
           {rows.map((row, index) => <div key={row.key} className="flex flex-wrap items-center gap-2">
-            <Select aria-label={`Vị trí cất ${group.productName} ${index + 1}`} className="min-w-40" showSearch optionFilterProp="label" placeholder="Chọn ô lưu trữ"
-              loading={options.isFetching} disabled={locked || options.isFetching} value={row.locationId}
-              onChange={value => setRows(group, rows.map(item => (item.key === row.key ? { ...item, locationId: value as string } : item)))} options={binOptions} />
+            <PutawayLocationField label={`Vị trí cất ${group.productName} ${index + 1}`} warehouse={task.warehouseId} locations={locations}
+              quantity={row.qtyBase} perCarton={group.piecesPerCarton} stacking={group.lines[0]?.stacking} measured={row.measuredLoad}
+              disabled={locked || options.isFetching} value={row.locationId} reserved={Object.values(allocations).flat().filter(item => item !== row && item.locationId).map(item => item.locationId!)}
+              onChange={locationId=>setRows(group, rows.map(item=>item.key===row.key ? {...item,locationId} : item))}/>
+            <MeasuredLoadFields disabled={locked} value={row.measuredLoad} onChange={v=>setRows(group,rows.map(item=>item.key===row.key?{...item,measuredLoad:v}:item))}/>
             {rows.length > 1 && <CartonQtyInput label={`SL cất ${group.productName} ${index + 1}`} perCarton={group.piecesPerCarton ?? undefined} baseUnit={group.baseUnit}
               cartonOnly disabled={locked} value={row.qtyBase}
               onChange={qtyBase => setRows(group, rows.map(item => (item.key === row.key ? { ...item, qtyBase } : item)))} />}
@@ -147,18 +157,19 @@ function PutawayTaskForm({ id, onClose, onDone }: { id: string; onClose: () => v
               onClick={() => setRows(group, [...rows.map((item, index) => (rows.length === 1 && index === 0 ? { ...item, qtyBase: '' } : item)),
                 { key: crypto.randomUUID(), qtyBase: '' }])}>Chia thêm vị trí</Button>
             {rows.length > 1 && left !== 0n && <span className={left > 0n ? 'text-sm text-text-secondary' : 'text-sm text-text-danger'}>
-              {left > 0n ? `Còn ${formatCartons(fromUnits(left), group.piecesPerCarton ?? undefined, group.baseUnit)} chưa chia` : 'Vượt số lượng nhận'}
+              {left > 0n ? `Còn ${formatCartons(fromUnits(left), group.piecesPerCarton ?? undefined, group.baseUnit, packagingName)} chưa chia` : 'Vượt số lượng nhận'}
             </span>}
           </div>
         </div>;
       } },
     ]} />
+    {[...new Set(warnings)].map(text => <Alert key={text} type="warning" showIcon title={text} />)}
     {error && <Alert type="error" title={error} />}
     {retry.uncertain && <Alert type="warning" title="Chưa rõ kết quả. Thử lại giữ nguyên vị trí và mã thao tác đã gửi." />}
     <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
       <Button htmlType="button" variant="outline" disabled={locked} onClick={onClose}>Đóng</Button>
       {task.status === 'OPEN' && <Button htmlType="button" variant="primary" leftIcon={<CheckOutlined aria-hidden />} loading={state.isLoading}
-        disabled={state.isLoading || options.isFetching || !!options.isError} onClick={() => void submit()}>
+        disabled={state.isLoading || options.isFetching || !!options.isError || (!retry.uncertain && warnings.length > 0)} onClick={() => void submit()}>
         {retry.uncertain ? 'Kiểm tra / thử lại' : 'Xác nhận cất hàng'}
       </Button>}
     </div>

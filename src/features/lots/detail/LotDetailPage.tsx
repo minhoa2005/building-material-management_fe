@@ -1,3 +1,4 @@
+import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import React, { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
@@ -34,6 +35,8 @@ import {
 import { formatQuantity, formatDateTimeVi, formatDayVi } from '@shared/lib/format';
 
 export const LotDetailPage: React.FC = () => {
+  const {name: packagingName} = usePackagingUnit();
+
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const canUpdate = useHasPermission('product_lot:update');
@@ -248,6 +251,11 @@ export const LotDetailPage: React.FC = () => {
         </div>
       </div>
 
+      {lot.stacking && <section className="rounded-xl border border-border-divider p-4">
+        <h2>Quy cách xếp theo lô</h2>
+        <p>{lot.stacking.cartonsPerLayer} {packagingName.toLocaleLowerCase('vi')}/lớp × {lot.stacking.maxLayers} lớp · {lot.stacking.cartonsPerLayer*lot.stacking.maxLayers} {packagingName.toLocaleLowerCase('vi')}/pallet đầy</p>
+        <p>Mặt bằng {lot.stacking.lengthMm} × {lot.stacking.widthMm} mm · Đế {lot.stacking.baseHeightMm} mm · Mỗi lớp {lot.stacking.layerHeightMm} mm</p>
+      </section>}
       {/* Header Info */}
       <div className="bg-white rounded-xl border border-border-divider shadow-xs p-6 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">

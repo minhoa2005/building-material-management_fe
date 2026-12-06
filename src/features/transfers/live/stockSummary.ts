@@ -52,7 +52,7 @@ export function transferStockSummary(options: TransferOptions, productId: string
       const free = balance.availableQtyBase ?? balance.quantityBase;
       available = add(available, convert(free.startsWith('-') ? '0' : free));
     }
-    return { unit: ['Viên', 'Thùng', 'Pallet'][index], onHand: configured ? display(onHand) : null, available: configured ? display(available) : null };
+    return { unit: ['Viên', options.units?.find(unit => unit.isCarton)?.name || options.units?.find(unit => unit.isCarton)?.code || 'Hộp', 'Pallet'][index], onHand: configured ? display(onHand) : null, available: configured ? display(available) : null };
   });
 }
 

@@ -51,6 +51,7 @@ export function readSheet<K extends string>(
   options?: {
     maxRows?: number;
     dateColumns?: readonly K[];
+    legacyHeaders?: Partial<Record<K, string>>;
     optional?: boolean;
   },
 ): ImportRow<K>[] {
@@ -70,7 +71,10 @@ export function readSheet<K extends string>(
     throw new Error('File có cột ngoài mẫu. Hãy dùng đúng các cột của file mẫu.');
   }
   const header = sheet.getRow(1);
-  if (keys.some((key, index) => header.getCell(index + 1).text.trim() !== columns[key])) {
+  if (keys.some((key, index) => {
+    const text = header.getCell(index + 1).text.trim();
+    return text !== columns[key] && text !== options?.legacyHeaders?.[key];
+  })) {
     throw new Error('Tên hoặc thứ tự cột khác file mẫu. Hãy tải lại mẫu.');
   }
 

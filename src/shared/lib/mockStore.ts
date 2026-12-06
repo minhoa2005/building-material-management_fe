@@ -955,7 +955,7 @@ const DEFAULT_SUPPLIER_RETURNS: SupplierReturnOrder[] = [
         defectTypeLabel: 'Mẻ góc & sứt cạnh viền',
         defectSeverity: 'critical',
         palletNo: 'PL-DT-08',
-        reason: 'Mẻ góc vát viền 3-5mm và rạn men bề mặt do va đập thùng không lót mút xốp',
+        reason: 'Mẻ góc vát viền 3-5mm và rạn men bề mặt do va đập hộp không lót mút xốp',
       },
     ],
   },
@@ -1263,7 +1263,7 @@ const DEFAULT_TRANSFERS: StockTransfer[] = [
     driverName: 'Nguyễn Văn Hùng',
     driverPhone: '0912.834.567',
     vehiclePlate: '29C-842.15',
-    vehicleType: 'Xe tải Isuzu 2.5T có bạt thùng lót đệm',
+    vehicleType: 'Xe tải Isuzu 2.5T có bạt che và sàn lót đệm',
     distanceKm: 24,
     departureTime: '07/10/2026 08:30',
     arrivalTime: '07/10/2026 09:45',
@@ -1276,7 +1276,7 @@ const DEFAULT_TRANSFERS: StockTransfer[] = [
     evidencePhotos: [
       {
         id: 'tev-01',
-        title: 'Đổ thùng vỡ góc pallet tại sàn xe',
+        title: 'Đổ hộp vỡ góc pallet tại sàn xe',
         description: 'Dây đai chằng pallet số 2 bị đứt khi xe phanh gấp trên cầu Thăng Long, 4 hộp rơi xuống sàn xe vỡ nát',
         tag: 'Vỡ do vận chuyển',
       },
@@ -1319,8 +1319,8 @@ const DEFAULT_TRANSFERS: StockTransfer[] = [
         palletNo: 'PL-PRI-08',
         sourceLocation: 'K1-A-01-02',
         destLocation: 'K2-B-01-01',
-        note: 'Vỡ 4 hộp do đứt đai pallet thùng xe',
-        reason: 'Vỡ 4 hộp do đứt đai pallet thùng xe',
+        note: 'Vỡ 4 hộp do đứt đai pallet khoang hàng trên xe',
+        reason: 'Vỡ 4 hộp do đứt đai pallet khoang hàng trên xe',
       },
       {
         id: 'tri-02',
@@ -1517,7 +1517,7 @@ const DEFAULT_TRANSFERS: StockTransfer[] = [
       diffQty: -3,
       diffValue: 588000,
       resolvedType: 'transit_damage',
-      reason: 'Đổ thùng khi xe lên dốc cầu Chương Dương',
+      reason: 'Đổ hộp khi xe lên dốc cầu Chương Dương',
       proposal: 'Chuyển hàng hư hỏng',
     },
     discrepancyHistoryCount90d: 1,
@@ -1587,7 +1587,7 @@ const DEFAULT_TRANSFERS: StockTransfer[] = [
     driverName: 'Nguyễn Văn Hùng',
     driverPhone: '0912.834.567',
     vehiclePlate: '29C-842.15',
-    vehicleType: 'Xe tải Isuzu 2.5T có bạt thùng lót đệm',
+    vehicleType: 'Xe tải Isuzu 2.5T có bạt che và sàn lót đệm',
     distanceKm: 24,
     totalBoxes: 50,
     totalSqm: 72.0,
@@ -2862,8 +2862,8 @@ const DEFAULT_ADJUSTMENTS: StockAdjustment[] = [
     evidencePhotos: [
       {
         id: 'ev-adj-03',
-        title: 'Hiện trường đổ vỡ thùng xe tải cầu Thăng Long',
-        description: 'Dây chằng pallet bị đứt khi xe phanh gấp tránh xe máy, 4 hộp gạch rơi sàn thùng xe vỡ nát.',
+        title: 'Hiện trường đổ vỡ khoang hàng trên xe tải cầu Thăng Long',
+        description: 'Dây chằng pallet bị đứt khi xe phanh gấp tránh xe máy, 4 hộp gạch rơi sàn khoang hàng trên xe vỡ nát.',
         tag: 'Sự cố xe tải',
       },
     ],
@@ -2884,7 +2884,7 @@ const DEFAULT_ADJUSTMENTS: StockAdjustment[] = [
         costPrice: 470400,
         impactValue: -1881600,
         diffHistory90d: 'Lệch 1 lần (-4 hộp)',
-        reason: 'Xe tải phanh gấp đổ vỡ pallet thùng xe',
+        reason: 'Xe tải phanh gấp đổ vỡ pallet khoang hàng trên xe',
       },
     ],
   },
@@ -2910,7 +2910,7 @@ const DEFAULT_ADJUSTMENTS: StockAdjustment[] = [
       {
         id: 'ev-adj-04',
         title: 'Ẩm chân tường rạn men bề mặt gạch khổ lớn',
-        description: 'Nước mưa ngấm qua khe tường kho K2 làm ẩm thùng carton khiến 5 hộp gạch Catalan nứt rạn.',
+        description: 'Nước mưa ngấm qua khe tường kho K2 làm ẩm hộp carton khiến 5 hộp gạch Catalan nứt rạn.',
         tag: 'Ẩm ướt lưu kho',
       },
     ],
@@ -2997,7 +2997,7 @@ const DEFAULT_ADJUSTMENTS: StockAdjustment[] = [
     accountingAccount: 'Hư hỏng',
     approvedBy: 'Store Owner',
     approvalDate: '25/09/2026',
-    notes: 'Gạch Prime 30x60 đổ thùng khi xe tải lên dốc cầu Chương Dương',
+    notes: 'Gạch Prime 30x60 đổ hộp khi xe tải lên dốc cầu Chương Dương',
     items: [
       {
         id: 'adj-i-8',

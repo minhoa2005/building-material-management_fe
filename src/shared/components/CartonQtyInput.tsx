@@ -1,3 +1,5 @@
+import { usePackagingUnit } from '../hooks/usePackagingUnit';
+import { packagingLabel } from '../lib/packagingLabel';
 import { useEffect, useRef, useState } from 'react';
 import { ExactDecimal } from '../lib/exactDecimal';
 import { formatViQty, isDocumentDecimal, readDocumentDecimal } from '../lib/unitQuantity';
@@ -39,10 +41,10 @@ export function joinCartons(cartons: string, loose: string, perCarton?: number |
 }
 
 /**
- * QĐ-02 shared display: "1.087 Thùng + 20 Viên"; falls back to the base quantity when there is no carton size.
+ * QĐ-02 shared display: "1.087 Hộp + 20 Viên"; falls back to the base quantity when there is no carton size.
  * An empty cartonUnit means the carton unit is unknown: base units only (the default stays for other modules).
  */
-export function formatCartons(qtyBase: string | undefined, perCarton: number | string | undefined, baseUnit: string, cartonUnit = 'Thùng'): string {
+export function formatCartons(qtyBase: string | undefined, perCarton: number | string | undefined, baseUnit: string, cartonUnit = 'Hộp'): string {
   if (qtyBase === undefined || qtyBase === '') return '—';
   const { cartons, loose } = splitCartons(qtyBase, perCarton);
   if (cartons === '' || !cartonUnit) return `${formatViQty(qtyBase)} ${baseUnit}`;
@@ -88,9 +90,11 @@ type CartonQtyFieldProps = Omit<CartonQtyInputProps, 'onChange'> & {
 
 /** Exposes invalid typed parts separately from a cleared quantity. */
 export function CartonQtyField({
-  value, perCarton, baseUnit, cartonUnit = 'Thùng', onChange, disabled, invalid, label, cartonOnly,
+  value, perCarton, baseUnit, cartonUnit: explicitCartonUnit, onChange, disabled, invalid, label, cartonOnly,
   allowFractionalCartons = false, size = 'small', fullWidth = false, documentQuantity, onQuantityBlur, ...aria
 }: CartonQtyFieldProps) {
+  const catalogUnit = usePackagingUnit();
+  const cartonUnit = explicitCartonUnit || packagingLabel(catalogUnit.name);
   const hasCarton = Boolean(cartonSize(perCarton));
   const [parts, setParts] = useState(() => splitCartons(value, perCarton));
   const emitted = useRef(value);

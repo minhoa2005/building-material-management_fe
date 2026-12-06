@@ -70,7 +70,7 @@ export const DEFAULT_DEFECTIVE_GOODS: DefectiveGood[] = [
       {
         id: 'photo-03',
         title: 'Tem lô hàng và nhãn phụ bị rách',
-        description: 'Mã QR và thông tin quy cách trên thùng giấy carton',
+        description: 'Mã QR và thông tin quy cách trên hộp giấy carton',
         url: 'https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?w=800&auto=format&fit=crop&q=80',
         capturedAt: '06/10/2026 10:12',
         capturedBy: 'Nguyễn Văn Hùng',
@@ -289,7 +289,7 @@ export const DEFAULT_DEFECTIVE_GOODS: DefectiveGood[] = [
     photos: [
       {
         id: 'photo-05',
-        title: 'Thùng carton mủn do ẩm ướt và gạch vỡ',
+        title: 'Hộp carton mủn do ẩm ướt và gạch vỡ',
         description: 'Vỡ gãy đôi 8 hộp',
         url: 'https://images.unsplash.com/photo-1590490360182-c33d57733427?w=800&auto=format&fit=crop&q=80',
         capturedAt: '28/09/2026 16:35',
@@ -364,7 +364,7 @@ export const DEFAULT_DEFECTIVE_GOODS: DefectiveGood[] = [
       {
         id: 'photo-06',
         title: 'Nứt vỡ góc cạnh khi bốc dỡ',
-        description: 'Vết nứt trên thùng và cạnh gạch',
+        description: 'Vết nứt trên hộp và cạnh gạch',
         url: 'https://images.unsplash.com/photo-1590490360182-c33d57733427?w=800&auto=format&fit=crop&q=80',
         capturedAt: '08/10/2026 14:35',
         capturedBy: 'Hoàng Văn Nam',

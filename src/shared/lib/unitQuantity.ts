@@ -107,7 +107,7 @@ export function normalizeQuantity(
       enteredQty: cleaned,
       qtyBase: '0',
       error: unit?.isCarton
-        ? 'Số thùng phải là số nguyên'
+        ? 'Số hộp phải là số nguyên'
         : 'Số lượng theo đơn vị gốc phải là số nguyên',
     };
   }
@@ -173,7 +173,7 @@ export function baseToUnitQty(
 }
 
 /**
- * QĐ-02 conversion hint for a base quantity: "14 Thùng + 2 Viên = 58 Viên", "14 Thùng = 56 Viên" or "2 Viên";
+ * QĐ-02 conversion hint for a base quantity: "14 Hộp + 2 Viên = 58 Viên", "14 Hộp = 56 Viên" or "2 Viên";
  * never m² or other units. Same shape as the inspection totals (describeQuantities).
  * `perCarton` (the lot's carton size) wins over the carton unit's factor; `null` means no carton size.
  */
@@ -191,7 +191,7 @@ export function quantityBreakdown(
   const baseLabel = baseUnit?.name || baseUnit?.code || 'Viên';
   const cartonUnit = units.find((u) => u.isCarton);
   const cartonFactor = perCarton === null ? undefined : factor(perCarton) ?? factor(cartonUnit?.basePerUnit);
-  const cartonLabel = cartonUnit?.name || cartonUnit?.code || 'Thùng';
+  const cartonLabel = cartonUnit?.name || cartonUnit?.code || 'Hộp';
 
   const cartons = cartonFactor ? base.divToInt(cartonFactor) : new ExactDecimal(0);
   const loose = cartonFactor ? base.mod(cartonFactor) : base;

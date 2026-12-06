@@ -91,7 +91,7 @@ export function PlanCanvas({
   selectedPallet,
   onPalletSelect,
   onPalletMove,
-  locationCodes,
+  locationCodes, occupiedColumns,
   onSlotResize,
   onZoneResize,
   floorSelected = false,
@@ -139,6 +139,7 @@ export function PlanCanvas({
   onPalletMove?: (selection: PalletSelection, position: Point) => boolean;
   /** Storage location code by id, used to label slots linked to the location catalogue. */
   locationCodes?: ReadonlyMap<string, string>;
+  occupiedColumns?:ReadonlySet<string>;
   onSlotResize?: (zoneId: string, slotId: string, rect: SlotRect) => void;
   /** Zone dragged by one of its handles; slots are already shifted so they stay in place. */
   onZoneResize?: (zone: Zone) => void;
@@ -843,7 +844,7 @@ export function PlanCanvas({
                   <g key={slot.id} data-slot={slot.id}>
                     <polygon
                       points={slotCorners(zone, slot).map((p) => `${p.x},${extentY - p.y}`).join(' ')}
-                      fill={slot.locationId ? SLOT_COLORS.linked : SLOT_COLORS.unlinked}
+                      fill={slot.locationId && occupiedColumns?.has(slot.locationId) ? COLORS.status.warning.text : slot.locationId ? SLOT_COLORS.linked : SLOT_COLORS.unlinked}
                       fillOpacity={0.75}
                       stroke={active ? COLORS.brand.primary : COLORS.text.secondary}
                       strokeWidth={active ? 2 : 1}

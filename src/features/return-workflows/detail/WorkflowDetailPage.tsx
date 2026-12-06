@@ -1,3 +1,4 @@
+import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { SupplierInspectionEditor } from './components/SupplierInspectionEditor';
 import { ReturnInspectionSnapshot } from './components/ReturnInspectionSnapshot';
 import { ReturnDraftEditor } from './components/ReturnDraftEditor';
@@ -25,6 +26,8 @@ import { CustomerInspectionCorrection } from './components/CustomerInspectionCor
 import { ReturnWithdrawAction } from './components/ReturnWithdrawAction';
 
 export function WorkflowDetailPage({ resource, editDraft = false }: { resource: Resource; editDraft?: boolean }) {
+  const {name: packagingName} = usePackagingUnit();
+
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -359,7 +362,7 @@ export function WorkflowDetailPage({ resource, editDraft = false }: { resource: 
           title: resource === 'defects' ? 'Số lượng nghi lỗi' : 'Số lượng đề nghị',
           align: 'right', width: returns ? 128 : undefined,
           render: (_, line: Line) => (
-            <span className="font-medium tabular-nums">{returns ? quantityLabel(line.qtyBase, line) : formatQuantity(line.qtyBase, line.baseUnitSnapshot || 'đơn vị gốc')}</span>
+            <span className="font-medium tabular-nums">{returns ? quantityLabel(line.qtyBase, line, packagingName) : formatQuantity(line.qtyBase, line.baseUnitSnapshot || 'đơn vị gốc')}</span>
           ),
         },
         ...(!returns ? [{ title: 'Lô', render: (_: unknown, line: Line) => lotLabel(line) }] : []),
@@ -367,12 +370,12 @@ export function WorkflowDetailPage({ resource, editDraft = false }: { resource: 
           title: 'NCC đồng ý', align: 'right' as const, width: 108,
           render: (_: unknown, line: Line) => {
             const agreed = line.progress?.agreed ?? line.details?.agreedQty;
-            return agreed == null ? 'Chưa xác minh' : quantityLabel(agreed, line);
+            return agreed == null ? 'Chưa xác minh' : quantityLabel(agreed, line, packagingName);
           },
         }] : []),
         ...(returns ? visibleProgress.map(([key, title]) => ({
           title, align: 'right' as const, width: 122,
-          render: (_: unknown, line: Line) => <span className="tabular-nums">{quantityLabel(line.progress?.[key], line)}</span>,
+          render: (_: unknown, line: Line) => <span className="tabular-nums">{quantityLabel(line.progress?.[key], line, packagingName)}</span>,
         })) : []),
         ...(returns ? [Table.EXPAND_COLUMN] : []),
       ]}
@@ -411,7 +414,7 @@ export function WorkflowDetailPage({ resource, editDraft = false }: { resource: 
               { title: 'Lần kiểm tra', dataIndex: 'inspectionNo', render: (value?: number) => value ? `Lần ${value}` : '—' },
               { title: 'Ngày kiểm tra', dataIndex: 'inspectedAt', render: (value?: string) => formatDate(value, 'Asia/Ho_Chi_Minh') || '—' },
               { title: 'Mã người kiểm tra', dataIndex: 'inspectedBy', render: (value?: string) => value || '—' },
-              { title: 'Số lượng', dataIndex: 'quantityBase', align: 'right', render: (value: string | undefined, row) => formatQuantity(value, doc.lines?.find((l) => l._id === row.returnLineId)?.baseUnitSnapshot ?? 'đơn vị gốc') },
+              { title: 'Số lượng', dataIndex: 'quantityBase', align: 'right', render: (value: string | undefined, row) => quantityLabel(value, doc.lines?.find((l) => l._id === row.returnLineId)) },
               {
                 title: 'Kết quả',
                 render: (_, inspection) => (
@@ -439,7 +442,7 @@ export function WorkflowDetailPage({ resource, editDraft = false }: { resource: 
                 dataIndex: 'itemId',
                 render: (id: string) => doc.lines?.find((l) => l._id === id)?.productNameSnapshot || id,
               },
-              { title: 'Lượng thỏa thuận', dataIndex: 'agreedQtyBase', render: (value: string | undefined, row) => formatQuantity(value, doc.lines?.find((l) => l._id === row.itemId)?.baseUnitSnapshot) },
+              { title: 'Lượng thỏa thuận', dataIndex: 'agreedQtyBase', render: (value: string | undefined, row) => quantityLabel(value, doc.lines?.find((l) => l._id === row.itemId)) },
               { title: 'Phiên bản', dataIndex: 'version' },
               { title: 'Người xác minh', render: (_, row) => row.verifiedByName || '—' },
               { title: 'Ngày xác minh', dataIndex: 'verifiedAt', render: (value: string) => formatDate(value, 'Asia/Ho_Chi_Minh') || '—' },

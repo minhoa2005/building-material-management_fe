@@ -106,7 +106,8 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
   const canCreateLot = useHasPermission("product_lot:create");
   const unitName = useUnitName();
   // shortcut: one carton unit per catalogue (plan decision 6); name labels per line once a second carton unit exists.
-  const PACKAGING_LABELS = packagingLabelsFor(unitName(cartonUnitOf(context, "")) || "Bao bì");
+  const packagingName = unitName(cartonUnitOf(context, "")) || "Bao bì";
+  const PACKAGING_LABELS = packagingLabelsFor(packagingName);
   const PACKAGING_OPTIONS = packagingOptionsFor(PACKAGING_LABELS);
   const isCompactViewport = useIsMobile(1023);
   const [lotDialogKey, setLotDialogKey] = useState<string | null>(null);
@@ -351,6 +352,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
 
         const editSpecParts = formatProductSpecSummary(resolvedSpec, {
           piecesPerCarton: resolvedLotSpec?.piecesPerCarton,
+          packageUnit: packagingName,
           baseUnit: resolvedSpec?.baseUnit || baseUnitOf(line.poLineId),
         });
 
@@ -426,7 +428,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
             onClick={() => setLotDialogKey(inspectionRowKey(line, idx))}
           >
             {batch
-              ? `${batch.manufacturerLot} (${batch.piecesPerCarton}/thùng)`
+              ? `${batch.manufacturerLot} (${batch.piecesPerCarton}/${packagingName.toLocaleLowerCase('vi')})`
               : (line.lotId && line.lotLabelSnapshot) || "Chọn số lô..."}
           </Button>}</FieldError>
         );
@@ -887,7 +889,8 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
           }}
           batches={lotDialogBatches}
           canCreate={canCreateLot}
-          piecesLabel={piecesPerCartonLabel(unitName(baseUnitOf(lotDialogPoLine._id)), unitName(cartonUnitOf(context, "")) || "bao bì")}
+          cartonName={packagingName}
+          piecesLabel={piecesPerCartonLabel(unitName(baseUnitOf(lotDialogPoLine._id)), packagingName)}
           onSelect={(lotId) => {
             const index = lines.findIndex((line, position) => inspectionRowKey(line, position) === lotDialogKey);
             handleLotChange(index, lotId);

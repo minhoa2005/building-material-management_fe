@@ -1,18 +1,20 @@
 import { BranchesOutlined, DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import { Button, Form, Input, Select, Table, Typography } from '@shared/ui';
-import { splitCartons } from '@shared/components';
-import { formatQuantity } from '@shared/lib/format';
-import { baseToUnitQty } from '@shared/lib/unitQuantity';
 import type { LookupFilters, LookupRow } from './api';
 import { RecordPicker } from './RecordPicker';
 import { ReturnQuantityField, ReturnUnitField } from './ReturnQuantityFields';
 import { ReturnRequestProductCell } from './ReturnProductCell';
 import { quantityLabel } from './WorkflowQuantity';
-import { quantityUnits, returnRequestUnits, type customerReturnQuantityLimits } from './quantity';
+import { quantityUnits, type customerReturnQuantityLimits } from './quantity';
 import { required } from './workflow-ui';
 
 export function quantityFromSource(row: LookupRow, quantity: string | undefined) {
-  return quantityLabel(quantity, { ...row, baseUnitSnapshot: row.unit });
+  return quantityLabel(quantity, row);
+}
+
+export function sourceLineQuantity(row: LookupRow, quantity: string | undefined) {
+  return quantityFromSource(row.sourceLots && row.sourceLots.length > 1
+    ? { ...row, baseUnitsPerPackage: undefined, packagingSnapshot: undefined } : row, quantity);
 }
 
 export function lotAllowance(row: LookupRow, lotQty: string) {
@@ -27,30 +29,18 @@ function withLot(row: LookupRow, lotId?: string) {
   const lot = row.sourceLots.find(option => option.lotId === lotId);
   const sourceAvailableQty = row.sourceAvailableQty ?? row.availableQty ?? undefined;
   return { ...row, lotId: lot?.lotId, lotCode: lot?.manufacturerLot, sourceAvailableQty,
+    baseUnitsPerPackage: lot?.baseUnitsPerPackage ?? (row.sourceLots.length === 1 ? row.baseUnitsPerPackage : undefined),
+    packagingSnapshot: row.sourceLots.length === 1 ? row.packagingSnapshot : undefined,
     availableQty: lot ? lotAllowance(row, lot.availableQty) : sourceAvailableQty };
 }
 
 const allowanceBasisLabels = { RECEIVED: 'Khách đã nhận', ISSUE: 'Hạn mức từ phiếu xuất', HISTORICAL: 'Hạn mức đã xác minh' };
 
-function AllowanceFacts({ index, label, row, facts }: { index: number; label: string; row: LookupRow; facts: [string, string | undefined][] }) {
-  const unitCode = Form.useWatch(values => values.lines?.[index]?.enteredUnit);
-  const selectedUnit = returnRequestUnits(row).find(unit => unit.code === unitCode);
-  const baseUnit = row.unit || row.baseUnitSnapshot;
-  const display = (quantity: string | undefined) => {
-    if (quantity != null && selectedUnit?.isCarton) {
-      const { cartons, loose } = splitCartons(quantity, selectedUnit.basePerUnit ?? undefined);
-      if (cartons !== '') return [formatQuantity(cartons, selectedUnit.name), loose !== '0' && formatQuantity(loose, baseUnit)].filter(Boolean).join(' + ');
-    }
-    if (quantity != null && selectedUnit?.areaMm2 != null) {
-      const converted = baseToUnitQty(quantity, selectedUnit);
-      if (converted) return (converted === '0' ? '' : '≈ ') + formatQuantity(converted, selectedUnit.name);
-    }
-    return formatQuantity(quantity, baseUnit);
-  };
+function AllowanceFacts({ label, format, facts }: { label: string; format: (quantity: string | undefined) => string; facts: [string, string | undefined][] }) {
   return <dl aria-label={label} className="mt-2 space-y-1 text-sm text-text-secondary">
     {facts.map(([name, quantity]) => <div key={name} className="flex flex-wrap items-baseline justify-between gap-x-2">
       <dt>{name}</dt>
-      <dd className="m-0 font-medium tabular-nums text-text-main">{display(quantity)}</dd>
+      <dd className="m-0 font-medium tabular-nums text-text-main">{format(quantity)}</dd>
     </div>)}
   </dl>;
 }
@@ -122,7 +112,7 @@ export function InlineReturnItems({ filters, supplier, disabled, selectedLines, 
               <RecordPicker key={balance?._id} kind="sources" title="Dòng nguồn" selectedRow={row} filters={supplier ? supplierFilters(balance) : documentId ? { ...filters, documentId } : filters} disabled={disabled || (supplier && !balance)} compactDocument
                 onSelect={resetSource} onChange={value => { if (!value) resetSource(); }} />
             </Form.Item>
-            {!supplier && row && allowance && <AllowanceFacts index={name} label="Hạn mức dòng chứng từ" row={row} facts={[
+            {!supplier && row && allowance && <AllowanceFacts label="Hạn mức dòng chứng từ" format={quantity => sourceLineQuantity(row, quantity)} facts={[
               [allowanceBasisLabels[allowance.basis], allowance.basisQty],
               ['Đã dùng hạn mức', allowance.claimedQty],
               ['Còn theo dòng', row.sourceAvailableQty ?? row.availableQty ?? undefined],
@@ -136,14 +126,14 @@ export function InlineReturnItems({ filters, supplier, disabled, selectedLines, 
               <Select<string> size={supplier ? undefined : 'small'} aria-label="Lô hàng khách trả" placeholder={row.sourceLots.length ? 'Chọn lô đã xuất' : 'Không có lô đã xuất'} disabled={disabled}
                 labelRender={supplier ? undefined : ({ label }) => row.lotCode || label}
                 options={row.sourceLots.map(lot => ({
-                  value: lot.lotId, label: lot.manufacturerLot + ' · còn ' + quantityFromSource(row, lotAllowance(row, lot.availableQty)),
+                  value: lot.lotId, label: lot.manufacturerLot + ' · còn ' + quantityFromSource(withLot(row, lot.lotId), lotAllowance(row, lot.availableQty)),
                 }))}
                 onChange={lotId => {
                   form.setFieldValue(['lines', name, 'enteredQty'], undefined);
                   onSelect(name, withLot(row, lotId));
                 }} />
             </Form.Item>
-            {!supplier && lot && <AllowanceFacts index={name} label="Hạn mức lô đã chọn" row={row} facts={[
+            {!supplier && lot && <AllowanceFacts label="Hạn mức lô đã chọn" format={quantity => quantityFromSource(row, quantity)} facts={[
               ['Đã xuất theo lô', lot.quantityBase],
               ['Đã dùng hạn mức', lot.claimedQty],
               ['Còn theo lô', lot.availableQty],

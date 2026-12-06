@@ -11,11 +11,11 @@ export const approvedFor = (line: TransferLine, edits: ApprovedQuantities) => ed
 export const lineBaseUnit = (line: TransferLine) =>
   line.baseUnit || (line.baseUnitsPerUnit === '1' && line.enteredUnit) || 'đơn vị gốc';
 
-/** Pieces per pack when the line was requested in packs (e.g. Thùng), otherwise undefined. */
+/** Pieces per pack when the line was requested in packs (e.g. Hộp), otherwise undefined. */
 export const linePackSize = (line: TransferLine) =>
   line.enteredUnit && line.enteredUnit !== line.baseUnit && Number(line.baseUnitsPerUnit) > 1 ? line.baseUnitsPerUnit : undefined;
 
-/** Source free stock in packs (e.g. 31 Thùng), since the approved quantity is entered in packs (01/12/2026). */
+/** Source free stock in packs (e.g. 31 Hộp), since the approved quantity is entered in packs (01/12/2026). */
 export const sourceFreeLabel = (line: TransferLine, freeQtyBase: string) =>
   formatCartons(freeQtyBase, linePackSize(line), lineBaseUnit(line), line.enteredUnit || undefined);
 

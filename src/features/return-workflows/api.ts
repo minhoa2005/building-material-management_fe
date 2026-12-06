@@ -1,7 +1,7 @@
 import { mapDocument, mapOptions, mapTrace } from './mapping';
 import { baseApi } from '@shared/lib';
 export type QuantityProgress = { awaitingArrival?: string; shortClosed?: string; requested: string; inspected?: string; accepted?: string; received?: string; handedBack?: string; handbackAvailable?: string; custodyRemaining?: string; agreed?: string; dispatched?: string; acknowledged?: string; processed?: string; remaining: string; proposable?: string };
-export type Entity = { packagingSnapshot?: { baseUnitsPerPackage?: string }; baseUnitsPerPackage?: string; baseUnitsPerUnit?: string; enteredUnit?: string; wholeBaseUnits?: boolean; lotCode?: string; baseUnitSnapshot?: string; balanceId?: string; locationType?: string; holdingPointId?: string; batchId?: string; qualityStatus?: string; quantityBase?: string; ownerType?: string; ownerId?: string; _id: string; code?: string; name?: string; kind?: string; warehouseId?: string; accountId?: string; locationId?: string; lotId?: string; ownerPartyId?: string; qtyBase?: string; qualityCode?: string; documentNo?: string; documentId?: string; productNameSnapshot?: string; productId?: string; basePerUnit?: string; version?: number; manufacturerLot?: string };
+export type Entity = { packagingSnapshot?: { packageUnit?: string; baseUnitsPerPackage?: string }; baseUnitsPerPackage?: string; baseUnitsPerUnit?: string; enteredUnit?: string; wholeBaseUnits?: boolean; lotCode?: string; baseUnitSnapshot?: string; balanceId?: string; locationType?: string; holdingPointId?: string; batchId?: string; qualityStatus?: string; quantityBase?: string; ownerType?: string; ownerId?: string; _id: string; code?: string; name?: string; kind?: string; warehouseId?: string; accountId?: string; locationId?: string; lotId?: string; ownerPartyId?: string; qtyBase?: string; qualityCode?: string; documentNo?: string; documentId?: string; productNameSnapshot?: string; productId?: string; basePerUnit?: string; version?: number; manufacturerLot?: string };
 export type Line = Entity & { lineNo?: number; inspectionId?: string; productSku?: string; productImageUrl?: string; sourceBinCode?: string; sourcePhysicalQty?: string; destinationLocationId?: string; sources?: { subjectCollection: string; documentId: string; itemId?: string }[]; progress?: QuantityProgress; remainingQtyBase?: string; baseUnitsPerPackage?: string; packageUnit?: string; holderName?: string; qtyBase: string; productId: string; lotId?: string; details?: Record<string, string> };
 export type Evidence = { originalName?: string; _id?: string; id?: string; mediaType: string; uploadedAt?: string };
 export type ReceivableLine = { lineId: string; remainingQtyBase: string; allowedQualities: ('GOOD' | 'DAMAGED' | 'BLOCKED')[]; packagingCondition?: string };
@@ -23,6 +23,8 @@ export type ReturnInspectionRow = {
   returnId: string; returnNo: string; inspectionId?: string; sequence?: number; flow: ReturnInspectionFlow;
   status: ReturnInspectionStatus; warehouseId: string; warehouseCode?: string; warehouseName?: string;
   recordedAt?: string; lineCount: number; editMode?: 'inspect' | 'reassess' | 'supplier';
+  nextAction?: 'OPEN_RECEIPT_DRAFT' | 'OPEN_DISPATCH_DRAFT' | 'REVIEW_REVERSED_RECEIPT' | 'REVIEW_REVERSED_DISPATCH' | 'REPLACE_INSPECTION';
+  postingDraftId?: string;
 };
 export type WorkflowDocument = { evidenceIds?: string[];
   sourceDocuments?: { id: string; documentNo: string; kind: 'PURCHASE' | 'CUSTODY_RECEIPT' }[];
@@ -47,7 +49,7 @@ export type LookupKind = 'customers' | 'suppliers' | 'parties' | 'lots' | 'locat
 export type LookupRow = Entity & { salesOrderId?: string; lockedByStocktake?: boolean; documentKind?: string; sourceKind?: string; referenceNo?: string; customerId?: string; customerName?: string; customerPhone?: string; supplierId?: string; unit?: string; locationCode?: string; productCode?: string; productImageUrl?: string; availableQty?: string | null; sourceAvailableQty?: string; workflowStatus?: string;
   returnAllowance?: { basis: 'RECEIVED' | 'ISSUE' | 'HISTORICAL'; basisQty: string; claimedQty: string };
   warehouseIds?: string[];
-  sourceLots?: { lotId: string; manufacturerLot: string; quantityBase: string; claimedQty?: string; availableQty: string }[];
+  sourceLots?: { lotId: string; manufacturerLot: string; quantityBase: string; baseUnitsPerPackage?: string; claimedQty?: string; availableQty: string }[];
 };
 export type LookupFilters = { salesOrderId?: string; withoutSalesOrder?: 'true'; warehouseId?: string; customerId?: string; supplierId?: string; lotId?: string; balanceId?: string; documentId?: string; purpose?: 'customer-returns' | 'failed-deliveries' | 'supplier-returns' | 'defects' | 'external-references'; sourceKind?: 'RECEIPT' | 'ISSUE' | 'TRANSFER' | 'CUSTOMER_RETURN'; locationKinds?: string };
 export type TraceSection = 'documents' | 'movements' | 'reservations' | 'evidence' | 'history';

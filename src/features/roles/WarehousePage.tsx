@@ -1,3 +1,4 @@
+import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import React, { useState, useMemo } from 'react';
 import {
   AlertOutlined,
@@ -24,6 +25,8 @@ import { CreateBatchModal } from '@features/lots';
 import { MOCK_TILE_PRODUCTS, type TileProduct } from '@features/products';
 
 export const WarehousePage: React.FC = () => {
+  const {name: packagingName} = usePackagingUnit();
+
   // Sync products with localStorage
   const [products, setProducts] = useState<TileProduct[]>(() => {
     try {
@@ -186,7 +189,7 @@ export const WarehousePage: React.FC = () => {
                     </div>
                     {prod.totalBoxes ? (
                       <div className="text-(length:--font-size-sm) text-text-muted">
-                        ~{prod.totalBoxes.toLocaleString('vi-VN')} thùng
+                        ~{prod.totalBoxes.toLocaleString('vi-VN')} {packagingName.toLocaleLowerCase('vi')}
                       </div>
                     ) : null}</div>),
     },

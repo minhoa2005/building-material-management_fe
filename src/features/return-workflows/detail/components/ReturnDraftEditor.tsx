@@ -1,3 +1,4 @@
+import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { SolutionOutlined } from '@ant-design/icons';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Card, Checkbox, Form, Input, Modal, Table } from '@shared/ui';
@@ -17,6 +18,8 @@ type DraftAction = 'edit' | 'submit' | 'cancel';
 export function ReturnDraftEditor({ doc, resource, warehouse, canLinkStocktake, onSaved }: {
   doc: WorkflowDocument; resource: Resource; warehouse: string; canLinkStocktake?: boolean; onSaved: () => void;
 }) {
+  const {name: packagingName} = usePackagingUnit();
+
   const [form] = Form.useForm<DraftForm>();
   const [command, { isLoading }] = useWorkflowCommandMutation();
   const [confirm, setConfirm] = useState<'submit' | 'cancel'>();
@@ -198,9 +201,9 @@ export function ReturnDraftEditor({ doc, resource, warehouse, canLinkStocktake, 
             return <div key={row.lineId} className="border-b border-border-divider py-2">
               <ReturnProductCell line={line} />
               {line.lotCode && <div className="text-xs text-text-secondary">{line.lotCode}</div>}
-              <div>{supplier ? `Tồn vật lý ${quantityLabel(row.physical, line)} · Đang giữ ${quantityLabel(row.reserved, line)}`
-                : `Theo nguồn ${quantityLabel(row.received, line)} · Đã dùng hạn mức ${quantityLabel(row.claimed, line)}`}</div>
-              <div>{`Lần này ${quantityLabel(quantities[index], line)}`}{row.available != null && ` · Còn ${quantityLabel(row.available, line)}`}</div>
+              <div>{supplier ? `Tồn vật lý ${quantityLabel(row.physical, line, packagingName)} · Đang giữ ${quantityLabel(row.reserved, line, packagingName)}`
+                : `Theo nguồn ${quantityLabel(row.received, { baseUnitSnapshot: line.baseUnitSnapshot })} · Đã dùng hạn mức ${quantityLabel(row.claimed, { baseUnitSnapshot: line.baseUnitSnapshot })}`}</div>
+              <div>{`Lần này ${quantityLabel(quantities[index], line, packagingName)}`}{row.available != null && ` · Còn ${quantityLabel(row.available, line, packagingName)}`}</div>
             </div>;
           })}
           {hasOverage && <Alert type="warning" showIcon message="Lượng nhập vượt mức hiện tại. Quay lại và sửa dòng tương ứng." />}

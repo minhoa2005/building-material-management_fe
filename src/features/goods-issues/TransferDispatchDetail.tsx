@@ -1,3 +1,4 @@
+import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { useState } from 'react';
 import { CheckCircleOutlined, CloseCircleOutlined, EditOutlined, ExportOutlined, ReloadOutlined } from '@ant-design/icons';
 import { Alert, Button, Table, DetailPageSkeleton, type ColumnsType } from '@shared/ui';
@@ -21,7 +22,7 @@ type DispatchDetail = {
 };
 
 // Same pack display as the transfer screens: cartons on top, pieces underneath.
-const asLine = (item: DispatchItem) => ({ enteredUnit: 'Thùng', baseUnit: item.baseUnitSnapshot, baseUnitsPerUnit: item.piecesPerCarton }) as TransferLine;
+const asLine = (item: DispatchItem, packagingName:string) => ({ enteredUnit: packagingName, baseUnit: item.baseUnitSnapshot, baseUnitsPerUnit: item.piecesPerCarton }) as TransferLine;
 const dateTime = (value?: string) => value ? new Date(value).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) : '—';
 const packSize = (item: DispatchItem) => Number(item.piecesPerCarton) > 1 ? item.piecesPerCarton : undefined;
 
@@ -30,6 +31,8 @@ const packSize = (item: DispatchItem) => Number(item.piecesPerCarton) > 1 ? item
  * change the quantity per line in cartons or cancel it; the server keeps the approval cap and stock reservations.
  */
 export function TransferDispatchDetail({ id }: { id: string }) {
+  const {name: packagingName} = usePackagingUnit();
+
   const query = useDispatchReceiptSourceQuery(id);
   const canDispatch = useHasPermission('stock_transfer:dispatch');
   const [update, updateState] = useUpdateDraftDispatchMutation();
@@ -84,7 +87,7 @@ export function TransferDispatchDetail({ id }: { id: string }) {
       ? <div className="flex justify-end"><CartonQtyInput cartonOnly value={quantities[item._id] ?? ''} perCarton={packSize(item)} baseUnit={item.baseUnitSnapshot || 'đơn vị gốc'}
           label={`Số lượng xuất ${item.productNameSnapshot ?? ''} tại ${item.sourceLocationCode ?? ''}`} disabled={locked}
           onChange={value => setQuantities(current => ({ ...current, [item._id]: value }))} /></div>
-      : stackedQuantity(item.qtyBase, asLine(item), 'tabular-nums text-text-main') },
+      : stackedQuantity(item.qtyBase, asLine(item, packagingName), 'tabular-nums text-text-main', undefined, packagingName) },
   ];
   return (
     <PageContainer>
@@ -120,7 +123,7 @@ export function TransferDispatchDetail({ id }: { id: string }) {
         </dl>
         <div className="mt-5 border-t border-border-divider pt-5">
           <h3 className="m-0 mb-3 text-sm font-semibold text-text-main">Hàng hóa xuất</h3>
-          {editing && <p className="m-0 mb-3 text-sm text-text-secondary">Nhập số thùng muốn xuất cho từng ô. Để 0 nếu không lấy ở ô đó nữa; tổng không vượt lượng được duyệt và tồn của ô.</p>}
+          {editing && <p className="m-0 mb-3 text-sm text-text-secondary">Nhập số {packagingName.toLocaleLowerCase('vi')} muốn xuất cho từng ô. Để 0 nếu không lấy ở ô đó nữa; tổng không vượt lượng được duyệt và tồn của ô.</p>}
           <Table<DispatchItem> rowKey="_id" columns={columns} dataSource={items} pagination={false} scroll={{ x: 'max-content' }}
             locale={{ emptyText: <EmptyState variant="simple" description="Không có dòng hàng." /> }} />
           {editing && (

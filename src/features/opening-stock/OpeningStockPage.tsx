@@ -390,6 +390,7 @@ function OpeningNew() {
         },
       },
       { key: 'warehouseCode', title: openingColumns.warehouseCode, width: 110 },
+      ...(['loadLengthMm','loadWidthMm','loadHeightMm'] as const).map(key=>({key,title:openingColumns[key],width:145,input:'number' as const})),
       {
         key: 'enteredQty',
         title: openingColumns.enteredQty,
@@ -747,10 +748,9 @@ function OpeningDetail({ id }: { id: string }) {
   const execute = async () => {
     if (!document || !action) return;
     try {
-      await command.run('/' + encodeURIComponent(id) + '/' + action, {
-        expectedVersion: document.version,
-        reason,
-      });
+      const path = '/' + encodeURIComponent(id) + '/' + action;
+      const body = {expectedVersion: document.version, reason};
+      await command.run(path, body);
       setAction(undefined);
       setReason('');
     } catch (err) {

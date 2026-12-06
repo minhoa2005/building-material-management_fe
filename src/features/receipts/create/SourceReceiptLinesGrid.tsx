@@ -1,3 +1,4 @@
+import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { FieldError } from '@shared/components/FieldError';
 import { useUnitName } from '@shared/lib/useUnitName';
 import { CartonQtyField } from '@shared/components/CartonQtyInput';
@@ -28,9 +29,10 @@ export function SourceReceiptLinesGrid({ kind, rows, entries, onChange, location
 }) {
   const isMobile = useIsMobile();
   const unitName = useUnitName();
-  // Codes shown by catalogue names. Rows without a packageUnit (e.g. transfers) keep formatCartons' own default.
+  const { name: packagingName } = usePackagingUnit();
   const baseName = (row: EligibleLine) => unitName(row.unit);
-  const cartonName = (row: EligibleLine) => (row.packageUnit ? unitName(row.packageUnit) : undefined);
+  const cartonName = (row: EligibleLine) => unitName(row.packageUnit) || (kind === 'CUSTOMER_RETURN' ? '' : packagingName);
+
   const entry = (row: EligibleLine) => entries[row.id] ?? initialEntry(row, kind === 'CUSTOMER_RETURN');
   const columns: ColumnsType<EligibleLine> = [
     { title: 'Mặt hàng', render: (_, row) => kind === 'CUSTOMER_RETURN'
@@ -41,10 +43,10 @@ export function SourceReceiptLinesGrid({ kind, rows, entries, onChange, location
     { title: 'Còn được nhập', align: 'right', render: (_, row) => <span className="tabular-nums">{formatCartons(row.variants.find(v => v.quality === entry(row).quality)?.remaining, row.perPackage, baseName(row), cartonName(row))}</span> },
     { title: 'SL nhận', align: 'right', render: (_, row) =>
       <div className="space-y-1">
-        <FieldError error={errors?.[row.id]?.quantity} compact>{(aria) => <CartonQtyField {...aria} label={`SL nhận ${row.productName}`} perCarton={row.perPackage} baseUnit={baseName(row) || '(thiếu ĐVT)'} cartonUnit={cartonName(row)} disabled={disabled}
+        <FieldError error={errors?.[row.id]?.quantity} compact>{(aria) => <CartonQtyField {...aria} label={`SL nhận ${row.productName}`} perCarton={cartonName(row) ? row.perPackage : undefined} baseUnit={baseName(row) || '(thiếu ĐVT)'} cartonUnit={cartonName(row)} disabled={disabled}
           documentQuantity={{ whole: row.whole }} onQuantityBlur={() => onQuantityBlur(row.id)} value={entry(row).quantity} onChange={(quantity, invalidQuantity) => onChange(row.id, { ...entry(row), quantity, invalidQuantity })} />}</FieldError>
         {kind === 'CUSTOMER_RETURN' && row.perPackage && row.unit && cartonName(row) && <div className="text-sm text-text-secondary">
-          1 {cartonName(row)!.toLocaleLowerCase('vi-VN')} = {row.perPackage} {baseName(row).toLocaleLowerCase('vi-VN')}
+          1 {cartonName(row).toLocaleLowerCase('vi-VN')} = {row.perPackage} {baseName(row).toLocaleLowerCase('vi-VN')}
         </div>}
       </div> },
     ...(kind === 'TRANSFER' ? [] : [{ title: 'Chất lượng', render: (_: unknown, row: EligibleLine) =>
@@ -102,11 +104,11 @@ export function SourceReceiptLinesGrid({ kind, rows, entries, onChange, location
               </dl>
               <div>
                 <div className="mb-1 text-(length:--font-size-sm) font-medium text-text-secondary">SL nhận</div>
-                <FieldError error={errors?.[row.id]?.quantity}>{(aria) => <CartonQtyField {...aria} label={`SL nhận ${row.productName}`} perCarton={row.perPackage} baseUnit={baseName(row) || '(thiếu ĐVT)'} cartonUnit={cartonName(row)} disabled={disabled}
+                <FieldError error={errors?.[row.id]?.quantity}>{(aria) => <CartonQtyField {...aria} label={`SL nhận ${row.productName}`} perCarton={cartonName(row) ? row.perPackage : undefined} baseUnit={baseName(row) || '(thiếu ĐVT)'} cartonUnit={cartonName(row)} disabled={disabled}
                   size="middle" fullWidth documentQuantity={{ whole: row.whole }} onQuantityBlur={() => onQuantityBlur(row.id)} value={current.quantity} onChange={(quantity, invalidQuantity) => onChange(row.id, { ...current, quantity, invalidQuantity })} />}</FieldError>
                 {kind === 'CUSTOMER_RETURN' && row.perPackage && row.unit && cartonName(row) && (
                   <div className="mt-1 text-(length:--font-size-sm) text-text-secondary">
-                    1 {cartonName(row)!.toLocaleLowerCase('vi-VN')} = {row.perPackage} {baseName(row).toLocaleLowerCase('vi-VN')}
+                    1 {cartonName(row).toLocaleLowerCase('vi-VN')} = {row.perPackage} {baseName(row).toLocaleLowerCase('vi-VN')}
                   </div>
                 )}
               </div>

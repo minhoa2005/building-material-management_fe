@@ -3,8 +3,6 @@ import { useId, useState } from 'react';
 import { CopyOutlined, DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import { Alert,Button,Select } from '@shared/ui';
 import { useCurrentRole, useHasPermission } from '@shared/hooks';
-import { arrangementSize } from './layout-geometry';
-import { PalletsEditor } from './PalletsEditor';
 import { freeSpotForCopy } from './slot-resize';
 import { nextSlotName, takenSlotNames } from './drawing-slots';
 import type { Layout,Zone,Slot,PalletPlan } from './types';
@@ -85,7 +83,7 @@ function ZoneForm({layout,initial,drawn,onSave,onCancel,onFunction,onAddFunction
     </fieldset>
   </form>;
 }
-function SlotsEditor({selected,setSelected,zone,locations,editable,onSave,onCreateLocation,drawn,onConsume,warehouseLimit,presetLocationId,taken}:{taken:ReadonlySet<string>;selected:string;setSelected:(id:string)=>void;warehouseLimit:number;zone:Zone;locations:LocationChoice[];editable:boolean;drawn:DrawnRect|null;onConsume:()=>void;onSave:(zone:Zone)=>boolean;onCreateLocation?:(zone:Zone,slotId:string)=>void;presetLocationId?:string}){
+function SlotsEditor({selected,setSelected,zone,locations,editable,onSave,onCreateLocation,drawn,onConsume,presetLocationId,taken}:{taken:ReadonlySet<string>;selected:string;setSelected:(id:string)=>void;warehouseLimit:number;zone:Zone;locations:LocationChoice[];editable:boolean;drawn:DrawnRect|null;onConsume:()=>void;onSave:(zone:Zone)=>boolean;onCreateLocation?:(zone:Zone,slotId:string)=>void;presetLocationId?:string}){
   // A copy of the selected slot's size, waiting in the new-slot form for its own name.
   const [copy,setCopy]=useState<{from:Slot;rect:DrawnRect;fits:boolean}|null>(null);
   const initial=drawn||copy?undefined:zone.slots.find(slot=>slot.id===selected);
@@ -113,16 +111,12 @@ function SlotsEditor({selected,setSelected,zone,locations,editable,onSave,onCrea
     <SlotForm key={drawn?JSON.stringify(drawn):copy?'copy:'+JSON.stringify(copy):JSON.stringify(initial)??'new'} defaultName={nextSlotName(zone,taken)} presetLocationId={presetLocationId} initial={initial} drawn={drawn??copy?.rect??null} plan={copy?.from.palletPlan} zone={zone} locations={locations} readOnly={!editable}
       onSave={slot=>{if(onSave(withSlot(slot)))pick(slot.id);}}
       onCreateLocation={onCreateLocation&&(slot=>onCreateLocation(withSlot(slot),slot.id))}/>
-    {initial&&<details className="design-disclosure"><summary>Pallet trong ô ({initial.pallets?.length??0})</summary>
-      <PalletsEditor key={initial.id} limit={zone.maxHeight??warehouseLimit} slot={initial} editable={editable} onSave={slot=>onSave({...zone,slots:zone.slots.map(s=>s.id===slot.id?slot:s)})}/></details>}
     {editable&&initial&&<Button variant="danger-outline" leftIcon={<DeleteOutlined aria-hidden/>} onClick={()=>{if(window.confirm(`Xóa ô ${initial.name} khỏi bản thiết kế?`)&&onSave({...zone,slots:zone.slots.filter(s=>s.id!==initial.id)}))setSelected('new');}}>Xóa ô</Button>}
   </section>;
 }
 const SLOT_FIELDS={x:'X trong khu (m)',y:'Y trong khu (m)',width:'Rộng ô (m)',length:'Dài ô (m)'} as const;
-const PLAN_FIELDS={rows:'Số hàng',columns:'Số cột',palletWidth:'Rộng pallet (m)',palletLength:'Dài pallet (m)',gap:'Hở giữa pallet (m)',margin:'Cách mép ô (m)'} as const;
 function SlotForm({initial,locations,readOnly,onSave,onCreateLocation,drawn,presetLocationId,defaultName,plan:copiedPlan}:{plan?:PalletPlan;defaultName:string;initial?:Slot;zone:Zone;locations:LocationChoice[];readOnly:boolean;drawn:DrawnRect|null;onSave:(slot:Slot)=>void;onCreateLocation?:(slot:Slot)=>void;presetLocationId?:string}){
   const [slot,setSlot]=useState<Slot>(initial??{id:crypto.randomUUID(),name:defaultName,x:drawn?.x??0,y:drawn?.y??0,width:drawn?.width??1.1,length:drawn?.length??1.3,...(copiedPlan&&{palletPlan:copiedPlan}),...(presetLocationId&&{locationId:presetLocationId})});
-  const [plan,setPlan]=useState<PalletPlan>(initial?.palletPlan??copiedPlan??{rows:1,columns:1,palletWidth:1,palletLength:1.2,gap:0.1,margin:0.05});
   const locationFieldId=useId();
   const hasActiveLocations=locations.some(location=>location.isActive);
   const locationOptions=locations.filter(location=>location.isActive||location.id===initial?.locationId).map(location=>({
@@ -145,7 +139,6 @@ function SlotForm({initial,locations,readOnly,onSave,onCreateLocation,drawn,pres
     <div className="design-grid-2">{(['width','length','x','y'] as const).map(key=><label key={key}>{SLOT_FIELDS[key]}<input type="number" required min={key==='x'||key==='y'?0:0.01} max="1000" step="any" value={slot[key]} onChange={e=>setSlot({...slot,[key]:Number(e.target.value)})}/></label>)}</div>
     {!slot.locationId&&<p className="design-note">Ô mới chưa gán sẽ tự thành vị trí mã <strong>{slot.name.trim()||'(tên ô)'}</strong> khi lưu bản nháp; loại vị trí theo chức năng khu vực.</p>}
     <p className="design-note">Tọa độ tính từ góc gốc của khu vực. Khi lưu, rộng và dài được đồng bộ sang kích thước sử dụng của vị trí.</p>
-    <details className="design-disclosure"><summary>Tính kích thước theo pallet</summary><div className="design-grid-2">{(['rows','columns','palletWidth','palletLength','gap','margin'] as const).map(key=><label key={key}>{PLAN_FIELDS[key]}<input type="number" min={key==='rows'||key==='columns'?1:0} max={key==='rows'||key==='columns'?100:1000} step={key==='rows'||key==='columns'?1:0.05} value={plan[key]} onChange={e=>setPlan({...plan,[key]:Number(e.target.value)})}/></label>)}</div><Button variant="outline" onClick={()=>{if(plan.rows>=1&&plan.columns>=1&&plan.palletWidth>0&&plan.palletLength>0&&plan.gap>=0&&plan.margin>=0)setSlot({...slot,...arrangementSize(plan),palletPlan:plan});}}>Tính kích thước ô</Button></details>
     {!readOnly&&<div className="warehouse3d-actions">
       <Button htmlType="submit">{initial?'Cập nhật ô':'Thêm ô'}</Button>
       {onCreateLocation&&!slot.locationId&&<Button variant="outline" title="Lưu bản nháp, tạo vị trí mã theo tên ô và gán ngay" onClick={event=>{

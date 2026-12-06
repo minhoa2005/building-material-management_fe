@@ -1,3 +1,4 @@
+import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { ExcelExportButton } from '@shared/components/ExcelExportButton';
 import React, { useState } from 'react';
 import {
@@ -21,6 +22,8 @@ import type { Uom } from '../types';
 import { formatDateTimeVi } from '@shared/lib/format';
 
 export const UomsListPage: React.FC = () => {
+  const {name: packagingName} = usePackagingUnit();
+
   const canRead = useHasPermission('uom:read');
   const canCreate = useHasPermission('uom:create');
   const canUpdate = useHasPermission('uom:update');
@@ -156,7 +159,7 @@ export const UomsListPage: React.FC = () => {
           <h1 className="text-xl font-bold text-text-main">Đơn vị tính</h1>
       <ExcelExportButton url="/uoms" title="Đơn vị tính" params={{ limit, isActive: statusFilter === "all" ? undefined : statusFilter }} filterRows={rows => rows.filter(r => !effectiveSearchTerm || [r.code, r.name].some(v => String(v || "").toLowerCase().includes(effectiveSearchTerm.toLowerCase())))} disabled={isFetching || !!error} />
           <p className="text-sm text-text-secondary">
-            Quản lý các đơn vị dùng khi nhập, xuất và kiểm hàng (Viên, Thùng, m²...).
+            Quản lý các đơn vị dùng khi nhập, xuất và kiểm hàng (Viên, {packagingName}, m²...).
           </p>
         </div>
         <div className="flex items-center gap-2">
