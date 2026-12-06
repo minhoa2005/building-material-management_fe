@@ -1,4 +1,5 @@
 import { exactOrZero } from '@shared/lib/exactDecimal';
+import { cartonLabel, useUnitName } from '@shared/lib/useUnitName';
 import { formatCartons } from '@shared/components/CartonQtyInput';
 import React from 'react';
 import { Card, EmptyState, Table, TableSkeleton, Tag } from '@shared/ui';
@@ -21,6 +22,9 @@ interface DisplayLine {
   sku: string | null;
   productSpec: ProductSpecInfo | null;
   packagingSnapshot: { packageUnit?: string | null; baseUnitsPerPackage?: string | null } | null;
+  /** Carton unit code of the newest lot in use, when the line has no snapshot. */
+  fallbackPackageUnit?: string | null;
+  /** Base unit code; shown by its catalogue name. */
   uom: string;
   enteredUnit: string | null;
   note: string | null;
@@ -44,6 +48,7 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
   isLoading,
 }) => {
   const isMobile = useIsMobile();
+  const unitName = useUnitName();
   const role = useCurrentRole().toLowerCase();
   const currency = order.currency || 'VND';
   const canSeeFinancials = role === 'owner' || role === 'accountant';
@@ -69,8 +74,8 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
           `Dòng ${idx + 1}`;
         const uom =
           (snapshot?.baseUnitSnapshot as string) ||
-          line?.baseUom?.name ||
           line?.baseUom?.code ||
+          line?.baseUom?.name ||
           '—';
         const enteredUnit =
           (snapshot?.enteredUnit as string | undefined) ?? line?.enteredUnit ?? null;
@@ -99,6 +104,7 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
           sku,
           productSpec: spec,
           packagingSnapshot: snapshot?.packagingSnapshot ?? line?.packagingSnapshot ?? null,
+          fallbackPackageUnit: line?.fallbackPackageUnit ?? null,
           uom,
           enteredUnit,
           note: (snapshot?.note as string | null | undefined) ?? line?.note ?? null,
@@ -131,7 +137,8 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
         sku,
         productSpec: line.productSpec ?? null,
         packagingSnapshot: line.packagingSnapshot ?? null,
-        uom: line.baseUom?.name ?? line.baseUom?.code ?? '—',
+        fallbackPackageUnit: line.fallbackPackageUnit ?? null,
+        uom: line.baseUom?.code ?? line.baseUom?.name ?? '—',
         enteredUnit: line.enteredUnit ?? null,
         note: line.note ?? null,
         priceUnit: line.priceUnit ?? null,
@@ -155,8 +162,9 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
 
   const totalOrderAmount = showFinancials ? sumDecimalValues(lines.map((r) => r.lineAmount)) : '0';
 
-  // QĐ-02: every quantity reads "X Thùng + Y Viên"; without a carton size it stays in the base unit.
-  const qty = (val: string, r: DisplayLine) => formatCartons(val, r.perCarton, r.uom !== '—' ? r.uom : '');
+  // QĐ-02: every quantity reads "X Hộp + Y Viên" by catalogue names; without a carton size or name it stays in the base unit.
+  const qty = (val: string, r: DisplayLine) =>
+    formatCartons(val, r.perCarton, r.uom !== '—' ? unitName(r.uom) : '', cartonLabel(r, unitName) ?? '');
 
   const renderStatusTag = (r: DisplayLine) => {
     if (r.quantityState === 'INCOMPLETE') {
@@ -188,7 +196,7 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
           name={r.productName}
           productSpec={r.productSpec}
           packagingSnapshot={r.packagingSnapshot}
-          baseUnit={r.uom !== '—' ? r.uom : r.productSpec?.baseUnit}
+          baseUnit={unitName(r.uom !== '—' ? r.uom : r.productSpec?.baseUnit)}
           note={r.note}
         />
       ),
@@ -198,7 +206,7 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
       dataIndex: 'uom',
       key: 'uom',
       width: 90,
-      render: (uom) => <span className="text-text-secondary text-(length:--font-size-sm)">{uom}</span>,
+      render: (uom: string) => <span className="text-text-secondary text-(length:--font-size-sm)">{uom === '—' ? uom : unitName(uom)}</span>,
     },
     {
       title: 'Đã đặt',
@@ -282,7 +290,7 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
                 {r.unitPurchasePrice != null && (
                   <div className="text-(length:--font-size-sm) text-text-secondary tabular-nums">
                     ĐG: {formatCurrency(r.unitPurchasePrice, currency)}
-                    {r.priceUnit ? ` / ${r.priceUnit}` : ''}
+                    {r.priceUnit ? ` / ${unitName(r.priceUnit)}` : ''}
                   </div>
                 )}
               </div>
@@ -331,7 +339,7 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
                         name={r.productName}
                         productSpec={r.productSpec}
                         packagingSnapshot={r.packagingSnapshot}
-                        baseUnit={r.uom !== '—' ? r.uom : r.productSpec?.baseUnit}
+                        baseUnit={unitName(r.uom !== '—' ? r.uom : r.productSpec?.baseUnit)}
                         note={r.note}
                       />
                     </div>
@@ -374,7 +382,7 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
                     <div className="flex flex-wrap items-baseline justify-between gap-2 border-t border-border-divider pt-2 text-(length:--font-size-sm) tabular-nums">
                       <span className="text-text-secondary">
                         {r.unitPurchasePrice != null
-                          ? `ĐG: ${formatCurrency(r.unitPurchasePrice, currency)}${r.priceUnit ? ` / ${r.priceUnit}` : ''}`
+                          ? `ĐG: ${formatCurrency(r.unitPurchasePrice, currency)}${r.priceUnit ? ` / ${unitName(r.priceUnit)}` : ''}`
                           : 'Thành tiền'}
                       </span>
                       <span className="font-semibold text-text-main text-(length:--font-size-md)">

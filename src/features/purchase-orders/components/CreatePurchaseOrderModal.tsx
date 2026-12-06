@@ -1,4 +1,5 @@
 import { commandConflict } from "@shared/lib/commandReceipt";
+import { cartonLabel, useUnitName } from '@shared/lib/useUnitName';
 import { formatViQty } from '@shared/lib/unitQuantity';
 import { ExactDecimal, exactOrZero } from '@shared/lib/exactDecimal';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -86,8 +87,10 @@ export interface LineRowState {
   sourceFactor: string;
   sourceRoundArea: boolean;
   sourceIsCarton: boolean;
-  /** QĐ-02: carton size of the RR line (lot, snapshot, else newest lot in use) for the "= X Thùng + Y Viên" note. */
+  /** QĐ-02: carton size of the RR line (lot, snapshot, else newest lot in use) for the "= X Hộp + Y Viên" note. */
   cartonSize?: string | number;
+  /** Catalogue name of that carton unit; empty keeps the note in base units. */
+  cartonUnit?: string;
   baseUomCode?: string | null;
   baseUomName?: string | null;
   wholeBaseUnits?: boolean;
@@ -183,14 +186,16 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
   // Mutation to create Purchase Order
   const [createPurchaseOrder, { isLoading: isSubmitting }] = useCreatePurchaseOrderMutation();
   const unitOptions = useGetReplenishmentOptionsQuery({ mode: 'FILTER', includePriceUnits: true }, { skip: !activeReplenishment });
+  const unitName = useUnitName();
 
   // Update allowances from fresh RR data while keeping typed values for the same request.
   const linksSignature = (activeReplenishment?.purchaseLineLinks ?? [])
     .map((link) => `${link.id}:${link.linkedQtyBase}`)
     .sort()
     .join('|');
+  // The catalogue name of the first base unit is part of the key so rows pick up unit names once the catalogue loads; typed values are kept.
   const sourceKey = activeReplenishment
-    ? `${activeReplenishment.id}:${activeReplenishment.version}:${linksSignature}`
+    ? `${activeReplenishment.id}:${activeReplenishment.version}:${linksSignature}:${unitName(activeReplenishment.lines?.[0]?.baseUom?.code)}`
     : "";
   const [previousSource, setPreviousSource] = useState("");
   if (previousSource !== sourceKey) {
@@ -226,10 +231,7 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
         );
         const { exact, packaged } = maxEnteredQty(remainingBase, factor, roundArea, isCarton);
         const prefillQty = isCarton ? packaged : exact;
-        const uomName = formatUomLabel(
-          line.enteredUom?.name || line.enteredUom?.code ? line.enteredUom : line.baseUom,
-          'Đơn vị',
-        );
+        const uomName = unitName(uomCode) || 'Đơn vị';
 
         return {
           rowKey: `${line.id}__1`,
@@ -249,7 +251,8 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
           sourceIsCarton: isCarton,
           cartonSize: line.lot?.piecesPerCarton ?? line.packagingSnapshot?.baseUnitsPerPackage ?? line.fallbackPiecesPerCarton ?? undefined,
           baseUomCode: line.baseUom?.code,
-          baseUomName: formatUomLabel(line.baseUom),
+          cartonUnit: cartonLabel(line, unitName),
+          baseUomName: unitName(line.baseUom?.code),
           wholeBaseUnits: line.product?.wholeBaseUnits,
           approvedQtyBase: approvedBase,
           linkedQtyBase: linkedBase,
@@ -645,7 +648,7 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
                 : quantityLimitText(limit, row.uomName)}
             </div>}
             {!qtyError && row.uomCode !== row.baseUomCode && (() => {
-              const note = orderedBaseNote(row.enteredQty, row.factor, row.roundArea, row.remainingQtyBase, row.baseUomName || row.baseUomCode || '', row.isCarton ? row.factor : row.cartonSize);
+              const note = orderedBaseNote(row.enteredQty, row.factor, row.roundArea, row.remainingQtyBase, row.baseUomName || row.baseUomCode || '', row.isCarton ? row.factor : row.cartonSize, row.isCarton ? row.uomName : row.cartonUnit);
               return note && <div className="mt-0.5 text-(length:--font-size-sm) text-status-info tabular-nums text-right leading-normal">{note}</div>;
             })()}
           </div>

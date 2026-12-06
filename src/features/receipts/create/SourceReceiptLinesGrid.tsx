@@ -1,4 +1,5 @@
 import { FieldError } from '@shared/components/FieldError';
+import { useUnitName } from '@shared/lib/useUnitName';
 import { CartonQtyField } from '@shared/components/CartonQtyInput';
 import { Input, Select, Table } from '@shared/ui';
 import { useIsMobile } from '@shared/hooks';
@@ -26,20 +27,24 @@ export function SourceReceiptLinesGrid({ kind, rows, entries, onChange, location
   locations: WarehouseLocationOption[]; disabled: boolean; errors?: Record<string, SourceLineErrors>;
 }) {
   const isMobile = useIsMobile();
+  const unitName = useUnitName();
+  // Codes shown by catalogue names. Rows without a packageUnit (e.g. transfers) keep formatCartons' own default.
+  const baseName = (row: EligibleLine) => unitName(row.unit);
+  const cartonName = (row: EligibleLine) => (row.packageUnit ? unitName(row.packageUnit) : undefined);
   const entry = (row: EligibleLine) => entries[row.id] ?? initialEntry(row, kind === 'CUSTOMER_RETURN');
   const columns: ColumnsType<EligibleLine> = [
     { title: 'Mặt hàng', render: (_, row) => kind === 'CUSTOMER_RETURN'
       ? <ProductSpecificationCell sku={row.productSku} name={row.productName} productImageUrl={row.productImageUrl} showThumbnail />
       : row.productName, width: kind === 'CUSTOMER_RETURN' ? 240 : undefined },
     { title: 'Số lô', dataIndex: 'lot', width: kind === 'CUSTOMER_RETURN' ? 115 : undefined },
-    { title: 'Đơn vị cơ bản', render: (_, row) => row.unit || '—' },
-    { title: 'Còn được nhập', align: 'right', render: (_, row) => <span className="tabular-nums">{formatCartons(row.variants.find(v => v.quality === entry(row).quality)?.remaining, row.perPackage, row.unit ?? 'Viên')}</span> },
+    { title: 'Đơn vị cơ bản', render: (_, row) => baseName(row) || '—' },
+    { title: 'Còn được nhập', align: 'right', render: (_, row) => <span className="tabular-nums">{formatCartons(row.variants.find(v => v.quality === entry(row).quality)?.remaining, row.perPackage, baseName(row), cartonName(row))}</span> },
     { title: 'SL nhận', align: 'right', render: (_, row) =>
       <div className="space-y-1">
-        <FieldError error={errors?.[row.id]?.quantity} compact>{(aria) => <CartonQtyField {...aria} label={`SL nhận ${row.productName}`} perCarton={row.perPackage} baseUnit={row.unit ?? '(thiếu ĐVT)'} disabled={disabled}
+        <FieldError error={errors?.[row.id]?.quantity} compact>{(aria) => <CartonQtyField {...aria} label={`SL nhận ${row.productName}`} perCarton={row.perPackage} baseUnit={baseName(row) || '(thiếu ĐVT)'} cartonUnit={cartonName(row)} disabled={disabled}
           documentQuantity={{ whole: row.whole }} onQuantityBlur={() => onQuantityBlur(row.id)} value={entry(row).quantity} onChange={(quantity, invalidQuantity) => onChange(row.id, { ...entry(row), quantity, invalidQuantity })} />}</FieldError>
-        {kind === 'CUSTOMER_RETURN' && row.perPackage && row.unit && <div className="text-sm text-text-secondary">
-          1 thùng = {row.perPackage} {row.unit.toLocaleLowerCase('vi-VN')}
+        {kind === 'CUSTOMER_RETURN' && row.perPackage && row.unit && cartonName(row) && <div className="text-sm text-text-secondary">
+          1 {cartonName(row)!.toLocaleLowerCase('vi-VN')} = {row.perPackage} {baseName(row).toLocaleLowerCase('vi-VN')}
         </div>}
       </div> },
     ...(kind === 'TRANSFER' ? [] : [{ title: 'Chất lượng', render: (_: unknown, row: EligibleLine) =>
@@ -91,17 +96,17 @@ export function SourceReceiptLinesGrid({ kind, rows, entries, onChange, location
                 <div className="text-right">
                   <dt className="text-text-secondary">Còn được nhập</dt>
                   <dd className="m-0 font-semibold tabular-nums text-brand">
-                    {formatCartons(remaining, row.perPackage, row.unit ?? 'Viên')}
+                    {formatCartons(remaining, row.perPackage, baseName(row), cartonName(row))}
                   </dd>
                 </div>
               </dl>
               <div>
                 <div className="mb-1 text-(length:--font-size-sm) font-medium text-text-secondary">SL nhận</div>
-                <FieldError error={errors?.[row.id]?.quantity}>{(aria) => <CartonQtyField {...aria} label={`SL nhận ${row.productName}`} perCarton={row.perPackage} baseUnit={row.unit ?? '(thiếu ĐVT)'} disabled={disabled}
+                <FieldError error={errors?.[row.id]?.quantity}>{(aria) => <CartonQtyField {...aria} label={`SL nhận ${row.productName}`} perCarton={row.perPackage} baseUnit={baseName(row) || '(thiếu ĐVT)'} cartonUnit={cartonName(row)} disabled={disabled}
                   size="middle" fullWidth documentQuantity={{ whole: row.whole }} onQuantityBlur={() => onQuantityBlur(row.id)} value={current.quantity} onChange={(quantity, invalidQuantity) => onChange(row.id, { ...current, quantity, invalidQuantity })} />}</FieldError>
-                {kind === 'CUSTOMER_RETURN' && row.perPackage && row.unit && (
+                {kind === 'CUSTOMER_RETURN' && row.perPackage && row.unit && cartonName(row) && (
                   <div className="mt-1 text-(length:--font-size-sm) text-text-secondary">
-                    1 thùng = {row.perPackage} {row.unit.toLocaleLowerCase('vi-VN')}
+                    1 {cartonName(row)!.toLocaleLowerCase('vi-VN')} = {row.perPackage} {baseName(row).toLocaleLowerCase('vi-VN')}
                   </div>
                 )}
               </div>

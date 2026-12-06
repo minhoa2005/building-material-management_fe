@@ -1,5 +1,7 @@
 import { ExactDecimal, exactOrZero, parseExactDecimal } from '@shared/lib/exactDecimal';
 import { formatViQty, normalizeQuantity, readDocumentDecimal } from '@shared/lib/unitQuantity';
+import { formatCartons } from '@shared/components/CartonQtyInput';
+import { cartonLabel, type UnitName } from '@shared/lib/useUnitName';
 import type {
   InspectionContextResponse,
   InspectionLineItem,
@@ -20,9 +22,23 @@ const poLineOf = (context: Ctx, poLineId: string) =>
 const productOf = (context: Ctx, productId?: string) =>
   context?.products?.find((row) => row.id === productId);
 
-/** The carton unit code of this context (e.g. "Thùng"), or undefined when none is configured. */
+/** The carton unit code of this context (e.g. "BOX"), or undefined when none is configured. */
 export const cartonUnitOf = (context: Ctx, baseUnit: string) =>
   context?.cartonUnits?.find((code) => code !== baseUnit);
+
+/** Default unit for counting: carton unit when configured (unless lot lacks a carton size), else base unit. */
+export function defaultInspectionUnit(context: Ctx, poLineId: string, lotId?: string): string {
+  const poLine = poLineOf(context, poLineId);
+  const product = productOf(context, poLine?.productId);
+  const baseUnit = product?.baseUnit ?? poLine?.baseUnitSnapshot ?? "";
+  const cartonUnit = cartonUnitOf(context, baseUnit);
+  if (!cartonUnit) return baseUnit;
+  if (lotId) {
+    const batch = context?.batches?.find((b) => b?.id === lotId);
+    return parseExactDecimal(batch?.piecesPerCarton)?.gt(0) ? cartonUnit : baseUnit;
+  }
+  return cartonUnit;
+}
 
 /** Unit the line is counted in: explicit choice, else the PO line's unit, else the product base unit. */
 export function lineUnit(
@@ -77,7 +93,9 @@ export function lineQuantities(context: Ctx, line: LineRef) {
   const product = productOf(context, poLine?.productId);
   const factor = unitFactor(context, line, lineUnit(context, line));
   const entered = readDocumentDecimal(line.enteredQty.trim() || "0", { allowZero: true }).value;
-  const base = factor && entered?.mul(factor);
+  const base = entered?.isZero()
+    ? new ExactDecimal(0)
+    : factor && entered?.mul(factor);
   const pieceArea = product?.baseUnit === "M2"
     ? new ExactDecimal(1)
     : exactOrZero(product?.lengthMm).mul(exactOrZero(product?.widthMm)).div(1_000_000);
@@ -158,6 +176,7 @@ export function inspectionQuantityErrors(
   const validAccepted: { index: number; poLineId: string }[] = [];
   const errors: Record<number, string> = {};
   lines.forEach((row, index) => {
+    if (!row.lotId) return;
     if (looseUnitError(context, row)) return; // The unit field owns this error.
     const quantity = inspectionLineQuantity(context, row);
     if (quantity.error) {
@@ -254,10 +273,32 @@ export function describeVariance(
   return `${amount.gt(0) ? "Dư" : "Thiếu"} ${withSqm ? `${base} ≈ ${sqm}` : base}`;
 }
 
-/** "10 Thùng + 35 Viên = 435 Viên"; QĐ-02: no m². */
-export function describeQuantities(q: ReturnType<typeof sumQuantities>) {
-  const packs = q.cartonUnit
-    ? `${formatQty(q.cartons, 0)} ${q.cartonUnit}${q.loose !== "0" ? ` + ${formatQty(q.loose)} ${q.baseUnit}` : ""} = `
-    : "";
-  return `${packs}${formatQty(q.base, 6)} ${q.baseUnit}`;
+/**
+ * QĐ-02 for PO-line totals: "X Hộp + Y Viên" by the PO line's carton size and carton unit
+ * (packaging snapshot, else the newest lot the BE returns); without a carton unit it stays in base units.
+ */
+export function formatPoLineQty(context: Ctx, poLineId: string, qtyBase: string | undefined, unitName: UnitName) {
+  const poLine = poLineOf(context, poLineId);
+  const { baseUnit } = lineQuantities(context, { poLineId, lotId: "", enteredQty: "0" });
+  const perCarton = poLine?.packagingSnapshot?.baseUnitsPerPackage ?? poLine?.fallbackPiecesPerCarton ?? undefined;
+  return formatCartons(qtyBase, perCarton, unitName(baseUnit), (poLine && cartonLabel(poLine, unitName)) ?? "");
 }
+
+/** "10 Hộp + 35 Viên = 435 Viên" by catalogue names; QĐ-02: no m². */
+export function describeQuantities(q: ReturnType<typeof sumQuantities>, unitName: UnitName) {
+  const base = unitName(q.baseUnit);
+  const packs = q.cartonUnit
+    ? `${formatQty(q.cartons, 0)} ${unitName(q.cartonUnit)}${q.loose !== "0" ? ` + ${formatQty(q.loose)} ${base}` : ""} = `
+    : "";
+  return `${packs}${formatQty(q.base, 6)} ${base}`;
+}
+
+/** Packaging state labels named after the carton unit (decision 3: "Hộp nguyên", "Hộp mở/rách"). */
+export const packagingLabels = (cartonName: string) => ({
+  SEALED: `${cartonName} nguyên`,
+  OPENED: `${cartonName} mở/rách`,
+  LOOSE: "Hàng lẻ",
+});
+
+/** "Viên / hộp": base unit name per carton name. */
+export const piecesPerCartonLabel = (baseName: string, cartonName: string) => `${baseName} / ${cartonName.toLowerCase()}`;

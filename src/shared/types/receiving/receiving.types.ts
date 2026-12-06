@@ -128,6 +128,9 @@ export interface ReceivingContext {
     productSkuSnapshot?: string;
     productSpec?: ProductSpecInfo | null;
     note?: string | null;
+    packagingSnapshot?: { packageUnit?: string | null; baseUnitsPerPackage?: string | null } | null;
+    fallbackPiecesPerCarton?: string | number | null;
+    fallbackPackageUnit?: string | null;
   }>;
   locations: Array<{ _id: string; code: string; name?: string; kind: string }>;
   batches?: Array<{

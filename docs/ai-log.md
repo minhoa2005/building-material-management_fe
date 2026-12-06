@@ -35,6 +35,33 @@ Validation performed / not performed:
 
 ## Log entries
 
+### 2026-12-06 - Tests written first for unit names on purchasing screens (plan "Đơn vị tính lấy từ danh mục", part 3)
+
+- **Tool and model:** Claude Code (Claude Opus 5.5).
+- **Prompt summary (sanitized):** After the backend part 2, write the frontend tests for part 3 of the carton-unit plan.
+- **Result used:**
+  - Shared unit catalogue fixture `test/msw/uoms.ts` (`PIECE` "Viên", `BOX` "Hộp", inactive `OLD`; `CRATE` missing) and a default empty `GET */uoms` handler in `test/msw/handlers.ts`.
+  - Ten cases across `useUnitName` (`cartonLabel`, `unitSelectOptions`), RR list and mapping, PO list mapping, `orderedBaseNote` and `PurchaseOrderProgressTable`, inspection `describeQuantities`, `formatPoLineQty`, `packagingLabels`, `piecesPerCartonLabel`, `ReceiptLinesTable` and `SourceReceiptLinesGrid`.
+  - The tests define new helper names and parameters; the plan records them so the implementation can follow or rename them.
+- **Intervention:** Adopted (pending user review).
+- **Human changes:** None yet. Label wording ("Hộp nguyên", "Hộp mở/rách", "Viên / hộp") follows the user's decision 3 of 06/12/2026.
+- **Files affected:** `test/msw/uoms.ts`, `test/msw/handlers.ts`, `test/shared/lib/useUnitName.test.tsx`, `test/features/replenishments/unitNames.test.tsx`, `test/features/purchase-orders/unitNames.test.tsx`, `test/features/inspections/unitNames.test.ts`, `test/features/receipts/unitNames.test.tsx`, [rtm.md](rtm.md), [plan](../../PLAN_don_vi_thung_tu_danh_muc.md).
+- **Validation performed / not performed:** Vitest on the five new files: 10/10 fail for the expected reasons (missing `@shared/lib/useUnitName`, missing helpers, screens still showing "Thùng" or raw codes). Existing frontend suites were not run because no source file changed. Part 3 itself is not implemented.
+
+### 2026-12-05 - Inspection compares counts with the quantity still receivable (UC-37)
+
+- **Tool and model:** Claude Code (Claude Opus 5.5). Codex (gpt-6.2-sol, xhigh) and Antigravity (gemini-4-neon-high) reviewed the rejected alternative read-only.
+- **Prompt summary (sanitized):** Explain whether a draft purchase receipt blocks a new inspection and how the over-quantity warning appears. Evaluate a council suggestion to stop counting draft receipts against the PO remainder. Then make the inspection screen show the quantity still receivable.
+- **Result used:**
+  - The analysis found that creating an inspection is never blocked. Confirming one blocks when accepted quantity exceeds ordered − received − short-closed − draft receipts.
+  - The alternative of blocking at receipt posting was reviewed with Codex and Antigravity. Both found that a losing draft gets stuck once the PO is completed (inspection reopen needs an open PO), and that the change touches about 10 files plus a new command. The user kept the current rule; the meeting minutes did not require the change.
+  - `InspectionLinesGrid` column **Thực nhận / Đặt mua** became **Thực nhận / Còn nhận**. It shows accepted count against `acceptanceHeadroomQtyBase`, the same limit the server checks on confirm. It turns red with "Vượt N" text when over, and adds a breakdown line "Đặt · Đã nhập · Nháp · Chốt thiếu" when those quantities exist.
+  - `receiving.types.ts` adds the optional `cancelledQtyBase` that the inspection context already returns.
+- **Intervention:** Adopted.
+- **Human changes:** The user decided to keep counting draft receipts against the PO and asked for the column change. The change was included in the user's commit `4c6f8e1`.
+- **Files affected:** `src/features/inspections/components/InspectionLinesGrid.tsx`, `src/shared/types/receiving/receiving.types.ts`, `test/features/inspections/detail/InspectionFormPage.test.tsx`.
+- **Validation:** The updated column test and the new draft-receipt test pass. `tsc --noEmit` reports no error in the changed files. `test/features/inspections` has 13 other failures in carton-default and lot-lock tests from the same commit's carton work, including `inspectionQuantities.test.ts`, which this change does not touch. Not run: `pnpm lint`, `pnpm ui:check`, browser check. The mobile cards still lack the receivable comparison.
+
 ### 2026-12-05 - Quantities as cartons plus loose pieces (QĐ-02, BR-CM-08)
 
 - **Tool and model:** Claude Code (Claude Opus 5.5).

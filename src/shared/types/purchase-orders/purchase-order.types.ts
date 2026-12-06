@@ -30,6 +30,8 @@ export interface PurchaseOrderLinePreview {
   } | null;
   /** QĐ-02: pieces per carton of the newest lot in use, sent only when the line has no packaging snapshot. */
   fallbackPiecesPerCarton?: string | number | null;
+  /** Carton unit code of that same lot. */
+  fallbackPackageUnit?: string | null;
   productSpec?: ProductSpecInfo | null;
   priceUnitsPerBase?: string | null;
   priceUnit?: string | null;

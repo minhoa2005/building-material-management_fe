@@ -1,5 +1,8 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render as renderRtl, screen } from '@testing-library/react';
+import { Provider } from 'react-redux';
+import type { ReactElement } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { store } from '@app/store';
 import { PurchaseOrderProgressTable } from '@features/purchase-orders/detail/components/PurchaseOrderProgressTable';
 import type { PurchaseOrderDetail, ReceivingSummaryQuantity } from '@shared/types/purchase-orders/purchase-order.types';
 
@@ -13,6 +16,8 @@ const quantity = (lineId: string, received: string, outstanding: string, cancell
 });
 
 afterEach(cleanup);
+// The table reads unit names from the catalogue (useUnitName); the default MSW catalogue is empty, so codes show as-is.
+const render = (ui: ReactElement) => renderRtl(<Provider store={store}>{ui}</Provider>);
 
 describe('PurchaseOrderProgressTable', () => {
   it('labels short-closed lines instead of "not received" or "fully received"', () => {
@@ -34,7 +39,7 @@ describe('PurchaseOrderProgressTable', () => {
   it('shows ordered quantities in cartons and loose pieces from the snapshot or the fallback carton', () => {
     const order = { lines: [
       { ...line('a', 'Gạch A'), orderedQtyBase: '26', packagingSnapshot: { packageUnit: 'Thùng', baseUnitsPerPackage: '5' }, fallbackPiecesPerCarton: 4 },
-      { ...line('b', 'Gạch B'), orderedQtyBase: '26', packagingSnapshot: null, fallbackPiecesPerCarton: 4 },
+      { ...line('b', 'Gạch B'), orderedQtyBase: '26', packagingSnapshot: null, fallbackPiecesPerCarton: 4, fallbackPackageUnit: 'Thùng' },
       { ...line('c', 'Gạch C'), orderedQtyBase: '26', packagingSnapshot: null },
     ] } as unknown as PurchaseOrderDetail;
     render(<PurchaseOrderProgressTable order={order} quantities={[]} />);

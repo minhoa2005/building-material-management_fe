@@ -19,6 +19,7 @@ import type {
   ReplenishmentWorkflowStatus,
 } from "@shared/types/replenishments/replenishment.types";
 import { formatCartons } from "@shared/components/CartonQtyInput";
+import { cartonLabel, useUnitName } from "@shared/lib/useUnitName";
 import {
   formatDateTime,
   formatDecimalNumber,
@@ -60,6 +61,10 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
   onNavigatePurchaseOrder,
 }) => {
   const isMobile = useIsMobile();
+  const unitName = useUnitName();
+  // QĐ-02 by catalogue names; no carton name means base units only.
+  const lineQty = (qtyBase: string | undefined, line: ReplenishmentLineDetail, base = unitName(line.baseUom?.code)) =>
+    formatCartons(qtyBase, linePerCarton(line), base, cartonLabel(line, unitName) ?? "");
   const linePurchaseSummary = (lineId: string) => {
     const links = (detailData?.purchaseLineLinks || []).filter(
       (link) => link.replenishmentLineId === lineId,
@@ -121,11 +126,6 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
                 baseUnit: fallbackProd.baseUnit,
               }
             : null,
-          {
-            piecesPerCarton: linePerCarton(line) ?? null,
-            packageUnit: line.packagingSnapshot?.packageUnit || "Thùng",
-            baseUnit: line.baseUom?.code || fallbackProd?.baseUnit || "Viên",
-          },
         );
         return (
           <div className="flex items-center gap-3 py-1 min-w-0">
@@ -236,7 +236,7 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
         <div className="space-y-0.5 py-1 text-right">
           <div className="font-semibold text-text-main text-(length:--font-size-md) tabular-nums">
             {formatDecimalNumber(line.currentStock?.availableQtyBase)}{" "}
-            {line.currentStock?.baseUom?.name || line.baseUom?.name || ""}
+            {unitName(line.currentStock?.baseUom?.code || line.baseUom?.code)}
           </div>
           {line.currentStock?.computedAt && (
             <div className="text-(length:--font-size-sm) text-text-secondary tabular-nums">
@@ -253,7 +253,7 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
       align: "right",
       render: (_, line) => (
         <div className="py-1 text-right font-bold text-text-main text-(length:--font-size-md) tabular-nums">
-          {formatCartons(line.qtyBase || undefined, linePerCarton(line), line.baseUom?.name || line.baseUom?.code || "")}
+          {lineQty(line.qtyBase || undefined, line)}
         </div>
       ),
     },
@@ -264,8 +264,8 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
       align: "right",
       render: (_, line) => {
         const baseUomLabel =
-          line.baseUom?.name || line.baseUom?.code || "ĐV chuẩn";
-        const qty = (value: { toFixed(): string }) => formatCartons(value.toFixed(), linePerCarton(line), baseUomLabel);
+          unitName(line.baseUom?.code) || "ĐV chuẩn";
+        const qty = (value: { toFixed(): string }) => lineQty(value.toFixed(), line, baseUomLabel);
 
         if (line.approvedQtyBase != null) {
           const approved = exactOrZero(line.approvedQtyBase);
@@ -457,19 +457,14 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
                     baseUnit: fallbackProd.baseUnit,
                   }
                 : null,
-              {
-                piecesPerCarton: linePerCarton(line) ?? null,
-                packageUnit: line.packagingSnapshot?.packageUnit || "Thùng",
-                baseUnit: line.baseUom?.code || fallbackProd?.baseUnit || "Viên",
-              },
             );
             const trigger = line.source?.triggerType
               ? triggerTypeMeta[line.source.triggerType]
               : null;
             const baseUomLabel =
-              line.baseUom?.name || line.baseUom?.code || "ĐV chuẩn";
+              unitName(line.baseUom?.code) || "ĐV chuẩn";
             const qtyFmt = (value: { toFixed(): string }) =>
-              formatCartons(value.toFixed(), linePerCarton(line), baseUomLabel);
+              lineQty(value.toFixed(), line, baseUomLabel);
 
             const approved =
               line.approvedQtyBase != null
@@ -560,11 +555,7 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
                   <div className="min-w-0">
                     <dt className="text-text-secondary">Lượng yêu cầu</dt>
                     <dd className="m-0 font-bold text-text-main">
-                      {formatCartons(
-                        line.qtyBase || undefined,
-                        linePerCarton(line),
-                        line.baseUom?.name || line.baseUom?.code || "",
-                      )}
+                      {lineQty(line.qtyBase || undefined, line)}
                     </dd>
                   </div>
                   <div className="min-w-0">
@@ -583,9 +574,7 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
                     <dt className="text-text-secondary">Tồn khả dụng tại kho</dt>
                     <dd className="m-0 font-semibold text-text-main">
                       {formatDecimalNumber(line.currentStock?.availableQtyBase)}{" "}
-                      {line.currentStock?.baseUom?.name ||
-                        line.baseUom?.name ||
-                        ""}
+                      {unitName(line.currentStock?.baseUom?.code || line.baseUom?.code)}
                       {line.currentStock?.computedAt && (
                         <span className="block text-(length:--font-size-xs) font-normal text-text-secondary">
                           Tính lúc: {formatDateTime(line.currentStock.computedAt)}

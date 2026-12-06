@@ -10,8 +10,29 @@ import { InspectionFormPage } from '@features/inspections/detail/InspectionFormP
 
 const wrap = (data: unknown) => HttpResponse.json({ success: true, data });
 function Destination() { return <p>{useLocation().pathname + useLocation().search}</p>; }
+const originalMatchMedia = window.matchMedia;
 
-afterEach(() => { cleanup(); localStorage.clear(); });
+function mockCompactViewport(matches: boolean) {
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    value: (query: string): MediaQueryList => ({
+      matches: /\(max-width:\s*1023px\)/.test(query) ? matches : false,
+      media: query,
+      onchange: null,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      dispatchEvent: () => false,
+    }),
+  });
+}
+
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+  Object.defineProperty(window, 'matchMedia', { writable: true, value: originalMatchMedia });
+});
 
 it('preserves quality and decision when splitting and confirms both accepted lines', async () => {
   localStorage.setItem('tile_erp_user', JSON.stringify({ role: 'warehouse', permissions: ['goods_receipt_inspection:create', 'goods_receipt_inspection:update'] }));
@@ -73,15 +94,26 @@ it('preserves quality and decision when splitting and confirms both accepted lin
 
 // QĐ-01 (02/12/2026): the lot cell is a button that opens a picker keyed by the lot number printed on the carton.
 async function openLotPicker(row = 0) {
-  fireEvent.click((await screen.findAllByRole('button', { name: /Chọn số lô/ }))[row]);
-  const dialog = await screen.findByRole('dialog');
-  return { dialog, lotNo: within(dialog).getByRole('textbox', { name: 'Số lô in trên thùng' }) };
+  const triggers = await waitFor(() => {
+    const buttons = Array.from(document.querySelectorAll('button')).filter((btn) =>
+      /Chọn số lô/.test(btn.textContent ?? ''),
+    );
+    if (!buttons[row]) throw new Error(`Lot picker button ${row} not found`);
+    return buttons;
+  });
+  fireEvent.click(triggers[row]);
+  const dialog = await waitFor(() => {
+    const el = document.querySelector<HTMLElement>('[role="dialog"]');
+    if (!el) throw new Error('dialog not open');
+    return el;
+  });
+  return { dialog, lotNo: within(dialog).getByLabelText('Số lô in trên thùng') };
 }
 async function pickLot(printed: string, row = 0) {
   const { dialog, lotNo } = await openLotPicker(row);
   fireEvent.change(lotNo, { target: { value: printed } });
   fireEvent.click(await within(dialog).findByRole('button', { name: /Chọn lô này/ }));
-  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  await waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
 }
 
 const user = () => localStorage.setItem('tile_erp_user', JSON.stringify({
@@ -104,7 +136,7 @@ function renderForm(entry: string) {
 
 const visibleOption = '.ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option-content';
 async function selectOption(field: string, label: string, expectedLabels?: string[]) {
-  fireEvent.mouseDown(screen.getByRole('combobox', { name: field }));
+  fireEvent.mouseDown(screen.getByLabelText(field, { selector: 'input' }));
   const option = await screen.findByText(label, { selector: visibleOption });
   if (expectedLabels) {
     const menu = option.closest('.ant-select-dropdown')!;
@@ -164,7 +196,7 @@ it('uses the reduced inspection options and clears the receiving bay when holdin
   expect(screen.getByRole('combobox', { name: 'Quyết định xử lý' }).closest('td')).toHaveTextContent('Tạm giữ');
   expect(screen.queryByRole('combobox', { name: 'Vị trí tiếp nhận' })).not.toBeInTheDocument();
   await selectOption('Quyết định xử lý', 'Tạm giữ', ['Tạm giữ']);
-  await selectOption('Tình trạng bao bì', 'Thùng mở/rách', ['Nguyên thùng', 'Thùng mở/rách', 'Hàng lẻ']);
+  await selectOption('Tình trạng bao bì', 'Thùng mở/rách', ['Thùng nguyên', 'Thùng mở/rách', 'Hàng lẻ']);
   fireEvent.change(screen.getByLabelText('Ghi chú dòng kiểm'), { target: { value: 'Rách miệng thùng' } });
   fireEvent.click(screen.getByRole('button', { name: /Lưu nháp/ }));
   await waitFor(() => expect(createBody).toMatchObject({ lines: [{
@@ -283,17 +315,18 @@ it('blocks a fractional carton count on save before the debounce fires', async (
   const qtyInput = await screen.findByLabelText('Thực nhận');
   expect(qtyInput).toHaveValue('');
   await pickLot('lô a');
-  expect(screen.getByRole('combobox', { name: 'Đơn vị' }).closest('td')).toHaveTextContent('Thùng');
+  expect(screen.getByLabelText('Đơn vị', { selector: 'input' }).closest('td')).toHaveTextContent('Thùng');
   await selectOption('Đơn vị', 'Viên');
   fireEvent.change(qtyInput, { target: { value: '16' } });
   await selectOption('Đơn vị', 'Thùng');
   // A valid count of 16 pieces converts to 4 cartons on the same line.
   expect(screen.getAllByLabelText('Thực nhận')).toHaveLength(1);
   expect(qtyInput).toHaveValue('4');
+  const qtyCell = within(qtyInput.closest('td')!);
   fireEvent.change(qtyInput, { target: { value: '2.5' } });
-  expect(screen.queryByRole('button', { name: 'Giá trị không hợp lệ' })).not.toBeInTheDocument();
+  expect(qtyCell.queryByRole('button', { name: 'Giá trị không hợp lệ' })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: /Lưu nháp/ }));
-  expect(screen.getByRole('button', { name: 'Giá trị không hợp lệ' })).toBeInTheDocument();
+  expect(qtyCell.getByRole('button', { name: 'Giá trị không hợp lệ' })).toBeInTheDocument();
   expect(qtyInput).toHaveAccessibleDescription(/Số thùng phải là số nguyên/);
 });
 
@@ -500,15 +533,15 @@ it('does not pin the product column or render the add-loose-line action', async 
 
   expect(screen.getByRole('columnheader', { name: 'Thực nhận / Còn nhận' })).toBeInTheDocument();
   expect(screen.queryByRole('columnheader', { name: 'Đối chiếu PO' })).not.toBeInTheDocument();
-  expect(screen.getByText('0 / 16 Viên')).toBeInTheDocument();
-  expect(screen.getByText('Đặt 40 · Đã nhập 24')).toBeInTheDocument();
+  expect(screen.getByText('0 Viên / 16 Viên')).toBeInTheDocument();
+  expect(screen.getByText('Đặt 40 Viên · Đã nhập 24 Viên')).toBeInTheDocument();
 
   await pickLot('lô a');
   await selectOption('Đơn vị', 'Viên');
   fireEvent.change(qtyInput, { target: { value: '12' } });
-  expect(screen.getByText('12 / 16 Viên')).toBeInTheDocument();
+  expect(screen.getByText('12 Viên / 16 Viên')).toBeInTheDocument();
   fireEvent.click(screen.getByTitle('Tách dòng hàng'));
-  expect(screen.getByText('12 / 16 Viên')).toBeInTheDocument();
+  expect(screen.getByText('12 Viên / 16 Viên')).toBeInTheDocument();
   expect(screen.getByText('Gộp với dòng 1')).toBeInTheDocument();
 });
 
@@ -517,7 +550,7 @@ it('compares counts with the quantity left after other draft receipts and flags 
   server.use(
     http.get('*/purchase-orders/po', () => wrap({ id: 'po', documentNo: 'PO-1', version: 5, workflowStatus: 'PARTIAL' })),
     http.get('*/purchase-orders/po/inspection-context', () => wrap({
-      purchaseOrder: { _id: 'po', version: 5, items: [{ _id: 'po-line', productId: 'product', baseUnitsPerUnit: '4', enteredUnit: 'BOX' }] },
+      purchaseOrder: { _id: 'po', version: 5, items: [{ _id: 'po-line', productId: 'product', baseUnitsPerUnit: '4', enteredUnit: 'BOX', packagingSnapshot: { packageUnit: 'Thùng', baseUnitsPerPackage: '8' } }] },
       quantities: [{
         lineId: 'po-line', orderedQtyBase: '100', receivedQtyBase: '20', outstandingQtyBase: '80',
         openDraftCommitmentQtyBase: '50', acceptanceHeadroomQtyBase: '30',
@@ -530,14 +563,14 @@ it('compares counts with the quantity left after other draft receipts and flags 
   renderForm('/inspections/create?poId=po');
 
   const qtyInput = await screen.findByLabelText('Thực nhận');
-  expect(screen.getByText('Đặt 100 · Đã nhập 20 · Nháp 50')).toBeInTheDocument();
+  expect(screen.getByText('Đặt 12 Thùng + 4 Viên · Đã nhập 2 Thùng + 4 Viên · Nháp 6 Thùng + 2 Viên')).toBeInTheDocument();
   await pickLot('lô a');
   await selectOption('Đơn vị', 'Viên');
   fireEvent.change(qtyInput, { target: { value: '60' } });
-  expect(screen.getByText('60 / 30 Viên')).toBeInTheDocument();
-  expect(screen.getByText('Vượt 30 Viên')).toBeInTheDocument();
+  expect(screen.getByText('7 Thùng + 4 Viên / 3 Thùng + 6 Viên')).toBeInTheDocument();
+  expect(screen.getByText('Vượt 3 Thùng + 6 Viên')).toBeInTheDocument();
   fireEvent.change(qtyInput, { target: { value: '30' } });
-  expect(screen.getByText('30 / 30 Viên')).toBeInTheDocument();
+  expect(screen.getByText('3 Thùng + 6 Viên / 3 Thùng + 6 Viên')).toBeInTheDocument();
   expect(screen.queryByText(/^Vượt/)).not.toBeInTheDocument();
 });
 
@@ -1177,7 +1210,7 @@ it('displays consistent read-only labels for PENDING and OPENED and hides custod
 
   renderForm('/inspections/confirmed-labels');
   expect(await screen.findByText('Cần xử lý')).toBeInTheDocument();
-  expect(screen.getByText('Thùng mở/rách')).toBeInTheDocument();
+  expect(await screen.findByText('Thùng mở/rách')).toBeInTheDocument();
   expect(screen.getByText('Hàng lẻ')).toBeInTheDocument();
   expect(screen.queryByText('Chờ kiểm tra')).not.toBeInTheDocument();
   expect(screen.queryByText('Đã mở thùng')).not.toBeInTheDocument();
@@ -1222,7 +1255,7 @@ it('applies reduced options on draft edit, blocks non-GOOD REJECT on draft save,
   await selectOption('Chất lượng', 'Cần xử lý', ['Đạt chuẩn', 'Cần xử lý']);
   expect(screen.queryByText('Hàng chưa đạt phải chọn Tạm giữ.')).not.toBeInTheDocument();
   expect(screen.getByRole('combobox', { name: 'Quyết định xử lý' }).closest('td')).toHaveTextContent('Tạm giữ');
-  await selectOption('Tình trạng bao bì', 'Thùng mở/rách', ['Nguyên thùng', 'Thùng mở/rách', 'Hàng lẻ']);
+  await selectOption('Tình trạng bao bì', 'Thùng mở/rách', ['Thùng nguyên', 'Thùng mở/rách', 'Hàng lẻ']);
   fireEvent.click(screen.getByRole('button', { name: /Lưu nháp/ }));
 
   await waitFor(() => expect(updateBody).toMatchObject({
@@ -1250,7 +1283,8 @@ it('applies reduced options on draft edit, blocks non-GOOD REJECT on draft save,
   );
 
   renderForm('/inspections/draft-readonly');
-  expect(await screen.findByText('32 / 40 Viên')).toBeInTheDocument();
+  expect(await screen.findByText('8 Viên / 16 Viên')).toBeInTheDocument();
+  expect(screen.getByText('Đặt 40 Viên · Đã nhập 24 Viên')).toBeInTheDocument();
   expect(screen.getByText('Cần xử lý')).toBeInTheDocument();
   expect(screen.getByText('Thùng mở/rách')).toBeInTheDocument();
 });
@@ -1301,7 +1335,7 @@ it('uses the reduced quality, packaging and custody options when correcting a co
   expect(screen.getByRole('combobox', { name: 'Quyết định xử lý' }).closest('td')).toHaveTextContent('Tạm giữ');
   expect(screen.queryByRole('combobox', { name: 'Vị trí tiếp nhận' })).not.toBeInTheDocument();
   await selectOption('Quyết định xử lý', 'Tạm giữ', ['Tạm giữ']);
-  await selectOption('Tình trạng bao bì', 'Thùng mở/rách', ['Nguyên thùng', 'Thùng mở/rách', 'Hàng lẻ']);
+  await selectOption('Tình trạng bao bì', 'Thùng mở/rách', ['Thùng nguyên', 'Thùng mở/rách', 'Hàng lẻ']);
 
   fireEvent.click(screen.getByRole('button', { name: /Xác nhận sửa kết quả/ }));
   const dialog = await screen.findByRole('dialog');
@@ -1396,9 +1430,9 @@ it('hides both reopen and correction actions when a receipt is posted', async ()
 // Plan 05/12/2026: a line is counted only after its lot is picked; the unit defaults to cartons.
 const lockedFields = ['Đơn vị', 'Chất lượng', 'Tình trạng bao bì', 'Quyết định xử lý', 'Vị trí tiếp nhận'];
 const lotHint = 'Chọn số lô ở từng dòng để nhập số lượng và thông tin kiểm hàng.';
-const unitCell = (row = 0) => screen.getAllByRole('combobox', { name: 'Đơn vị' })[row].closest('td');
+const unitCell = (row = 0) => screen.getAllByLabelText('Đơn vị', { selector: 'input' })[row].closest('td');
 function expectRowLocked(locked: boolean, row = 0) {
-  const fields = [screen.getAllByLabelText('Thực nhận')[row], ...lockedFields.map(name => screen.getAllByRole('combobox', { name })[row])];
+  const fields = [screen.getAllByLabelText('Thực nhận')[row], ...lockedFields.map(name => screen.getAllByLabelText(name, { selector: 'input' })[row])];
   fields.forEach(field => (locked ? expect(field).toBeDisabled() : expect(field).toBeEnabled()));
 }
 
@@ -1413,7 +1447,7 @@ it('locks the counting fields until a lot is picked and defaults the unit to car
   await screen.findByLabelText('Thực nhận');
   expectRowLocked(true);
   expect(unitCell()).toHaveTextContent('Thùng');
-  expect(screen.getByRole('combobox', { name: 'Chọn mặt hàng' })).toBeEnabled();
+  expect(screen.getByLabelText('Chọn mặt hàng', { selector: 'input' })).toBeEnabled();
   expect(screen.getByRole('button', { name: /Chọn số lô/ })).toBeEnabled();
   expect(screen.getByLabelText('Ghi chú dòng kiểm')).toBeEnabled();
   expect(screen.getByTitle('Tách dòng hàng')).toBeEnabled();
@@ -1522,4 +1556,68 @@ it('resets the lot, quantity and unit when the product changes and adds new line
   expect(screen.getAllByLabelText('Thực nhận')).toHaveLength(2);
   expectRowLocked(true, 1);
   expect(unitCell(1)).toHaveTextContent('Thùng');
+});
+
+it('locks counting fields on mobile cards until a lot is picked and defaults the unit to cartons', async () => {
+  mockCompactViewport(true);
+  user();
+  server.use(
+    http.get('*/purchase-orders/po', () => wrap({ id: 'po', documentNo: 'PO-1', version: 5, workflowStatus: 'OPEN' })),
+    http.get('*/purchase-orders/po/inspection-context', () => context('10')),
+  );
+  renderForm('/inspections/create?poId=po');
+
+  await screen.findByLabelText('Thực nhận');
+  expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  expect(document.querySelectorAll('article')).toHaveLength(1);
+  expect(screen.getByText(lotHint)).toBeInTheDocument();
+  expectRowLocked(true);
+  expect(screen.getByLabelText('Đơn vị', { selector: 'input' }).closest('.ant-select')).toHaveTextContent('Thùng');
+  expect(screen.getByLabelText('Chọn mặt hàng', { selector: 'input' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: /Chọn số lô/ })).toBeEnabled();
+  expect(screen.getByLabelText('Ghi chú dòng kiểm')).toBeEnabled();
+  expect(screen.getByTitle('Tách dòng hàng')).toBeEnabled();
+  expect(screen.getByTitle('Xóa dòng')).toBeDisabled();
+
+  await pickLot('lô a');
+  expectRowLocked(false);
+  expect(screen.getByLabelText('Đơn vị', { selector: 'input' }).closest('.ant-select')).toHaveTextContent('Thùng');
+  expect(screen.queryByText(lotHint)).not.toBeInTheDocument();
+});
+
+it('resets lot, quantity, and unit when changing product on a mobile card', async () => {
+  mockCompactViewport(true);
+  user();
+  server.use(
+    http.get('*/purchase-orders/po', () => wrap({ id: 'po', documentNo: 'PO-1', version: 5, workflowStatus: 'OPEN' })),
+    http.get('*/purchase-orders/po/inspection-context', () => wrap({
+      purchaseOrder: { _id: 'po', version: 5, items: [
+        { _id: 'po-line', productId: 'product', productNameSnapshot: 'Gạch A', baseUnitsPerUnit: '4', enteredUnit: 'BOX' },
+        { _id: 'po-line-2', productId: 'product-2', productNameSnapshot: 'Gạch B', baseUnitsPerUnit: '6', enteredUnit: 'BOX' },
+      ] },
+      quantities: [
+        { lineId: 'po-line', acceptanceHeadroomQtyBase: '10' },
+        { lineId: 'po-line-2', acceptanceHeadroomQtyBase: '0' },
+      ],
+      locations: [{ _id: 'yard', code: 'YARD', locationType: 'RECEIVING' }],
+      batches: [{ id: 'lot', productId: 'product', manufacturerLot: 'Lô A', piecesPerCarton: 4 }],
+      products: [
+        { id: 'product', baseUnit: 'Viên', lengthMm: '600', widthMm: '600' },
+        { id: 'product-2', baseUnit: 'Viên', lengthMm: '300', widthMm: '300' },
+      ],
+      cartonUnits: ['Thùng'],
+    })),
+  );
+  renderForm('/inspections/create?poId=po');
+
+  const qtyInput = await screen.findByLabelText('Thực nhận');
+  await pickLot('lô a');
+  await selectOption('Đơn vị', 'Viên');
+  fireEvent.change(qtyInput, { target: { value: '4' } });
+
+  await selectOption('Chọn mặt hàng', 'Gạch B');
+  expect(screen.getByLabelText('Thực nhận')).toHaveValue('');
+  expectRowLocked(true);
+  expect(screen.getByLabelText('Đơn vị', { selector: 'input' }).closest('.ant-select')).toHaveTextContent('Thùng');
+  expect(screen.getByRole('button', { name: /Chọn số lô/ })).toBeInTheDocument();
 });

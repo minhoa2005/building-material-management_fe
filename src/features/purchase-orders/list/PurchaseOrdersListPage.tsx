@@ -33,6 +33,7 @@ import {
 import type { PurchaseOrderListItem } from "@shared/types/purchase-orders/purchase-order.types";
 import { CreatePurchaseOrderModal } from "../components/CreatePurchaseOrderModal";
 import { formatCartons } from "@shared/components/CartonQtyInput";
+import { cartonLabel, useUnitName } from "@shared/lib/useUnitName";
 
 const PURCHASE_ORDER_STATUS_TABS: readonly StatusTabDefinition[] = [
   { key: "all", label: "Tất cả" },
@@ -46,6 +47,7 @@ const PURCHASE_ORDER_STATUS_TABS: readonly StatusTabDefinition[] = [
 
 export const PurchaseOrdersListPage: React.FC = () => {
   const isMobile = useIsMobile();
+  const unitName = useUnitName();
   const navigate = useNavigate();
   const canRead = useHasPermission("purchase_order:read");
   const canCreate = useHasPermission("purchase_order:create");
@@ -192,10 +194,10 @@ export const PurchaseOrdersListPage: React.FC = () => {
                 {order.lineCount} dòng mặt hàng
               </div>
               {preview.slice(0, 2).map((line) => {
-                // QĐ-02: "X Thùng + Y Viên" by the line's carton snapshot, else the newest lot in use.
+                // QĐ-02: "X Hộp + Y Viên" (catalogue names) by the line's carton snapshot, else the newest lot in use.
                 const perCarton = line.packagingSnapshot?.baseUnitsPerPackage ?? line.fallbackPiecesPerCarton ?? undefined;
-                const unit = line.baseUom?.name ?? line.baseUom?.code ?? "";
-                const qty = (value: string) => formatCartons(value, perCarton, unit);
+                const unit = unitName(line.baseUom?.code);
+                const qty = (value: string) => formatCartons(value, perCarton, unit, cartonLabel(line, unitName) ?? "");
                 return (
                   <div
                     key={line.lineId}
@@ -254,7 +256,7 @@ export const PurchaseOrdersListPage: React.FC = () => {
         },
       },
     ],
-    [],
+    [unitName],
   );
 
   if (!canRead)
@@ -483,9 +485,9 @@ export const PurchaseOrdersListPage: React.FC = () => {
                           line.packagingSnapshot?.baseUnitsPerPackage ??
                           line.fallbackPiecesPerCarton ??
                           undefined;
-                        const unit = line.baseUom?.name ?? line.baseUom?.code ?? "";
+                        const unit = unitName(line.baseUom?.code);
                         const qty = (value: string) =>
-                          formatCartons(value, perCarton, unit);
+                          formatCartons(value, perCarton, unit, cartonLabel(line, unitName) ?? "");
                         return (
                           <div key={line.lineId} className="space-y-0.5 text-text-secondary">
                             <div className="font-medium text-text-main break-words">

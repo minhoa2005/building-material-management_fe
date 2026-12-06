@@ -1,4 +1,5 @@
 import { readDocumentDecimal } from "@shared/lib/unitQuantity";
+import { useUnitName } from "@shared/lib/useUnitName";
 import { exactOrZero, parseExactDecimal } from "@shared/lib/exactDecimal";
 import React, { useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -72,6 +73,7 @@ import {
   MAX_INSPECTION_LINES,
 } from "../components/InspectionLinesGrid";
 import {
+  defaultInspectionUnit,
   describeQuantities,
   inspectionQuantityErrors,
   inspectionRowKey,
@@ -237,9 +239,7 @@ function defaultLines(
         poLineId: line._id,
         lotId: "",
         enteredQty: "",
-        enteredUnit:
-          context.products?.find((row) => row.id === line.productId)
-            ?.baseUnit ?? line.baseUnitSnapshot,
+        enteredUnit: defaultInspectionUnit(context, line._id),
         qualityCode: "GOOD",
         ownershipDecision: "ACCEPT",
         packagingCondition: "SEALED",
@@ -289,6 +289,7 @@ const InspectionFormContent: React.FC = () => {
   const navigate = useNavigate();
   const goBack = useNavigateBack("/inspections");
   const canCreate = useHasPermission("goods_receipt_inspection:create");
+  const unitName = useUnitName();
   const canConfirm = useHasPermission("goods_receipt_inspection:update");
   const isCreate = !id || id === "create";
   const inspectionDetailQuery = useGetInspectionDetailQuery(id ?? "", {
@@ -841,7 +842,7 @@ const InspectionFormContent: React.FC = () => {
       matched.length > 0 &&
       (exactOrZero(total.base).gt(0) ||
         matched.some((l) => exactOrZero(l.enteredQty).gt(0)));
-    return { matched, hasQty, text: describeQuantities(total) };
+    return { matched, hasQty, text: describeQuantities(total, unitName) };
   };
   const acceptedSummary = summarizeDecision("ACCEPT");
   const custodySummary = summarizeDecision("CUSTODY");

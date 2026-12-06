@@ -135,14 +135,14 @@ describe('product loading on the RR creation page', () => {
     fireEvent.click(alphaResult);
     await waitFor(() => expect(detailRequests.mock.calls).toEqual([[alpha.id]]));
     const alphaRow = await rowFor(alpha);
-    expect(within(alphaRow).getByTitle('PIECE')).toBeInTheDocument();
+    expect(within(alphaRow).getByTitle('Viên')).toBeInTheDocument();
 
     searchForProduct('RR-', true);
     fireEvent.click(await resultFor(beta));
     await waitFor(() => expect(detailRequests.mock.calls).toEqual([[alpha.id], [beta.id]]));
     const betaRow = await rowFor(beta);
-    expect(within(betaRow).getByTitle('M2')).toBeInTheDocument();
-    expect(within(alphaRow).getByTitle('PIECE')).toBeInTheDocument();
+    expect(within(betaRow).getByTitle('Mét vuông')).toBeInTheDocument();
+    expect(within(alphaRow).getByTitle('Viên')).toBeInTheDocument();
   });
 
   it('prevents saving an incomplete selection while the product detail is pending', async () => {

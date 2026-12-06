@@ -4,6 +4,7 @@ import { Provider } from 'react-redux';
 import { http, HttpResponse } from 'msw';
 import { baseApi } from '@shared/lib';
 import { server } from '@test/msw/server';
+import { uom, uomCatalogue } from '@test/msw/uoms';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CreatePurchaseOrderModal } from '@features/purchase-orders/components/CreatePurchaseOrderModal';
 import { mockApprovedReplenishmentDetail } from '@test/msw/handlers';
@@ -25,6 +26,8 @@ describe('CreatePurchaseOrderModal', () => {
   beforeEach(() => {
     localStorage.clear();
     localStorage.setItem('tile_erp_user', JSON.stringify({ role: 'accountant' }));
+    // RR line units are shown by their catalogue names (plan "Đơn vị tính lấy từ danh mục").
+    server.use(uomCatalogue(undefined, [uom('PIECE', 'Viên'), uom('BOX', 'Hộp'), uom('M2', 'm²')]));
   });
 
   afterEach(() => {
@@ -278,7 +281,7 @@ describe('CreatePurchaseOrderModal', () => {
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
     const qty = screen.getByLabelText('Số lượng đặt mua TILE-PRIM-80');
     expect(qty).toHaveValue('4.32');
-    expect(screen.getByText('4,32 m²')).toBeInTheDocument();
+    expect(await screen.findByText('4,32 m²')).toBeInTheDocument();
     expect(screen.getByText('12 Viên')).toBeInTheDocument();
     expect(screen.getByText('= 12 Viên')).toBeInTheDocument();
     expect(screen.getByText('Tối đa 4.32 m²')).toBeInTheDocument();
@@ -351,7 +354,7 @@ describe('CreatePurchaseOrderModal', () => {
     expect(payloads[0]).toMatchObject({ lines: [{ enteredQty: '100.08' }] });
   });
 
-  it('displays unit code M2 instead of "Mét vuông" in dropdown and inputs, without nested table y-scroll', async () => {
+  it('displays M2 by its catalogue name in dropdown and inputs, without nested table y-scroll', async () => {
     server.use(
       http.get('*/replenishments/options', () =>
         HttpResponse.json({
@@ -364,7 +367,7 @@ describe('CreatePurchaseOrderModal', () => {
                 defaultPriceUnit: 'M2',
                 units: [
                   { code: 'PIECE', name: 'Viên', basePerUnit: '1' },
-                  { code: 'M2', name: 'Mét vuông', basePerUnit: '2.777777777778', areaMm2: '1000000' },
+                  { code: 'M2', name: 'm²', basePerUnit: '2.777777777778', areaMm2: '1000000' },
                 ],
               },
             ],
@@ -378,7 +381,7 @@ describe('CreatePurchaseOrderModal', () => {
       approvedQtyBase: '12',
       conversionSnapshot: '2.777777777778',
       product: { id: 'prod-1', sku: 'TILE-PRIM-80', name: 'Gạch Prime 80', isActive: true, wholeBaseUnits: true },
-      enteredUom: { id: 'm2', code: 'M2', name: 'Mét vuông', areaMm2: '1000000' },
+      enteredUom: { id: 'm2', code: 'M2', name: 'm²', areaMm2: '1000000' },
       baseUom: { id: 'piece', code: 'PIECE', name: 'Viên' },
     };
     const rrDetail = {
@@ -393,10 +396,10 @@ describe('CreatePurchaseOrderModal', () => {
 
     expect(screen.queryByText(/Mét vuông/i)).not.toBeInTheDocument();
     expect(await screen.findByText('VNĐ/m²')).toBeInTheDocument();
-    expect(screen.getByText(/Tối đa 4\.32 M2/)).toBeInTheDocument();
+    expect(await screen.findByText(/Tối đa 4\.32 m²/)).toBeInTheDocument();
 
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Đơn vị đặt TILE-PRIM-80' }));
-    expect(await screen.findByText('M2', { selector: '.ant-select-item-option-content' })).toBeInTheDocument();
+    expect(await screen.findByText('m²', { selector: '.ant-select-item-option-content' })).toBeInTheDocument();
     expect(screen.queryByText(/Mét vuông/i)).not.toBeInTheDocument();
 
     // No separate inner .ant-table-body y-scrollport (scroll.y is omitted) and wrapper uses overflow-hidden
@@ -515,7 +518,7 @@ describe('CreatePurchaseOrderModal', () => {
     renderModal({ open: true, onClose: vi.fn(), replenishmentId: rrDetail.id, initialReplenishment: rrDetail });
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
 
-    expect(screen.getByText('Đã đặt: 100 Viên')).toBeInTheDocument();
+    expect(await screen.findByText('Đã đặt: 100 Viên')).toBeInTheDocument();
     expect(screen.getAllByText('Đã lập đủ PO').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByLabelText('Chọn mặt hàng AP6601')).toBeDisabled();
 

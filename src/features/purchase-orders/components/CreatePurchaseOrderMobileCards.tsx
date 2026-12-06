@@ -131,6 +131,7 @@ export function CreatePurchaseOrderMobileCards({
                 row.remainingQtyBase,
                 row.baseUomName || row.baseUomCode || '',
                 row.isCarton ? row.factor : row.cartonSize,
+                row.isCarton ? row.uomName : row.cartonUnit,
               )
             : null;
 

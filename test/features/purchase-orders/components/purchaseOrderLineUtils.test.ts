@@ -69,7 +69,7 @@ describe('ordered base quantity', () => {
     expect(orderedBaseQuantity('2', '16', false, 28)).toEqual({ ordered: '32', over: '4' });
     expect(orderedBaseNote('2', '16', false, 28, 'viên')).toBe('= 32 viên');
     expect(orderedBaseNote('1', '16', false, 28, 'viên')).toBe('= 16 viên');
-    expect(orderedBaseNote('2', '16', false, 28, 'Viên', 6)).toBe('= 5 Thùng + 2 Viên');
+    expect(orderedBaseNote('2', '16', false, 28, 'Viên', 6, 'Hộp')).toBe('= 5 Hộp + 2 Viên');
   });
 
   it('ignores empty or invalid input', () => {
@@ -107,9 +107,8 @@ describe('formatLineAmount', () => {
 });
 
 describe('formatUomLabel', () => {
-  it('shows code instead of "Mét vuông" and keeps regular unit names', () => {
-    expect(formatUomLabel({ code: 'M2', name: 'Mét vuông' })).toBe('M2');
-    expect(formatUomLabel({ code: 'M2', name: 'mét vuông' })).toBe('M2');
+  it('shows the catalogue name, else the code', () => {
+    expect(formatUomLabel({ code: 'M2', name: 'Mét vuông' })).toBe('Mét vuông');
     expect(formatUomLabel({ code: 'BOX', name: 'Thùng' })).toBe('Thùng');
     expect(formatUomLabel({ code: 'M2', name: 'm²' })).toBe('m²');
     expect(formatUomLabel({ code: 'PIECE', name: null })).toBe('PIECE');

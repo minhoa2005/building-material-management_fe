@@ -1,4 +1,5 @@
 import { exactOrZero } from "@shared/lib/exactDecimal";
+import { unitSelectOptions } from "@shared/lib/useUnitName";
 import { useState } from "react";
 import {
   AppstoreOutlined,
@@ -565,20 +566,7 @@ export const ReplenishmentProductTable = ({
           return [];
         })();
 
-        const unitOptions = availableUnits.map((u) => ({
-          value: u.code,
-          label: u.code,
-        }));
-
-        if (
-          line?.enteredUnit &&
-          !unitOptions.some((opt) => opt.value === line.enteredUnit)
-        ) {
-          unitOptions.unshift({
-            value: line.enteredUnit,
-            label: line.enteredUnit,
-          });
-        }
+        const unitOptions = unitSelectOptions(availableUnits, line?.enteredUnit);
 
         const error = errorFor(line, index, "enteredUnit");
         return (

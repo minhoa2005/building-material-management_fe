@@ -38,11 +38,14 @@ export function joinCartons(cartons: string, loose: string, perCarton?: number |
   return fromUnits(cartonUnits + looseUnits);
 }
 
-/** QĐ-02 shared display: "1.087 Thùng + 20 Viên"; falls back to the base quantity when there is no carton size. */
+/**
+ * QĐ-02 shared display: "1.087 Thùng + 20 Viên"; falls back to the base quantity when there is no carton size.
+ * An empty cartonUnit means the carton unit is unknown: base units only (the default stays for other modules).
+ */
 export function formatCartons(qtyBase: string | undefined, perCarton: number | string | undefined, baseUnit: string, cartonUnit = 'Thùng'): string {
   if (qtyBase === undefined || qtyBase === '') return '—';
   const { cartons, loose } = splitCartons(qtyBase, perCarton);
-  if (cartons === '') return `${formatViQty(qtyBase)} ${baseUnit}`;
+  if (cartons === '' || !cartonUnit) return `${formatViQty(qtyBase)} ${baseUnit}`;
   const parts = [] as string[];
   if (cartons !== '0') parts.push(`${formatViQty(cartons)} ${cartonUnit}`);
   if (loose !== '0' || parts.length === 0) parts.push(`${formatViQty(loose)} ${baseUnit}`);

@@ -6,6 +6,7 @@ import { http, HttpResponse } from 'msw';
 import { server } from '@test/msw/server';
 import { store } from '@app/store';
 import { mockReplenishmentDetail } from '@test/msw/handlers';
+import { uomCatalogue } from '@test/msw/uoms';
 import { ReplenishmentDetailPage } from '@features/replenishments/detail/ReplenishmentDetailPage';
 
 // QĐ-02 (02/12/2026): RR lines read "X Thùng + Y Viên", never m². Pieces per carton come from
@@ -29,7 +30,8 @@ afterEach(() => { cleanup(); localStorage.clear(); });
 
 describe('RR detail carton display', () => {
   it('shows each line in cartons and pieces by lot, snapshot, then fallback, and shows the chosen lot', async () => {
-    server.use(http.get('*/replenishments/:id', ({ params }) => HttpResponse.json({ success: true, data: {
+    // Units are shown by catalogue name: PIECE is "Viên"; the stored code "Thùng" is not in the catalogue and shows as itself.
+    server.use(uomCatalogue(), http.get('*/replenishments/:id', ({ params }) => HttpResponse.json({ success: true, data: {
       ...mockReplenishmentDetail,
       id: String(params.id),
       workflowStatus: 'APPROVED',
@@ -39,7 +41,7 @@ describe('RR detail carton display', () => {
           packagingSnapshot: { packageUnit: 'Thùng', baseUnitsPerPackage: '5' },
         }),
         line('l-snap', 'SNAP', { packagingSnapshot: { packageUnit: 'Thùng', baseUnitsPerPackage: '5' } }),
-        line('l-fallback', 'FALLBACK', { packagingSnapshot: null, fallbackPiecesPerCarton: 4 }),
+        line('l-fallback', 'FALLBACK', { packagingSnapshot: null, fallbackPiecesPerCarton: 4, fallbackPackageUnit: 'Thùng' }),
       ],
     } }) ));
     localStorage.setItem('tile_erp_user', JSON.stringify({ role: 'warehouse', permissions: ['replenishment_request:read'] }));

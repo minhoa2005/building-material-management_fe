@@ -15,13 +15,15 @@ export interface LotPickerModalProps {
   /** Verified lots of this product only, oldest first. */
   batches: Batch[];
   canCreate: boolean;
+  /** "Viên / hộp": base and carton unit names (decision 3). */
+  piecesLabel: string;
   onSelect: (lotId: string) => void;
   onCreated: (lot: LotListItem) => Promise<unknown> | void;
   onClose: () => void;
 }
 
 /** QĐ-01: the worker types the lot number printed on the carton, then picks the match or registers the lot. */
-export const LotPickerModal: React.FC<LotPickerModalProps> = ({ product, batches, canCreate, onSelect, onCreated, onClose }) => {
+export const LotPickerModal: React.FC<LotPickerModalProps> = ({ product, batches, canCreate, piecesLabel, onSelect, onCreated, onClose }) => {
   const [printed, setPrinted] = useState("");
   const [saving, setSaving] = useState(false);
   const key = printedKey(printed);
@@ -52,7 +54,7 @@ export const LotPickerModal: React.FC<LotPickerModalProps> = ({ product, batches
                 ["Số lô", batch.manufacturerLot],
                 ["Tông màu", batch.tone || "—"],
                 ["Cỡ gạch", batch.calibre || "—"],
-                ["Viên / thùng", batch.piecesPerCarton],
+                [piecesLabel, batch.piecesPerCarton],
               ] as const).map(([label, value]) => (
                 <div key={label} className="min-w-0">
                   <dt className="text-xs text-text-secondary">{label}</dt>

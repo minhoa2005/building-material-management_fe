@@ -226,6 +226,8 @@ export const handlers: HttpHandler[] = [
   http.get('*/goods-receipts', () => HttpResponse.json({ success: true, data: { items: [], total: 0, page: 1, limit: 10 } })),
   http.get('*/warehouses', () => HttpResponse.json({ success: true, data: { warehouses: [] } })),
   http.get('*/warehouse-locations', () => HttpResponse.json({ success: true, data: { items: [], total: 0, page: 1, limit: 10 } })),
+  // Unit catalogue read by useUnitName; empty by default so screens show the stored codes. Tests that check names use test/msw/uoms.ts.
+  http.get('*/uoms', () => HttpResponse.json({ success: true, data: { items: [], total: 0, page: 1, limit: 100, totalPages: 0 } })),
   ...orderHandlers,
   http.post('http://localhost:8080/api/notifications/new-cases', () =>
     HttpResponse.json({ result: { items: [], totalCount: 0, unreadCount: 0 } }),

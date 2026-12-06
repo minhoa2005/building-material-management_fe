@@ -1,5 +1,6 @@
 import { ExcelExportButton } from '@shared/components/ExcelExportButton';
 import { formatCartons } from "@shared/components/CartonQtyInput";
+import { cartonLabel, useUnitName } from "@shared/lib/useUnitName";
 import React, { useState, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
@@ -51,6 +52,7 @@ export const ReplenishmentsListPage: React.FC = () => {
   const isMobile = useIsMobile();
   const navigate = useNavigate();
   const role = useCurrentRole();
+  const unitName = useUnitName();
 
   // Default tab based on role
   const isAccountant = role === "accountant";
@@ -195,11 +197,12 @@ export const ReplenishmentsListPage: React.FC = () => {
           </div>
           <div className="text-(length:--font-size-sm) text-text-secondary mt-0.5 space-y-0.5 tabular-nums">
             {record.linePreview?.slice(0, 2).map((line) => {
-              // QĐ-02: "X Thùng + Y Viên" by the lot, else the carton snapshot, else the newest lot in use.
+              // QĐ-02: "X <carton> + Y <base>" by catalogue names by the lot, else the carton snapshot, else the newest lot in use.
               const qty = formatCartons(
                 line.qtyBase || undefined,
                 line.lot?.piecesPerCarton ?? line.packagingSnapshot?.baseUnitsPerPackage ?? line.fallbackPiecesPerCarton ?? undefined,
-                line.baseUom?.name || line.baseUom?.code || "",
+                unitName(line.baseUom?.code),
+                          cartonLabel(line, unitName) ?? "",
               );
               return (
               <div
@@ -479,7 +482,8 @@ export const ReplenishmentsListPage: React.FC = () => {
                         const qty = formatCartons(
                           line.qtyBase || undefined,
                           line.lot?.piecesPerCarton ?? line.packagingSnapshot?.baseUnitsPerPackage ?? line.fallbackPiecesPerCarton ?? undefined,
-                          line.baseUom?.name || line.baseUom?.code || "",
+                          unitName(line.baseUom?.code),
+                          cartonLabel(line, unitName) ?? "",
                         );
                         return (
                           <div key={line.id} className="text-text-secondary break-words">

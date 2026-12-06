@@ -1,3 +1,4 @@
+import { unitSelectOptions } from "@shared/lib/useUnitName";
 import {
   AppstoreOutlined,
   DeleteOutlined,
@@ -126,19 +127,7 @@ export function ReplenishmentProductMobileCards({
           }
           return [];
         })();
-        const unitOptions = availableUnits.map((u) => ({
-          value: u.code,
-          label: u.code,
-        }));
-        if (
-          line?.enteredUnit &&
-          !unitOptions.some((opt) => opt.value === line.enteredUnit)
-        ) {
-          unitOptions.unshift({
-            value: line.enteredUnit,
-            label: line.enteredUnit,
-          });
-        }
+        const unitOptions = unitSelectOptions(availableUnits, line?.enteredUnit);
 
         return (
           <article

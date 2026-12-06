@@ -31,7 +31,7 @@ describe('inspection quantity conversion', () => {
   });
   it('splits into whole cartons and loose pieces', () => {
     expect(lineQuantities(context, { ...line, enteredQty: '10', enteredUnit: 'Viên' })).toMatchObject({ cartons: '2', loose: '2', cartonUnit: 'Thùng' });
-    expect(describeQuantities(sumQuantities(context, [{ ...line, enteredQty: '10', enteredUnit: 'Viên' }]))).toContain('2 Thùng + 2 Viên = 10 Viên');
+    expect(describeQuantities(sumQuantities(context, [{ ...line, enteredQty: '10', enteredUnit: 'Viên' }]), code => code ?? "")).toContain('2 Thùng + 2 Viên = 10 Viên');
   });
   it('rejects carton units for loose goods across normal, carton-base, and missing-base contexts', () => {
     const looseCarton = { ...line, qualityCode: 'GOOD' as const, ownershipDecision: 'CUSTODY' as const, packagingCondition: 'LOOSE' as const };
@@ -61,9 +61,9 @@ describe('inspection quantity conversion', () => {
   });
   // QĐ-02: totals read in cartons and pieces only; m² is no longer shown.
   it('describes totals without m²', () => {
-    expect(describeQuantities(sumQuantities(context, [{ ...line, enteredQty: '10', enteredUnit: 'Viên' }]))).toBe('2 Thùng + 2 Viên = 10 Viên');
-    expect(describeQuantities(sumQuantities(context, [line]))).toBe('2 Thùng = 8 Viên');
-    expect(describeQuantities(sumQuantities(context, [{ ...line, enteredQty: '4002', enteredUnit: 'Viên' }]))).toBe('1.000 Thùng + 2 Viên = 4.002 Viên');
+    expect(describeQuantities(sumQuantities(context, [{ ...line, enteredQty: '10', enteredUnit: 'Viên' }]), code => code ?? "")).toBe('2 Thùng + 2 Viên = 10 Viên');
+    expect(describeQuantities(sumQuantities(context, [line]), code => code ?? "")).toBe('2 Thùng = 8 Viên');
+    expect(describeQuantities(sumQuantities(context, [{ ...line, enteredQty: '4002', enteredUnit: 'Viên' }]), code => code ?? "")).toBe('1.000 Thùng + 2 Viên = 4.002 Viên');
   });
   it('sums mixed units into one base amount', () => {
     expect(sumQuantities(context, [line, { ...line, enteredQty: '3', enteredUnit: 'Viên' }]).base).toBe('11');

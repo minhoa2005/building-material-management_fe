@@ -4,8 +4,9 @@ import { Provider } from 'react-redux';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { server } from '@test/msw/server';
+import { uom, uomCatalogue } from '@test/msw/uoms';
 import { store } from '@app/store';
-import { ownerStore } from '@shared/lib';
+import { baseApi, ownerStore } from '@shared/lib';
 import type { ReplenishmentOrder } from '@shared/types/replenishments/replenishment-legacy.types';
 import { ReplenishmentDetailPage } from '@features/replenishments/detail/ReplenishmentDetailPage';
 import { ReplenishmentsListPage } from '@features/replenishments/list/ReplenishmentsListPage';
@@ -92,6 +93,9 @@ describe('replenishment role actions', () => {
 describe('UC-02 View replenishment request details (ReplenishmentDetailPage)', () => {
   beforeEach(() => {
     localStorage.clear();
+    // Units are shown by catalogue name (plan "Đơn vị tính lấy từ danh mục"): name the codes the mock detail stores.
+    store.dispatch(baseApi.util.resetApiState());
+    server.use(uomCatalogue(undefined, [uom('BOX', 'Thùng'), uom('M2', 'Mét vuông'), uom('PIECE', 'Viên')]));
   });
 
   afterEach(() => {
@@ -130,10 +134,10 @@ describe('UC-02 View replenishment request details (ReplenishmentDetailPage)', (
 
     // Requested entered quantity & breakdown
     // QĐ-02: the line has no carton size (no lot, snapshot or fallback), so it reads in the base unit.
-    expect(screen.getAllByText('72 Mét vuông').length).toBeGreaterThanOrEqual(1);
+    expect((await screen.findAllByText('72 Mét vuông')).length).toBeGreaterThanOrEqual(1);
 
     // Current warehouse available stock
-    expect(screen.getByText('15,5 Mét vuông')).toBeInTheDocument();
+    expect(await screen.findByText('15,5 Mét vuông')).toBeInTheDocument();
   });
 
   it('renders approval history and related purchase orders sections', async () => {

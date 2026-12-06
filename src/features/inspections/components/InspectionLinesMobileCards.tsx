@@ -1,4 +1,5 @@
 import { exactOrZero, parseExactDecimal } from "@shared/lib/exactDecimal";
+import { useUnitName } from "@shared/lib/useUnitName";
 import React from "react";
 import { DeleteOutlined, ScissorOutlined } from "@ant-design/icons";
 import { Button, EmptyState, Input, Select, Tag } from "@shared/ui";
@@ -12,6 +13,9 @@ import type {
 } from "@shared/types/inspections/inspection.types";
 import {
   cartonUnitOf,
+  defaultInspectionUnit,
+  formatPoLineQty,
+  packagingLabels,
   formatQty,
   inspectionRowKey,
   lineQuantities,
@@ -32,19 +36,14 @@ const QUALITY_OPTIONS = [
   { value: "PENDING", label: QUALITY_LABELS.PENDING },
 ];
 
-const PACKAGING_LABELS: Record<InspectionLineItem["packagingCondition"], string> = {
-  SEALED: "Nguyên thùng",
-  LOOSE: "Hàng lẻ",
-  OPENED: "Thùng mở/rách",
+// Decision 3: carton labels follow the carton unit's catalogue name ("Hộp nguyên", "Hộp mở/rách").
+const packagingLabelsFor = (cartonName: string): Record<InspectionLineItem["packagingCondition"], string> => ({
+  ...packagingLabels(cartonName),
   TORN: "Rách vỡ bao bì",
   UNKNOWN: "Chưa rõ",
-};
-
-const PACKAGING_OPTIONS = [
-  { value: "SEALED", label: PACKAGING_LABELS.SEALED },
-  { value: "OPENED", label: PACKAGING_LABELS.OPENED },
-  { value: "LOOSE", label: PACKAGING_LABELS.LOOSE },
-];
+});
+const packagingOptionsFor = (labels: ReturnType<typeof packagingLabelsFor>) =>
+  (["SEALED", "OPENED", "LOOSE"] as const).map((value) => ({ value, label: labels[value] }));
 
 const DECISION_LABELS: Record<InspectionLineItem["ownershipDecision"], string> = {
   ACCEPT: "Nhận hàng",
@@ -63,6 +62,7 @@ export interface InspectionLinesMobileCardsProps {
   context?: InspectionContextResponse;
   readOnly: boolean;
   compareWithPo: boolean;
+  maxLines?: number;
   receivingLocations: Array<{ value: string; label: string }>;
   errors: InspectionRowErrors;
   quantityErrors?: Record<string, string>;
@@ -78,6 +78,7 @@ export const InspectionLinesMobileCards: React.FC<InspectionLinesMobileCardsProp
   context,
   readOnly,
   compareWithPo,
+  maxLines = 100,
   receivingLocations,
   errors,
   quantityErrors,
@@ -87,6 +88,10 @@ export const InspectionLinesMobileCards: React.FC<InspectionLinesMobileCardsProp
   onRemoveLine,
   onOpenLotPicker,
 }) => {
+  const unitName = useUnitName();
+  // shortcut: one carton unit per catalogue (plan decision 6); name labels per line once a second carton unit exists.
+  const PACKAGING_LABELS = packagingLabelsFor(unitName(cartonUnitOf(context, "")) || "Bao bì");
+  const PACKAGING_OPTIONS = packagingOptionsFor(PACKAGING_LABELS);
   const baseUnitOf = (poLineId: string) =>
     lineQuantities(context, { poLineId, lotId: "", enteredQty: "0" }).baseUnit;
   const perCartonOf = (lotId: string) =>
@@ -126,7 +131,6 @@ export const InspectionLinesMobileCards: React.FC<InspectionLinesMobileCardsProp
             : null);
         const editSpecParts = formatProductSpecSummary(resolvedSpec, {
           piecesPerCarton: resolvedLotSpec?.piecesPerCarton,
-          packageUnit: "Thùng",
           baseUnit: resolvedSpec?.baseUnit || baseUnitOf(line.poLineId),
         });
         const q = lineQuantities(context, line);
@@ -134,10 +138,11 @@ export const InspectionLinesMobileCards: React.FC<InspectionLinesMobileCardsProp
         const baseUnit = baseUnitOf(line.poLineId);
         const cartonUnit = cartonUnitOf(context, baseUnit);
         const unitErr = looseUnitError(context, line) ?? rowErr?.enteredUnit;
+        const hasLot = Boolean(line.lotId);
         const unitOptions = [
-          ...(cartonUnit && perCartonOf(line.lotId) ? [cartonUnit] : []),
+          ...(cartonUnit && (!hasLot || parseExactDecimal(perCartonOf(line.lotId))?.gt(0)) ? [cartonUnit] : []),
           baseUnit,
-        ].map((value) => ({ value, label: value }));
+        ].map((value) => ({ value, label: unitName(value) }));
 
         const isAccept = line.ownershipDecision === "ACCEPT";
         const isCustody = line.ownershipDecision === "CUSTODY";
@@ -180,7 +185,7 @@ export const InspectionLinesMobileCards: React.FC<InspectionLinesMobileCardsProp
               : undefined;
             const actual = current === undefined ? undefined : received.plus(current).toFixed();
             const orderedQty = parseExactDecimal(poQty?.orderedQtyBase)?.toFixed();
-            poComparisonText = `${formatQty(actual, 6)} / ${formatQty(orderedQty, 6)} ${baseUnit}`;
+            poComparisonText = `${formatPoLineQty(context, line.poLineId, actual, unitName)} / ${formatPoLineQty(context, line.poLineId, orderedQty, unitName)}`;
           }
         }
 
@@ -212,7 +217,7 @@ export const InspectionLinesMobileCards: React.FC<InspectionLinesMobileCardsProp
                     icon={<ScissorOutlined />}
                     aria-label={splitLabel}
                     title={splitLabel}
-                    disabled={line.ownershipDecision === "REJECT"}
+                    disabled={line.ownershipDecision === "REJECT" || lines.length >= maxLines}
                     onClick={() => onSplitLine(idx)}
                     className="!h-10 !w-10 !p-0 text-text-secondary hover:text-brand"
                   />
@@ -261,7 +266,9 @@ export const InspectionLinesMobileCards: React.FC<InspectionLinesMobileCardsProp
                           onUpdateLine(idx, {
                             poLineId: newPoLineId as string,
                             lotId: "",
-                            enteredUnit: baseUnitOf(newPoLineId as string),
+                            enteredQty: "",
+                            quantityTouched: undefined,
+                            enteredUnit: defaultInspectionUnit(context, newPoLineId as string),
                           });
                         }}
                         options={context?.lines?.filter(Boolean).map((p) => {
@@ -339,6 +346,7 @@ export const InspectionLinesMobileCards: React.FC<InspectionLinesMobileCardsProp
                       <Input
                         {...aria}
                         aria-label="Thực nhận"
+                        disabled={!hasLot}
                         inputMode="decimal"
                         placeholder="0"
                         status={qtyErr ? "error" : undefined}
@@ -362,13 +370,14 @@ export const InspectionLinesMobileCards: React.FC<InspectionLinesMobileCardsProp
                   Đơn vị
                 </div>
                 {readOnly ? (
-                  <div className="text-(length:--font-size-md) text-text-main">{unit || "—"}</div>
+                  <div className="text-(length:--font-size-md) text-text-main">{unitName(unit) || "—"}</div>
                 ) : (
                   <FieldError error={unitErr}>
                     {(aria) => (
                       <Select
                         {...aria}
                         aria-label="Đơn vị"
+                        disabled={!hasLot}
                         status={unitErr ? "error" : undefined}
                         value={unit}
                         onChange={(val) => onUnitChange(idx, val as string)}
@@ -394,6 +403,7 @@ export const InspectionLinesMobileCards: React.FC<InspectionLinesMobileCardsProp
                 ) : (
                   <Select
                     aria-label="Chất lượng"
+                    disabled={!hasLot}
                     value={line.qualityCode}
                     labelRender={({ label }) => label ?? qualityLabel}
                     onChange={(val) =>
@@ -418,6 +428,7 @@ export const InspectionLinesMobileCards: React.FC<InspectionLinesMobileCardsProp
                 ) : (
                   <Select
                     aria-label="Tình trạng bao bì"
+                    disabled={!hasLot}
                     value={line.packagingCondition}
                     labelRender={({ label }) => label ?? PACKAGING_LABELS[line.packagingCondition]}
                     onChange={(val) =>
@@ -448,6 +459,7 @@ export const InspectionLinesMobileCards: React.FC<InspectionLinesMobileCardsProp
                       <Select
                         {...aria}
                         aria-label="Quyết định xử lý"
+                        disabled={!hasLot}
                         value={line.ownershipDecision}
                         labelRender={({ label }) => label ?? decisionLabel}
                         onChange={(val) =>
@@ -490,6 +502,7 @@ export const InspectionLinesMobileCards: React.FC<InspectionLinesMobileCardsProp
                       <Select
                         {...aria}
                         aria-label="Vị trí tiếp nhận"
+                        disabled={!hasLot}
                         value={line.destinationLocationId || undefined}
                         placeholder="-- Chọn bãi tiếp nhận --"
                         onChange={(val) =>

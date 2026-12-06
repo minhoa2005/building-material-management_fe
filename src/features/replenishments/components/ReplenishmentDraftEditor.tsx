@@ -948,7 +948,7 @@ export function ReplenishmentDraftEditor({
     const isSingleEmptyLine =
       currentLines.length === 1 && !currentLines[0]?.productId;
 
-    const defaultUnit = product.units?.[0]?.code || product.baseUnit || "Viên";
+    const defaultUnit = product.units?.[0]?.code || product.baseUnit || "";
 
     const newLine: DraftLine = {
       _rowKey: `row-${++rowKeySeq.current}`,

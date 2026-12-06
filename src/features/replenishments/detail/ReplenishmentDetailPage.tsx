@@ -62,6 +62,7 @@ import { ReplenishmentHistoryTab } from './components/ReplenishmentHistoryTab';
 import { ReplenishmentLinesTab } from './components/ReplenishmentLinesTab';
 import { ReplenishmentReferencesTab } from './components/ReplenishmentReferencesTab';
 import { ReplenishmentSmartCards } from './components/ReplenishmentSmartCards';
+import { useUnitName } from '@shared/lib/useUnitName';
 import { ReplenishmentStatusRibbon } from './components/ReplenishmentStatusRibbon';
 
 export const ReplenishmentDetailPage: React.FC = () => {
@@ -74,6 +75,7 @@ const ReplenishmentDetailContent: React.FC<{
   id: string | undefined;
   role: ReturnType<typeof useCurrentRole>;
 }> = ({ id, role }) => {
+  const unitName = useUnitName();
   const navigate = useNavigate();
   const goBack = useNavigateBack('/replenishments');
   const currentUserId = getCurrentUser()?.id;
@@ -551,7 +553,7 @@ const ReplenishmentDetailContent: React.FC<{
     ).length ??
     (storeOrder?.items.filter((i) => Boolean(i.purchaseOrderId)).length ? 1 : 0);
 
-  const baseUomName = detailData?.lines?.[0]?.baseUom?.name || 'Viên';
+  const baseUomName = unitName(detailData?.lines?.[0]?.baseUom?.code);
 
   const detailEligibleLines =
     detailData && normalizedStatus === 'APPROVED'

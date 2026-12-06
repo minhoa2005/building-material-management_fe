@@ -84,6 +84,8 @@ export interface ReplenishmentLinePreviewDTO {
   } | null;
   /** QĐ-02: pieces per carton of the newest lot in use, sent only when the line has no packaging snapshot. */
   fallbackPiecesPerCarton?: string | number | null;
+  /** Carton unit code of that same lot (plan "Đơn vị tính lấy từ danh mục", Phần 2). */
+  fallbackPackageUnit?: string | null;
 }
 
 export interface ReplenishmentListItem {

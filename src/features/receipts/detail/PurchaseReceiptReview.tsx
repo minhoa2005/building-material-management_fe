@@ -1,4 +1,5 @@
 import { FieldError } from '@shared/components/FieldError';
+import { cartonLabel, useUnitName } from '@shared/lib/useUnitName';
 import { exactOrZero } from '@shared/lib/exactDecimal';
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
@@ -80,6 +81,7 @@ export function PurchaseReceiptReview({
   const canSeeFinancials = role === 'owner' || role === 'accountant';
   const lines = useMemo(() => receipt.lines ?? [], [receipt.lines]);
   const productLookup = useProductSpecLookup(lines);
+  const unitName = useUnitName();
 
   const poLineMap = useMemo(() => {
     const map = new Map<string, PurchaseOrderLinePreview>();
@@ -99,15 +101,16 @@ export function PurchaseReceiptReview({
           poLine?.productSpec ??
           (line.productId ? productLookup.get(line.productId) : undefined) ??
           null;
-        const baseUnit = line.baseUnitSnapshot?.trim() || spec?.baseUnit?.trim() || null;
-        const enteredUnit = line.enteredUomCodeSnapshot || line.enteredUnit || line.packagingSnapshot?.packageUnit || baseUnit;
+        // Stored codes, shown by catalogue names.
+        const baseUnit = unitName(line.baseUnitSnapshot?.trim() || spec?.baseUnit?.trim()) || null;
+        const enteredUnit = unitName(line.enteredUomCodeSnapshot || line.enteredUnit || line.packagingSnapshot?.packageUnit) || baseUnit;
         const sku = line.productSkuSnapshot ?? spec?.sku ?? poLine?.product?.sku ?? null;
         const name = line.productNameSnapshot ?? spec?.name ?? poLine?.product?.name ?? null;
         const note = line.note ?? line.poLineNote ?? poLine?.note ?? line.details?.handlingNote ?? null;
         const unitPrice = canSeeFinancials
           ? (line.unitPurchasePrice ?? poLine?.unitPurchasePrice ?? null)
           : null;
-        const poUnit = line.poEnteredUnit ?? poLine?.priceUnit ?? null;
+        const poUnit = unitName(line.poEnteredUnit ?? poLine?.priceUnit) || null;
         const lineAmount = canSeeFinancials ? line.receivedLineAmount ?? null : null;
 
         return {
@@ -124,7 +127,7 @@ export function PurchaseReceiptReview({
           note,
         };
       }),
-    [lines, poLineMap, productLookup, canSeeFinancials],
+    [lines, poLineMap, productLookup, canSeeFinancials, unitName],
   );
 
   const showFinancials = canSeeFinancials && resolvedLines.some((r) => r.unitPrice != null && r.unitPrice !== '');
@@ -196,11 +199,11 @@ export function PurchaseReceiptReview({
       width: 120,
       render: (_: unknown, { line, baseUnit, enteredUnit }: ResolvedReceiptRow) => {
         const perPackage = line.packagingSnapshot?.baseUnitsPerPackage ?? line.lotSpec?.piecesPerCarton;
-        const pkgUnit = line.packagingSnapshot?.packageUnit || 'Thùng';
+        const pkgUnit = cartonLabel(line, unitName);
         return (
           <div className="space-y-0.5">
             <div className="font-medium text-text-main text-(length:--font-size-md)">{enteredUnit || '(thiếu ĐVT)'}</div>
-            {baseUnit && perPackage != null && exactOrZero(perPackage).gt(0) && (
+            {baseUnit && pkgUnit && perPackage != null && exactOrZero(perPackage).gt(0) && (
               <div className="text-(length:--font-size-sm) text-text-secondary tabular-nums">
                 ({formatQuantity(perPackage, baseUnit)}/{pkgUnit})
               </div>
@@ -216,13 +219,13 @@ export function PurchaseReceiptReview({
       width: 185,
       render: (_: unknown, { line, baseUnit, enteredUnit }: ResolvedReceiptRow) => {
         const perPackage = line.packagingSnapshot?.baseUnitsPerPackage ?? line.lotSpec?.piecesPerCarton;
-        const pkgUnit = line.packagingSnapshot?.packageUnit || 'Thùng';
+        const pkgUnit = cartonLabel(line, unitName);
         return (
           <div className="text-right space-y-0.5">
             <div className="tabular-nums font-semibold text-text-main text-(length:--font-size-md)">
               {formatQuantity(line.qtyBase, baseUnit)}
             </div>
-            {baseUnit && perPackage != null && exactOrZero(perPackage).gt(0) && (
+            {baseUnit && pkgUnit && perPackage != null && exactOrZero(perPackage).gt(0) && (
               <div className="text-(length:--font-size-sm) text-text-secondary tabular-nums">
                 {formatCartons(line.qtyBase, perPackage, baseUnit, pkgUnit)}
               </div>
@@ -441,7 +444,7 @@ export function PurchaseReceiptReview({
           <div className="space-y-3">
             {resolvedLines.map((row) => {
               const perPackage = row.line.packagingSnapshot?.baseUnitsPerPackage ?? row.line.lotSpec?.piecesPerCarton;
-              const pkgUnit = row.line.packagingSnapshot?.packageUnit || 'Thùng';
+              const pkgUnit = cartonLabel(row.line, unitName);
               const quality = getQualityTag(row.line.details?.qualityCode);
               return (
                 <article
@@ -481,7 +484,7 @@ export function PurchaseReceiptReview({
                         <div className="tabular-nums font-semibold text-text-main text-(length:--font-size-md)">
                           {formatQuantity(row.line.qtyBase, row.baseUnit)}
                         </div>
-                        {row.baseUnit && perPackage != null && exactOrZero(perPackage).gt(0) && (
+                        {row.baseUnit && pkgUnit && perPackage != null && exactOrZero(perPackage).gt(0) && (
                           <div className="text-text-secondary tabular-nums">
                             {formatCartons(row.line.qtyBase, perPackage, row.baseUnit, pkgUnit)}
                           </div>
