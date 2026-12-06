@@ -196,7 +196,7 @@ export function quantityConversions(
   );
   if (norm.error || !(exactOrZero(norm.qtyBase).gt(0))) return null;
   const perCarton = lot ? (lot.piecesPerCarton ?? null) : undefined;
-  return quantityBreakdown(norm.qtyBase, units, perCarton, wholeBaseUnits);
+  return quantityBreakdown(norm.qtyBase, units, perCarton);
 }
 
 /** Area unit on a whole-piece product: the BE rounds the base quantity up to whole pieces. */

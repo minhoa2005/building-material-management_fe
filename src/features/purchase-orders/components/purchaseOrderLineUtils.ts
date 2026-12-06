@@ -1,4 +1,5 @@
 import { ExactDecimal, exactOrZero, parseExactDecimal } from '@shared/lib/exactDecimal';
+import { formatCartons } from '@shared/components/CartonQtyInput';
 import { DOCUMENT_DECIMAL_LIMIT, normalizeQuantity, readDocumentDecimal } from '@shared/lib/unitQuantity';
 import { formatDecimal } from '@shared/lib/format';
 
@@ -107,15 +108,18 @@ export function orderedBaseQuantity(
   return { ordered: ordered.toFixed(), over: ExactDecimal.max(0, ordered.minus(exactOrZero(remainingBase))).toFixed() };
 }
 
+/** "= 3 Hộp + 2 Viên" (QĐ-02); without a carton size or carton name it stays in the base unit. */
 export function orderedBaseNote(
   enteredQty: string,
   factor: string | number,
   roundArea: boolean,
   remainingBase: string | number,
   baseUnitName: string,
+  perCarton?: string | number | null,
+  cartonUnit?: string,
 ): string | null {
   const result = orderedBaseQuantity(enteredQty, factor, roundArea, remainingBase);
-  return result ? '= ' + formatDecimal(result.ordered) + ' ' + baseUnitName : null;
+  return result ? '= ' + formatCartons(result.ordered, perCarton ?? undefined, baseUnitName, cartonUnit ?? '') : null;
 }
 
 export function exceedsQuantityLimit(qty: InstanceType<typeof ExactDecimal>, limit: ReturnType<typeof maxEnteredQty>) {
@@ -133,17 +137,12 @@ export function validateUnitPrice(raw: string): string | undefined {
     : undefined;
 }
 
-/** Format unit label for display; shows code instead of "Mét vuông". */
+/** Unit label for display: the catalogue name, else the code (plan "Đơn vị tính lấy từ danh mục", rule 5). */
 export function formatUomLabel(
   uom?: { code?: string | null; name?: string | null } | null,
   fallback = '',
 ): string {
-  const name = uom?.name?.trim() || '';
-  const code = uom?.code?.trim() || '';
-  if (/^mét\s*vuông$/i.test(name)) {
-    return code || 'M2';
-  }
-  return name || code || fallback;
+  return uom?.name?.trim() || uom?.code?.trim() || fallback;
 }
 
 interface PricingQuantity {

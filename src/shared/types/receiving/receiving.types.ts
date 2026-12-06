@@ -128,6 +128,9 @@ export interface ReceivingContext {
     productSkuSnapshot?: string;
     productSpec?: ProductSpecInfo | null;
     note?: string | null;
+    packagingSnapshot?: { packageUnit?: string | null; baseUnitsPerPackage?: string | null } | null;
+    fallbackPiecesPerCarton?: string | number | null;
+    fallbackPackageUnit?: string | null;
   }>;
   locations: Array<{ _id: string; code: string; name?: string; kind: string }>;
   batches?: Array<{
@@ -161,6 +164,7 @@ export interface ReceivingContext {
     lineId: string;
     orderedQtyBase?: string | null;
     receivedQtyBase?: string | null;
+    cancelledQtyBase?: string | null;
     outstandingQtyBase: string | null;
     openDraftCommitmentQtyBase: string | null;
     acceptanceHeadroomQtyBase: string | null;

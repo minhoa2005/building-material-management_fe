@@ -1,5 +1,5 @@
-import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { exactOrZero, parseExactDecimal } from "@shared/lib/exactDecimal";
+import { useUnitName } from "@shared/lib/useUnitName";
 import React, { useEffect, useRef, useState } from "react";
 import {
   DeleteOutlined,
@@ -17,8 +17,9 @@ import {
 } from "@shared/ui";
 import type { ColumnsType } from "@shared/ui";
 import { FieldError } from "@shared/components/FieldError";
-import { useHasPermission } from "@shared/hooks";
+import { useHasPermission, useIsMobile } from "@shared/hooks";
 import { ProductSpecificationCell, formatProductSpecSummary } from "@shared/components";
+import { InspectionLinesMobileCards } from "./InspectionLinesMobileCards";
 import { LotPickerModal } from "./LotPickerModal";
 import type { LotListItem } from "@features/lots/api/lotsApi";
 import type {
@@ -29,6 +30,11 @@ import type {
 } from "@shared/types/inspections/inspection.types";
 import {
   cartonUnitOf,
+  defaultInspectionUnit,
+  describeQuantities,
+  formatPoLineQty,
+  packagingLabels,
+  piecesPerCartonLabel,
   formatQty,
   inspectionRowKey,
   lineQuantities,
@@ -66,6 +72,15 @@ const QUALITY_OPTIONS = [
   { value: "PENDING", label: QUALITY_LABELS.PENDING },
 ];
 
+// Decision 3: carton labels follow the carton unit's catalogue name ("Hộp nguyên", "Hộp mở/rách").
+const packagingLabelsFor = (cartonName: string): Record<InspectionLineItem["packagingCondition"], string> => ({
+  ...packagingLabels(cartonName),
+  TORN: "Rách vỡ bao bì",
+  UNKNOWN: "Chưa rõ",
+});
+const packagingOptionsFor = (labels: ReturnType<typeof packagingLabelsFor>) =>
+  (["SEALED", "OPENED", "LOOSE"] as const).map((value) => ({ value, label: labels[value] }));
+
 const DECISION_LABELS: Record<InspectionLineItem["ownershipDecision"], string> = {
   ACCEPT: "Nhận hàng",
   CUSTODY: "Tạm giữ",
@@ -88,26 +103,18 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
   errors = {},
   quantityErrors,
 }) => {
-  const {name: packagingName} = usePackagingUnit();
-  const PACKAGING_LABELS: Record<InspectionLineItem["packagingCondition"], string> = {
-    SEALED: `Nguyên ${packagingName.toLocaleLowerCase('vi')}`,
-    LOOSE: "Hàng lẻ",
-    OPENED: `${packagingName} mở/rách`,
-    TORN: "Rách vỡ bao bì",
-    UNKNOWN: "Chưa rõ",
-  };
-
-  const PACKAGING_OPTIONS = [
-    { value: "SEALED", label: PACKAGING_LABELS.SEALED },
-    { value: "OPENED", label: PACKAGING_LABELS.OPENED },
-    { value: "LOOSE", label: PACKAGING_LABELS.LOOSE },
-  ];
-
-
   const canCreateLot = useHasPermission("product_lot:create");
+  const unitName = useUnitName();
+  // shortcut: one carton unit per catalogue (plan decision 6); name labels per line once a second carton unit exists.
+  const packagingName = unitName(cartonUnitOf(context, "")) || "Bao bì";
+  const PACKAGING_LABELS = packagingLabelsFor(packagingName);
+  const PACKAGING_OPTIONS = packagingOptionsFor(PACKAGING_LABELS);
+  const isCompactViewport = useIsMobile(1023);
   const [lotDialogKey, setLotDialogKey] = useState<string | null>(null);
   const latestLines = useRef(lines);
   useEffect(() => { latestLines.current = lines; }, [lines]);
+  const latestContext = useRef(context);
+  useEffect(() => { latestContext.current = context; }, [context]);
   const receivingLocations = (context?.locations ?? [])
     .filter((location): location is NonNullable<typeof location> =>
       Boolean(location && location.kind === "RECEIVING"),
@@ -153,18 +160,29 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
   const handleLotChange = (index: number, lotId: string) => {
     const current = lines[index];
     if (!current) return;
-    const noCarton = !context?.batches?.find((b) => b?.id === lotId)
-      ?.piecesPerCarton;
-    const base = lineQuantities(context, current).base;
-    if (noCarton && isCartonLine(current) && base !== undefined) {
+    const perCarton = parseExactDecimal(
+      context?.batches?.find((b) => b?.id === lotId)?.piecesPerCarton,
+    );
+    const hasCarton = Boolean(perCarton?.gt(0));
+    if (!hasCarton && isCartonLine(current)) {
+      const base = lineQuantities(context, current).base;
       handleUpdateLine(index, {
         lotId,
-        enteredQty: exactOrZero(base).toDecimalPlaces(6).toFixed(),
         enteredUnit: baseUnitOf(current.poLineId),
+        ...(current.enteredQty.trim() && base !== undefined
+          ? { enteredQty: exactOrZero(base).toDecimalPlaces(6).toFixed() }
+          : {}),
       });
-    } else {
-      handleUpdateLine(index, { lotId });
+      return;
     }
+    if (!current.lotId && hasCarton) {
+      handleUpdateLine(index, {
+        lotId,
+        enteredUnit: defaultInspectionUnit(context, current.poLineId, lotId),
+      });
+      return;
+    }
+    handleUpdateLine(index, { lotId });
   };
 
   const handleUpdateLine = (
@@ -207,9 +225,25 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
   const handleLotCreated = async (key: string, poLineId: string, lot: LotListItem) => {
     await refreshContext?.();
     const current = latestLines.current;
+    const ctx = latestContext.current ?? context;
     const index = current.findIndex((line, position) => inspectionRowKey(line, position) === key && line.poLineId === poLineId);
     if (index >= 0) {
-      onChange(current.map((line, position) => position === index ? { ...line, lotId: lot.id } : line));
+      onChange(current.map((line, position) => {
+        if (position !== index) return line;
+        if (!line.lotId) {
+          const piecesPerCarton =
+            lot.piecesPerCarton ??
+            ctx?.batches?.find((b) => b?.id === lot.id)?.piecesPerCarton;
+          const baseUnit = baseUnitOf(line.poLineId);
+          const cartonUnit = cartonUnitOf(ctx, baseUnit);
+          const enteredUnit =
+            cartonUnit && parseExactDecimal(piecesPerCarton)?.gt(0)
+              ? cartonUnit
+              : baseUnit;
+          return { ...line, lotId: lot.id, enteredUnit };
+        }
+        return { ...line, lotId: lot.id };
+      }));
       message.success(`Đã tạo lô ${lot.manufacturerLot} và chọn cho dòng ${index + 1}.`);
     }
     setLotDialogKey(null);
@@ -252,7 +286,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
       // QĐ-01: no lot until the worker confirms the number printed on the carton.
       lotId: "",
       enteredQty: "",
-      enteredUnit: baseUnitOf(firstPoLine._id),
+      enteredUnit: defaultInspectionUnit(context, firstPoLine._id),
       qualityCode: "GOOD",
       ownershipDecision: "ACCEPT",
       packagingCondition: "SEALED",
@@ -336,7 +370,9 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
                 handleUpdateLine(idx, {
                   poLineId: newPoLineId as string,
                   lotId: "",
-                  enteredUnit: baseUnitOf(newPoLineId as string),
+                  enteredQty: "",
+                  quantityTouched: undefined,
+                  enteredUnit: defaultInspectionUnit(context, newPoLineId as string),
                 });
               }}
               options={context?.lines?.filter(Boolean).map((p) => {
@@ -404,6 +440,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
       width: 144,
       align: "right",
       render: (_, line, idx) => {
+        const hasLot = Boolean(line.lotId);
         const quantityError = readOnly ? undefined : quantityErrors?.[inspectionRowKey(line, idx)];
         const q = lineQuantities(context, line);
         return (
@@ -416,6 +453,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
               <FieldError error={quantityError} compact>{(aria) => <Input
                 {...aria}
                 aria-label="Thực nhận"
+                disabled={!hasLot}
                 inputMode="decimal"
                 size="small"
                 placeholder="0"
@@ -430,9 +468,9 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
                 }
               />}</FieldError>
             )}
-            {exactOrZero(q.sqm).gt(0) && (
+            {q.cartonUnit && exactOrZero(q.base).gt(0) && (
               <div className="text-(length:--font-size-sm) text-text-secondary tabular-nums">
-                {formatQty(q.sqm, 6)} m²
+                {describeQuantities(sumQuantities(context, [line]), unitName)}
               </div>
             )}
           </div>
@@ -446,18 +484,20 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
       render: (_, line, idx) => {
         const unit = lineUnit(context, line);
         if (readOnly)
-          return <span className="text-(length:--font-size-sm) text-text-main">{unit || "—"}</span>;
+          return <span className="text-(length:--font-size-sm) text-text-main">{unitName(unit) || "—"}</span>;
         const baseUnit = baseUnitOf(line.poLineId);
         const cartonUnit = cartonUnitOf(context, baseUnit);
         const unitError = looseUnitError(context, line) ?? errors[inspectionRowKey(line, idx)]?.enteredUnit;
+        const hasLot = Boolean(line.lotId);
         const options = [
-          ...(cartonUnit && perCartonOf(line.lotId) ? [cartonUnit] : []),
+          ...(cartonUnit && (!hasLot || parseExactDecimal(perCartonOf(line.lotId))?.gt(0)) ? [cartonUnit] : []),
           baseUnit,
-        ].map((value) => ({ value, label: value }));
+        ].map((value) => ({ value, label: unitName(value) }));
         return (
           <FieldError error={unitError} compact>{(aria) => <Select
               {...aria}
               aria-label="Đơn vị"
+              disabled={!hasLot}
               status={unitError ? "error" : undefined}
               size="small"
               value={unit}
@@ -472,7 +512,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
       ? [
           {
             title: (
-              <span className="whitespace-nowrap">Thực nhận / Đặt mua</span>
+              <span className="whitespace-nowrap">Thực nhận / Còn nhận</span>
             ),
             key: "outstanding",
             width: 200,
@@ -494,9 +534,11 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
               const poQty = context?.quantities?.find(
                 (row) => row?.lineId === line.poLineId,
               );
-              const ordered = poQty?.orderedQtyBase;
-              // compareWithPo is only enabled on open drafts and active corrections, so prior posted receipts always apply.
+              // Same limit the server applies on confirm: ordered − received − short-closed − other inspections' draft receipts.
+              const remaining = parseExactDecimal(poQty?.acceptanceHeadroomQtyBase);
               const received = exactOrZero(poQty?.receivedQtyBase);
+              const draft = exactOrZero(poQty?.openDraftCommitmentQtyBase);
+              const cancelled = exactOrZero(poQty?.cancelledQtyBase);
               const matchingLines = lines.filter(
                 (l) =>
                   l.poLineId === line.poLineId &&
@@ -507,14 +549,30 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
               )
                 ? sumQuantities(context, matchingLines).base
                 : undefined;
-              const actual = current === undefined ? undefined : received.plus(current).toFixed();
-              const orderedQty = parseExactDecimal(ordered)?.toFixed();
+              const show = (qty: string | undefined) => formatPoLineQty(context, line.poLineId, qty, unitName);
+              const excess = current !== undefined && remaining ? exactOrZero(current).minus(remaining) : undefined;
+              const over = Boolean(excess?.gt(0));
+              const breakdown = [
+                `Đặt ${show(poQty?.orderedQtyBase ?? undefined)}`,
+                received.gt(0) && `Đã nhập ${show(received.toFixed())}`,
+                draft.gt(0) && `Nháp ${show(draft.toFixed())}`,
+                cancelled.gt(0) && `Chốt thiếu ${show(cancelled.toFixed())}`,
+              ].filter(Boolean).join(" · ");
               return (
-                <div className={readOnly ? undefined : "flex min-h-8 items-center justify-end"}>
-                  <span className="tabular-nums text-(length:--font-size-md) text-text-main">
-                    {formatQty(actual, 6)} / {formatQty(orderedQty, 6)}{" "}
-                    {baseUnitOf(line.poLineId)}
+                <div className={`flex flex-col items-end ${readOnly ? "" : "min-h-8 justify-center"}`}>
+                  <span className={`tabular-nums text-(length:--font-size-md) ${over ? "text-status-danger" : "text-text-main"}`}>
+                    {show(current)} / {show(remaining?.toFixed())}
                   </span>
+                  {over && (
+                    <span className="tabular-nums text-(length:--font-size-sm) text-status-danger">
+                      Vượt {show(excess!.toFixed())}
+                    </span>
+                  )}
+                  {(received.gt(0) || draft.gt(0) || cancelled.gt(0)) && (
+                    <span className="tabular-nums text-(length:--font-size-sm) text-text-secondary">
+                      {breakdown}
+                    </span>
+                  )}
                 </div>
               );
             },
@@ -541,6 +599,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
         return (
           <Select
             aria-label="Chất lượng"
+            disabled={!line.lotId}
             size="small"
             value={line.qualityCode}
             labelRender={({ label }) => label ?? QUALITY_LABELS[line.qualityCode]}
@@ -567,6 +626,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
         ) : (
           <Select
             aria-label="Tình trạng bao bì"
+            disabled={!line.lotId}
             size="small"
             value={line.packagingCondition}
             labelRender={({ label }) => label ?? PACKAGING_LABELS[line.packagingCondition]}
@@ -605,6 +665,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
           <FieldError error={decisionError} compact>{(aria) => <Select
               {...aria}
               aria-label="Quyết định xử lý"
+              disabled={!line.lotId}
               size="small"
               value={line.ownershipDecision}
               labelRender={({ label }) => label ?? decisionLabel}
@@ -653,6 +714,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
           <FieldError error={lineErr?.destinationLocationId} compact>{(aria) => <Select
               {...aria}
               aria-label="Vị trí tiếp nhận"
+              disabled={!line.lotId}
               size="small"
               value={line.destinationLocationId || undefined}
               placeholder="-- Chọn bãi tiếp nhận --"
@@ -726,7 +788,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
                 variant="outline"
                 title={splitLabel}
                 icon={<ScissorOutlined />}
-                disabled={line.ownershipDecision === "REJECT"}
+                disabled={line.ownershipDecision === "REJECT" || lines.length >= MAX_INSPECTION_LINES}
                 onClick={() => handleSplitLine(idx)}
                 className="text-text-secondary hover:text-brand"
               />
@@ -749,40 +811,65 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
 
   return (
     <div className="visible-table-scroll w-full min-w-0 space-y-3">
-      <Table<InspectionDraftLine>
-        className="inspection-lines-table"
-        rowKey={(record) => inspectionRowKey(record, lines.indexOf(record))}
-        columns={columns}
-        dataSource={lines}
-        pagination={false}
-        scroll={{ x: "max-content" }}
-        size="small"
-        bordered
-      />
+      {!readOnly && lines.some((line) => !line.lotId) && (
+        <p className="m-0 text-(length:--font-size-sm) text-text-secondary">
+          Chọn số lô ở từng dòng để nhập số lượng và thông tin kiểm hàng.
+        </p>
+      )}
+      {isCompactViewport ? (
+        <InspectionLinesMobileCards
+          lines={lines}
+          context={context}
+          readOnly={readOnly}
+          compareWithPo={compareWithPo}
+          maxLines={MAX_INSPECTION_LINES}
+          receivingLocations={receivingLocations}
+          errors={errors}
+          quantityErrors={quantityErrors}
+          onUpdateLine={handleUpdateLine}
+          onUnitChange={handleUnitChange}
+          onSplitLine={handleSplitLine}
+          onRemoveLine={handleRemoveLine}
+          onOpenLotPicker={setLotDialogKey}
+        />
+      ) : (
+        <Table<InspectionDraftLine>
+          className="inspection-lines-table"
+          rowKey={(record) => inspectionRowKey(record, lines.indexOf(record))}
+          columns={columns}
+          dataSource={lines}
+          pagination={false}
+          scroll={{ x: "max-content" }}
+          size="small"
+          bordered
+        />
+      )}
 
       {!readOnly && (
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-          <div className="flex items-center gap-2">
+        <div className="flex flex-col gap-2 pt-1 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
-              size="small"
+              size={isCompactViewport ? "middle" : "small"}
               variant="outline"
               leftIcon={<PlusOutlined />}
+              className="flex-1 sm:flex-none"
               onClick={handleAddLine}
               disabled={lines.length >= MAX_INSPECTION_LINES}
             >
               Thêm dòng
             </Button>
             <Button
-              size="small"
+              size={isCompactViewport ? "middle" : "small"}
               variant="danger-outline"
               leftIcon={<DeleteOutlined />}
+              className="flex-1 sm:flex-none"
               onClick={() => onChange([])}
               disabled={lines.length === 0}
             >
               Xóa hết
             </Button>
           </div>
-          <span className="text-xs text-text-secondary">
+          <span className="text-xs text-text-secondary tabular-nums">
             Tổng số: {lines.length} dòng
           </span>
         </div>
@@ -802,6 +889,8 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
           }}
           batches={lotDialogBatches}
           canCreate={canCreateLot}
+          cartonName={packagingName}
+          piecesLabel={piecesPerCartonLabel(unitName(baseUnitOf(lotDialogPoLine._id)), packagingName)}
           onSelect={(lotId) => {
             const index = lines.findIndex((line, position) => inspectionRowKey(line, position) === lotDialogKey);
             handleLotChange(index, lotId);

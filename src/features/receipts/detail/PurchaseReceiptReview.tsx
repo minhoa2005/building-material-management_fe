@@ -1,6 +1,5 @@
-import { packagingLabel } from '@shared/lib/packagingLabel';
-import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { FieldError } from '@shared/components/FieldError';
+import { cartonLabel, useUnitName } from '@shared/lib/useUnitName';
 import { exactOrZero } from '@shared/lib/exactDecimal';
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
@@ -8,7 +7,7 @@ import { CheckOutlined, CloseOutlined, ExportOutlined, ReloadOutlined } from '@a
 import { Alert, Button, Card, InlineValueSkeleton, Input, Modal, Table, Tag } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
 import { formatCurrency, formatDate, formatQuantity, sumDecimalValues, summarizeQuantitiesByUnit } from '@shared/lib';
-import { useCurrentRole } from '@shared/hooks';
+import { useCurrentRole, useIsMobile } from '@shared/hooks';
 import {
   ProductSpecificationCell,
   type ProductSpecInfo,
@@ -77,12 +76,12 @@ export function PurchaseReceiptReview({
   actions,
   onReload,
 }: PurchaseReceiptReviewProps) {
-  const {name: packagingName} = usePackagingUnit();
-
+  const isMobile = useIsMobile();
   const role = useCurrentRole().toLowerCase();
   const canSeeFinancials = role === 'owner' || role === 'accountant';
   const lines = useMemo(() => receipt.lines ?? [], [receipt.lines]);
   const productLookup = useProductSpecLookup(lines);
+  const unitName = useUnitName();
 
   const poLineMap = useMemo(() => {
     const map = new Map<string, PurchaseOrderLinePreview>();
@@ -102,15 +101,16 @@ export function PurchaseReceiptReview({
           poLine?.productSpec ??
           (line.productId ? productLookup.get(line.productId) : undefined) ??
           null;
-        const baseUnit = line.baseUnitSnapshot?.trim() || spec?.baseUnit?.trim() || null;
-        const enteredUnit = line.enteredUomCodeSnapshot || line.enteredUnit || line.packagingSnapshot?.packageUnit || baseUnit;
+        // Stored codes, shown by catalogue names.
+        const baseUnit = unitName(line.baseUnitSnapshot?.trim() || spec?.baseUnit?.trim()) || null;
+        const enteredUnit = unitName(line.enteredUomCodeSnapshot || line.enteredUnit || line.packagingSnapshot?.packageUnit) || baseUnit;
         const sku = line.productSkuSnapshot ?? spec?.sku ?? poLine?.product?.sku ?? null;
         const name = line.productNameSnapshot ?? spec?.name ?? poLine?.product?.name ?? null;
         const note = line.note ?? line.poLineNote ?? poLine?.note ?? line.details?.handlingNote ?? null;
         const unitPrice = canSeeFinancials
           ? (line.unitPurchasePrice ?? poLine?.unitPurchasePrice ?? null)
           : null;
-        const poUnit = line.poEnteredUnit ?? poLine?.priceUnit ?? null;
+        const poUnit = unitName(line.poEnteredUnit ?? poLine?.priceUnit) || null;
         const lineAmount = canSeeFinancials ? line.receivedLineAmount ?? null : null;
 
         return {
@@ -127,7 +127,7 @@ export function PurchaseReceiptReview({
           note,
         };
       }),
-    [lines, poLineMap, productLookup, canSeeFinancials],
+    [lines, poLineMap, productLookup, canSeeFinancials, unitName],
   );
 
   const showFinancials = canSeeFinancials && resolvedLines.some((r) => r.unitPrice != null && r.unitPrice !== '');
@@ -199,11 +199,11 @@ export function PurchaseReceiptReview({
       width: 120,
       render: (_: unknown, { line, baseUnit, enteredUnit }: ResolvedReceiptRow) => {
         const perPackage = line.packagingSnapshot?.baseUnitsPerPackage ?? line.lotSpec?.piecesPerCarton;
-        const pkgUnit = packagingLabel(line.packagingSnapshot?.packageUnit || packagingName);
+        const pkgUnit = cartonLabel(line, unitName);
         return (
           <div className="space-y-0.5">
             <div className="font-medium text-text-main text-(length:--font-size-md)">{enteredUnit || '(thiếu ĐVT)'}</div>
-            {baseUnit && perPackage != null && exactOrZero(perPackage).gt(0) && (
+            {baseUnit && pkgUnit && perPackage != null && exactOrZero(perPackage).gt(0) && (
               <div className="text-(length:--font-size-sm) text-text-secondary tabular-nums">
                 ({formatQuantity(perPackage, baseUnit)}/{pkgUnit})
               </div>
@@ -219,13 +219,13 @@ export function PurchaseReceiptReview({
       width: 185,
       render: (_: unknown, { line, baseUnit, enteredUnit }: ResolvedReceiptRow) => {
         const perPackage = line.packagingSnapshot?.baseUnitsPerPackage ?? line.lotSpec?.piecesPerCarton;
-        const pkgUnit = packagingLabel(line.packagingSnapshot?.packageUnit || packagingName);
+        const pkgUnit = cartonLabel(line, unitName);
         return (
           <div className="text-right space-y-0.5">
             <div className="tabular-nums font-semibold text-text-main text-(length:--font-size-md)">
               {formatQuantity(line.qtyBase, baseUnit)}
             </div>
-            {baseUnit && perPackage != null && exactOrZero(perPackage).gt(0) && (
+            {baseUnit && pkgUnit && perPackage != null && exactOrZero(perPackage).gt(0) && (
               <div className="text-(length:--font-size-sm) text-text-secondary tabular-nums">
                 {formatCartons(line.qtyBase, perPackage, baseUnit, pkgUnit)}
               </div>
@@ -440,50 +440,147 @@ export function PurchaseReceiptReview({
       )}
 
       <Card title={`Chi tiết hàng hóa nhập kho (${resolvedLines.length} mặt hàng)`}>
-        <Table<ResolvedReceiptRow>
-          dataSource={resolvedLines}
-          columns={lineColumns}
-          rowKey={(row) => row.line._id}
-          pagination={false}
-          scroll={{ x: 'max-content' }}
-          size="middle"
-          summary={
-            resolvedLines.length > 0
-              ? () => (
-                  <Table.Summary fixed>
-                    <Table.Summary.Row className="bg-bg-app font-semibold">
-                      <Table.Summary.Cell index={0} colSpan={showFinancials ? 4 : 5}>
-                        <span className="text-text-main text-(length:--font-size-md)">
-                          Tổng cộng ({resolvedLines.length} dòng hàng)
-                        </span>
-                      </Table.Summary.Cell>
-                      <Table.Summary.Cell index={showFinancials ? 4 : 5} align="right">
-                        <div className="tabular-nums text-text-main text-(length:--font-size-md)">
-                          {baseUnitTotals.map(({ total, unit }) => formatQuantity(total, unit)).join(', ') || '—'}
+        {isMobile ? (
+          <div className="space-y-3">
+            {resolvedLines.map((row) => {
+              const perPackage = row.line.packagingSnapshot?.baseUnitsPerPackage ?? row.line.lotSpec?.piecesPerCarton;
+              const pkgUnit = cartonLabel(row.line, unitName);
+              const quality = getQualityTag(row.line.details?.qualityCode);
+              return (
+                <article
+                  key={row.line._id}
+                  className="rounded-lg border border-border-divider bg-bg-card p-3 space-y-3"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-sm bg-bg-app px-1.5 text-(length:--font-size-sm) font-semibold text-text-secondary tabular-nums">
+                      #{row.line.lineNo ?? row.index + 1}
+                    </span>
+                    <Tag color={quality.color} className="m-0 text-(length:--font-size-sm) text-text-main!">
+                      {quality.label}
+                    </Tag>
+                  </div>
+                  <ProductSpecificationCell
+                    sku={row.sku}
+                    name={row.name}
+                    productSpec={row.spec}
+                    lotSpec={row.line.lotSpec}
+                    packagingSnapshot={row.line.packagingSnapshot}
+                    baseUnit={row.baseUnit}
+                    note={row.note}
+                    fallbackText={row.line.details?.poLineId ?? row.line._id}
+                  />
+                  <dl className="m-0 grid grid-cols-2 gap-3 border-t border-border-divider pt-3 text-(length:--font-size-sm)">
+                    <div className="min-w-0">
+                      <dt className="text-text-secondary mb-1">Mã lô</dt>
+                      <dd className="m-0">{renderLotBadge(row.line)}</dd>
+                    </div>
+                    <div className="min-w-0">
+                      <dt className="text-text-secondary mb-1">Vị trí nhận</dt>
+                      <dd className="m-0">{renderLocationCell(row.line)}</dd>
+                    </div>
+                    <div className="min-w-0">
+                      <dt className="text-text-secondary">Số lượng</dt>
+                      <dd className="m-0 space-y-0.5">
+                        <div className="tabular-nums font-semibold text-text-main text-(length:--font-size-md)">
+                          {formatQuantity(row.line.qtyBase, row.baseUnit)}
                         </div>
-                        {enteredUnitTotals.length > 0 &&
-                          enteredUnitTotals.some(
-                            (e, idx) => e.unit !== baseUnitTotals[idx]?.unit || e.total !== baseUnitTotals[idx]?.total,
-                          ) && (
-                            <div className="text-(length:--font-size-sm) font-normal text-text-secondary tabular-nums">
-                              ({enteredUnitTotals.map(({ total, unit }) => formatQuantity(total, unit)).join(', ')})
+                        {row.baseUnit && pkgUnit && perPackage != null && exactOrZero(perPackage).gt(0) && (
+                          <div className="text-text-secondary tabular-nums">
+                            {formatCartons(row.line.qtyBase, perPackage, row.baseUnit, pkgUnit)}
+                          </div>
+                        )}
+                        {row.line.enteredQty !== undefined && (row.line.enteredQty !== row.line.qtyBase || row.enteredUnit !== row.baseUnit) && (
+                          <div className="text-text-secondary tabular-nums">
+                            {formatQuantity(row.line.enteredQty, row.enteredUnit)} (chứng từ)
+                          </div>
+                        )}
+                      </dd>
+                    </div>
+                    {showFinancials && (
+                      <div className="min-w-0 text-right">
+                        <dt className="text-text-secondary">Thành tiền</dt>
+                        <dd className="m-0 space-y-0.5">
+                          <div className="tabular-nums font-semibold text-text-main text-(length:--font-size-md)">
+                            {row.lineAmount != null ? formatCurrency(row.lineAmount, currency) : '—'}
+                          </div>
+                          {row.unitPrice != null && (
+                            <div className="text-text-secondary tabular-nums">
+                              ĐG: {formatCurrency(row.unitPrice, currency)}
+                              {row.poUnit ? ` / ${row.poUnit}` : ''}
                             </div>
                           )}
-                      </Table.Summary.Cell>
-                      {showFinancials && (
-                        <Table.Summary.Cell index={5} align="right">
-                          <span className="tabular-nums font-bold text-text-main text-(length:--font-size-md)">
-                            {formatCurrency(totalAmount, currency)}
+                        </dd>
+                      </div>
+                    )}
+                  </dl>
+                </article>
+              );
+            })}
+            {resolvedLines.length > 0 && (
+              <div className="rounded-lg border border-border-divider bg-bg-app p-3 space-y-1 text-(length:--font-size-md)">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold text-text-main">Tổng cộng ({resolvedLines.length} dòng)</span>
+                  <span className="tabular-nums font-semibold text-text-main">
+                    {baseUnitTotals.map(({ total, unit }) => formatQuantity(total, unit)).join(', ') || '—'}
+                  </span>
+                </div>
+                {showFinancials && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-divider pt-1.5">
+                    <span className="text-(length:--font-size-sm) text-text-secondary">Tổng giá trị</span>
+                    <span className="tabular-nums font-bold text-brand">
+                      {formatCurrency(totalAmount, currency)}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        ) : (
+          <Table<ResolvedReceiptRow>
+            dataSource={resolvedLines}
+            columns={lineColumns}
+            rowKey={(row) => row.line._id}
+            pagination={false}
+            scroll={{ x: 'max-content' }}
+            size="middle"
+            summary={
+              resolvedLines.length > 0
+                ? () => (
+                    <Table.Summary fixed>
+                      <Table.Summary.Row className="bg-bg-app font-semibold">
+                        <Table.Summary.Cell index={0} colSpan={showFinancials ? 4 : 5}>
+                          <span className="text-text-main text-(length:--font-size-md)">
+                            Tổng cộng ({resolvedLines.length} dòng hàng)
                           </span>
                         </Table.Summary.Cell>
-                      )}
-                      <Table.Summary.Cell index={6} />
-                    </Table.Summary.Row>
-                  </Table.Summary>
-                )
-              : undefined
-          }
-        />
+                        <Table.Summary.Cell index={showFinancials ? 4 : 5} align="right">
+                          <div className="tabular-nums text-text-main text-(length:--font-size-md)">
+                            {baseUnitTotals.map(({ total, unit }) => formatQuantity(total, unit)).join(', ') || '—'}
+                          </div>
+                          {enteredUnitTotals.length > 0 &&
+                            enteredUnitTotals.some(
+                              (e, idx) => e.unit !== baseUnitTotals[idx]?.unit || e.total !== baseUnitTotals[idx]?.total,
+                            ) && (
+                              <div className="text-(length:--font-size-sm) font-normal text-text-secondary tabular-nums">
+                                ({enteredUnitTotals.map(({ total, unit }) => formatQuantity(total, unit)).join(', ')})
+                              </div>
+                            )}
+                        </Table.Summary.Cell>
+                        {showFinancials && (
+                          <Table.Summary.Cell index={5} align="right">
+                            <span className="tabular-nums font-bold text-text-main text-(length:--font-size-md)">
+                              {formatCurrency(totalAmount, currency)}
+                            </span>
+                          </Table.Summary.Cell>
+                        )}
+                        <Table.Summary.Cell index={6} />
+                      </Table.Summary.Row>
+                    </Table.Summary>
+                  )
+                : undefined
+            }
+          />
+        )}
       </Card>
 
       {/* Reverse Modal */}
@@ -514,10 +611,11 @@ export function PurchaseReceiptReview({
             }
           }}
           footer={
-            <div className="flex items-center justify-end gap-2">
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
               <Button
                 variant="outline"
                 leftIcon={<CloseOutlined />}
+                className="w-full sm:w-auto"
                 disabled={actions.isLoading || actions.uncertain}
                 onClick={() => actions.setPostModalOpen(false)}
               >
@@ -526,6 +624,7 @@ export function PurchaseReceiptReview({
               <Button
                 type="primary"
                 leftIcon={<CheckOutlined />}
+                className="w-full sm:w-auto"
                 loading={actions.isLoading}
                 disabled={
                   actions.isLoading ||
@@ -582,12 +681,13 @@ export function PurchaseReceiptReview({
           keyboard={!actions.uncertain && !actions.isLoading}
           maskClosable={false}
           footer={
-            <div className="flex items-center justify-end gap-2">
-              <Button leftIcon={<CloseOutlined />} disabled={actions.uncertain || actions.isLoading} onClick={() => actions.setCancelModalOpen(false)}>Đóng</Button>
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
+              <Button leftIcon={<CloseOutlined />} className="w-full sm:w-auto" disabled={actions.uncertain || actions.isLoading} onClick={() => actions.setCancelModalOpen(false)}>Đóng</Button>
               <Button
                 danger
                 type="primary"
                 leftIcon={<CloseOutlined />}
+                className="w-full sm:w-auto"
                 loading={actions.isLoading}
                 disabled={
                   actions.isLoading ||

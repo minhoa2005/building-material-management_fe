@@ -58,8 +58,8 @@ export const ReplenishmentSourceModal: React.FC<ReplenishmentSourceModalProps> =
     >
       <div className="space-y-6 pt-3">
         {/* Product summary banner */}
-        <div className="p-4 bg-bg-app rounded-md border border-border-divider flex flex-wrap justify-between items-center gap-4">
-          <div className="flex items-center gap-4">
+        <div className="p-4 bg-bg-app rounded-md border border-border-divider flex flex-col sm:flex-row sm:flex-wrap sm:justify-between sm:items-center gap-3 sm:gap-4">
+          <div className="flex items-center gap-3 sm:gap-4 min-w-0">
             {product.imageUrl ? (
               <img
                 src={product.imageUrl}
@@ -71,11 +71,11 @@ export const ReplenishmentSourceModal: React.FC<ReplenishmentSourceModalProps> =
                 <span>{product.sku ? product.sku.slice(0, 4) : 'SP'}</span>
               </div>
             )}
-            <div>
-              <div className="font-semibold text-text-main text-base leading-snug">
+            <div className="min-w-0">
+              <div className="font-semibold text-text-main text-base leading-snug break-words">
                 {product.name || 'Sản phẩm không rõ'}
               </div>
-              <div className="flex items-center gap-2 mt-1">
+              <div className="flex flex-wrap items-center gap-2 mt-1">
                 <span className="text-xs font-semibold text-brand font-mono bg-bg-brand-soft px-2 py-0.5 rounded-sm border border-border-brand-soft /* taste-skill-ignore */">
                   Mã hàng: {product.sku || 'N/A'}
                 </span>
@@ -87,7 +87,7 @@ export const ReplenishmentSourceModal: React.FC<ReplenishmentSourceModalProps> =
               </div>
             </div>
           </div>
-          <div className="text-right">
+          <div className="sm:text-right border-t sm:border-t-0 border-border-divider pt-2.5 sm:pt-0">
             <div className="text-xs font-medium text-text-secondary">Lượng yêu cầu</div>
             <div className="font-bold text-brand text-lg mt-0.5 tabular-nums">
               {formatDecimalNumber(enteredQty)} {enteredUom?.name || enteredUom?.code || ''}
@@ -186,7 +186,7 @@ export const ReplenishmentSourceModal: React.FC<ReplenishmentSourceModalProps> =
 
         {/* Evaluation snapshot section */}
         <div>
-          <h4 className="text-base font-semibold text-text-main flex items-center justify-between gap-2 mb-3">
+          <h4 className="text-base font-semibold text-text-main flex flex-wrap items-center justify-between gap-2 mb-3">
             <span className="flex items-center gap-2">
               <InfoCircleOutlined className="text-brand" />
               <span>Đánh giá khi lập yêu cầu</span>
@@ -200,7 +200,7 @@ export const ReplenishmentSourceModal: React.FC<ReplenishmentSourceModalProps> =
           </h4>
 
           {hasEvaluation ? (
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
               {evaluationSnapshot.suggestedQtyBase != null && (
                 <div className="p-4 bg-bg-brand-soft border border-border-brand-soft rounded-md">
                   <div className="text-xs font-medium text-text-secondary">

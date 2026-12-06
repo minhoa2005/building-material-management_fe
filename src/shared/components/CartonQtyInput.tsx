@@ -1,9 +1,8 @@
 import { usePackagingUnit } from '../hooks/usePackagingUnit';
-import { formatDecimal } from '../lib/format';
 import { packagingLabel } from '../lib/packagingLabel';
 import { useEffect, useRef, useState } from 'react';
 import { ExactDecimal } from '../lib/exactDecimal';
-import { isDocumentDecimal, readDocumentDecimal } from '../lib/unitQuantity';
+import { formatViQty, isDocumentDecimal, readDocumentDecimal } from '../lib/unitQuantity';
 import { Input } from '../ui/Input';
 
 // Quantities use the API's six-decimal contract; BigInt keeps the maths exact (no float rounding).
@@ -41,14 +40,17 @@ export function joinCartons(cartons: string, loose: string, perCarton?: number |
   return fromUnits(cartonUnits + looseUnits);
 }
 
-/** Falls back to the base quantity when the lot has no package size. */
+/**
+ * QĐ-02 shared display: "1.087 Hộp + 20 Viên"; falls back to the base quantity when there is no carton size.
+ * An empty cartonUnit means the carton unit is unknown: base units only (the default stays for other modules).
+ */
 export function formatCartons(qtyBase: string | undefined, perCarton: number | string | undefined, baseUnit: string, cartonUnit = 'Hộp'): string {
   if (qtyBase === undefined || qtyBase === '') return '—';
   const { cartons, loose } = splitCartons(qtyBase, perCarton);
-  if (cartons === '') return `${formatDecimal(qtyBase)} ${baseUnit}`;
+  if (cartons === '' || !cartonUnit) return `${formatViQty(qtyBase)} ${baseUnit}`;
   const parts = [] as string[];
-  if (cartons !== '0') parts.push(`${formatDecimal(cartons)} ${packagingLabel(cartonUnit)}`);
-  if (loose !== '0' || parts.length === 0) parts.push(`${formatDecimal(loose)} ${baseUnit}`);
+  if (cartons !== '0') parts.push(`${formatViQty(cartons)} ${cartonUnit}`);
+  if (loose !== '0' || parts.length === 0) parts.push(`${formatViQty(loose)} ${baseUnit}`);
   return parts.join(' + ');
 }
 
@@ -67,6 +69,10 @@ export interface CartonQtyInputProps {
   /** Lines entered in whole cartons hide the loose field (unless the value really has loose pieces). */
   cartonOnly?: boolean;
   allowFractionalCartons?: boolean;
+  /** Control size; use 'middle' on mobile card forms to preserve >= 40px touch height. */
+  size?: 'small' | 'middle';
+  /** Stretch fields across available width (e.g. inside mobile cards). */
+  fullWidth?: boolean;
 }
 
 /** Two-field quantity entry (cartons + loose pieces) that always reports the total in base units. */
@@ -85,10 +91,10 @@ type CartonQtyFieldProps = Omit<CartonQtyInputProps, 'onChange'> & {
 /** Exposes invalid typed parts separately from a cleared quantity. */
 export function CartonQtyField({
   value, perCarton, baseUnit, cartonUnit: explicitCartonUnit, onChange, disabled, invalid, label, cartonOnly,
-  allowFractionalCartons = false, documentQuantity, onQuantityBlur, ...aria
+  allowFractionalCartons = false, size = 'small', fullWidth = false, documentQuantity, onQuantityBlur, ...aria
 }: CartonQtyFieldProps) {
   const catalogUnit = usePackagingUnit();
-  const cartonUnit = packagingLabel(explicitCartonUnit || catalogUnit.name);
+  const cartonUnit = explicitCartonUnit || packagingLabel(catalogUnit.name);
   const hasCarton = Boolean(cartonSize(perCarton));
   const [parts, setParts] = useState(() => splitCartons(value, perCarton));
   const emitted = useRef(value);
@@ -124,16 +130,19 @@ export function CartonQtyField({
     onChange(total, total === "" && Boolean(next.cartons.trim() || next.loose.trim()));
   };
 
+  const showLoose = !(cartonOnly && hasCarton && (parts.loose === '' || parts.loose === '0'));
+  const inputWidthClass = fullWidth ? 'w-full min-w-0' : 'w-24';
+
   return (
-    <div className="flex items-center gap-2">
+    <div className={fullWidth ? (hasCarton && showLoose ? 'grid grid-cols-2 gap-2 w-full' : 'w-full') : 'flex items-center gap-2'}>
       {hasCarton && (
-        <Input {...aria} aria-label={`${label} - số ${cartonUnit}`} inputMode={allowFractionalCartons ? 'decimal' : 'numeric'} size="small" disabled={disabled}
-          status={invalid || aria['aria-invalid'] ? 'error' : undefined} className="w-24 text-right tabular-nums" suffix={<span className="text-xs">{cartonUnit}</span>}
+        <Input {...aria} aria-label={`${label} - số ${cartonUnit}`} inputMode={allowFractionalCartons ? 'decimal' : 'numeric'} size={size} disabled={disabled}
+          status={invalid || aria['aria-invalid'] ? 'error' : undefined} className={`${inputWidthClass} text-right tabular-nums`} suffix={<span className="text-xs">{cartonUnit}</span>}
           value={parts.cartons} onBlur={onQuantityBlur} onChange={e => update({ ...parts, cartons: e.target.value })} />
       )}
-      {!(cartonOnly && hasCarton && (parts.loose === '' || parts.loose === '0')) && (
-        <Input {...aria} aria-label={`${label} - số ${baseUnit} lẻ`} inputMode="decimal" size="small" disabled={disabled}
-          status={invalid || aria['aria-invalid'] ? 'error' : undefined} className="w-24 text-right tabular-nums" suffix={<span className="text-xs">{baseUnit}</span>}
+      {showLoose && (
+        <Input {...aria} aria-label={`${label} - số ${baseUnit} lẻ`} inputMode="decimal" size={size} disabled={disabled}
+          status={invalid || aria['aria-invalid'] ? 'error' : undefined} className={`${inputWidthClass} text-right tabular-nums`} suffix={<span className="text-xs">{baseUnit}</span>}
           value={parts.loose} onBlur={onQuantityBlur} onChange={e => update({ ...parts, loose: e.target.value })} />
       )}
     </div>

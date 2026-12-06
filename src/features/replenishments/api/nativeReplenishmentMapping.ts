@@ -21,11 +21,13 @@ interface NativeItem {
   baseUnitSnapshot: string;
   baseUnitsPerUnit: string;
   lotId?: string;
-  lot?: ReplenishmentLineDetail["lot"];
-  fallbackPiecesPerCarton?: number;
+  lot?: { manufacturerLot: string; piecesPerCarton?: number | null };
   approvedQtyBase?: string;
   lineNo: number;
   packagingSnapshot?: { packageUnit?: string; baseUnitsPerPackage?: string };
+  lotSpec?: { manufacturerLot: string; piecesPerCarton?: number | null };
+  fallbackPiecesPerCarton?: string | number;
+  fallbackPackageUnit?: string;
   details?: {
     triggerType?: ReplenishmentSourceInput["triggerType"];
     reasonNote?: string;
@@ -144,6 +146,7 @@ function isNative(value: unknown): value is NativeRequest {
 }
 function nativeLine(item: NativeItem): ReplenishmentLineDetail {
   const details = item.details;
+  const lot = item.lotSpec ?? item.lot;
   return {
     id: item._id,
     lineNo: item.lineNo,
@@ -158,9 +161,12 @@ function nativeLine(item: NativeItem): ReplenishmentLineDetail {
     enteredQty: item.enteredQty,
     enteredUnit: item.enteredUnit,
     lotId: item.lotId,
-    lot: item.lot,
-    fallbackPiecesPerCarton: item.fallbackPiecesPerCarton,
+    lot: item.lotId && lot
+      ? { id: item.lotId, manufacturerLot: lot.manufacturerLot, piecesPerCarton: lot.piecesPerCarton ?? null }
+      : null,
     packagingSnapshot: item.packagingSnapshot ?? null,
+    fallbackPiecesPerCarton: item.fallbackPiecesPerCarton ?? null,
+    fallbackPackageUnit: item.fallbackPackageUnit ?? null,
     enteredUom: {
       id: item.enteredUnit,
       code: item.enteredUnit,

@@ -136,26 +136,29 @@ export const PurchaseOrderDetailPage: React.FC = () => {
         title={`Đơn mua hàng ${order.documentNo}`}
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Button variant="outline" leftIcon={<ArrowLeftOutlined />} onClick={goBack}>
+      <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:justify-between">
+        <Button variant="outline" leftIcon={<ArrowLeftOutlined />} onClick={goBack} className="self-start">
           Quay lại
         </Button>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 max-[768px]:w-full">
           <PurchaseOrderDraftActions key={order.id} order={order} />
           {canReceive && (
             <Button
               type="primary"
               leftIcon={<PlusOutlined />}
+              className="w-full md:w-auto"
               onClick={() => navigate(`/inspections/create?poId=${encodeURIComponent(order.id)}`)}
             >
               Kiểm hàng
             </Button>
           )}
-          <ExcelDocumentExportButton document={order} title={order.documentNo} />
+          <div className="w-full md:w-auto [&_button]:w-full md:[&_button]:w-auto">
+            <ExcelDocumentExportButton document={order} title={order.documentNo} />
+          </div>
         </div>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-12">
+      <div className="grid gap-4 md:gap-6 lg:grid-cols-12">
       <Card title="Thông tin chung" className="lg:col-span-8">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 text-sm">
           <div>
@@ -168,7 +171,7 @@ export const PurchaseOrderDetailPage: React.FC = () => {
             Trạng thái: <Tag>{orderLabels[order.workflowStatus] ?? '—'}</Tag>
           </div>
           <div>Ngày lập: {date(order.createdAt)}</div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span>
               Ngày dự kiến giao: <strong>{date(order.expectedOn)}</strong>
             </span>
@@ -233,6 +236,7 @@ export const PurchaseOrderDetailPage: React.FC = () => {
       {/* 3 Tabs: Tiến độ dòng hàng, Chứng từ liên kết, Lịch sử nhận & kiểm */}
       <Tabs
         activeKey={activeTab}
+        className="status-tabs-wrap"
         onChange={setActiveTab}
         items={tabItems}
       />

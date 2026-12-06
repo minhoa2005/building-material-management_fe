@@ -7,7 +7,7 @@ import {
   ShoppingOutlined,
   InboxOutlined,
 } from "@ant-design/icons";
-import { useCurrentRole } from "@shared/hooks";
+import { useCurrentRole, useIsMobile } from "@shared/hooks";
 import {
   Button,
   EmptyState,
@@ -65,6 +65,7 @@ const SourceSelectSession: React.FC<ReplenishmentSourceSelectModalProps> = ({
   onSelectSource,
   role,
 }) => {
+  const isMobile = useIsMobile();
   const currentRole = useCurrentRole();
   const effectiveRole = role || currentRole;
   const isSales = effectiveRole === "sales";
@@ -168,12 +169,12 @@ const SourceSelectSession: React.FC<ReplenishmentSourceSelectModalProps> = ({
     >
       <div className="space-y-4 pt-2">
         {/* Product Context Banner */}
-        <div className="p-3 bg-[#f8f9fc] rounded-md border border-border-divider flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div className="space-y-0.5">
-            <div className="font-semibold text-text-main text-sm">
+        <div className="p-3 bg-bg-app rounded-md border border-border-divider flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="space-y-0.5 min-w-0">
+            <div className="font-semibold text-text-main text-sm break-words">
               {productName || "Sản phẩm"}
             </div>
-            <div className="flex items-center gap-2 text-text-secondary">
+            <div className="flex flex-wrap items-center gap-2 text-text-secondary">
               <span className="font-mono bg-white px-2 py-0.5 rounded-sm border border-border-divider font-semibold text-text-main">
                 Mã hàng: {productSku || "---"}
               </span>
@@ -186,7 +187,7 @@ const SourceSelectSession: React.FC<ReplenishmentSourceSelectModalProps> = ({
             </div>
           </div>
           {currentSourceDocInfo?.documentNo && (
-            <div className="text-right">
+            <div className="sm:text-right">
               <span className="text-text-tertiary">Đang liên kết: </span>
               <Tag
                 color={
@@ -271,12 +272,92 @@ const SourceSelectSession: React.FC<ReplenishmentSourceSelectModalProps> = ({
                 }
               />
             </div>
+          ) : isMobile ? (
+            <div className="max-h-[55vh] overflow-y-auto divide-y divide-border-divider">
+              {filteredDocs.map((doc) => {
+                const items = doc.items || [];
+                const isMultiLineSo =
+                  doc.documentType === "sales_orders" && items.length > 1;
+                return (
+                  <div key={doc.id} className="p-3 space-y-2.5 bg-bg-card">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0 space-y-1">
+                        <div className="font-semibold text-text-main text-(length:--font-size-md) break-words">
+                          {doc.documentNo}
+                          {doc.documentType === "stocktakes" && items[0]?.label
+                            ? `, ${items[0].label}`
+                            : ""}
+                        </div>
+                        <Tag
+                          color={
+                            doc.documentType === "stocktakes" ? "blue" : "purple"
+                          }
+                          className="text-(length:--font-size-sm) font-medium m-0 px-2 py-0 text-text-main!"
+                        >
+                          {doc.documentType === "stocktakes" ? "Kiểm kê" : "Yêu cầu khách"}
+                        </Tag>
+                      </div>
+                      {!isMultiLineSo && (
+                        <Button
+                          type="primary"
+                          size="middle"
+                          leftIcon={<CheckOutlined />}
+                          className="shrink-0 text-(length:--font-size-sm) font-medium"
+                          onClick={() => handleSelectDoc(doc)}
+                        >
+                          Chọn
+                        </Button>
+                      )}
+                    </div>
+
+                    {items.length === 0 ? (
+                      <div className="text-(length:--font-size-sm) text-text-secondary italic">
+                        Khớp theo bối cảnh kho / snapshot
+                      </div>
+                    ) : isMultiLineSo ? (
+                      <div className="space-y-2">
+                        <div className="text-(length:--font-size-sm) text-text-secondary font-medium">
+                          Chọn dòng đơn hàng cần bổ sung:
+                        </div>
+                        <div className="space-y-1.5">
+                          {items.map((item) => (
+                            <Button
+                              type="default"
+                              size="middle"
+                              key={item.id}
+                              className="w-full flex items-center justify-between gap-2 p-2.5 h-auto text-left text-(length:--font-size-sm)"
+                              onClick={() => handleSelectDoc(doc, item)}
+                            >
+                              <span className="font-medium text-text-main break-words whitespace-normal">
+                                {item.label}
+                              </span>
+                              <span className="text-(length:--font-size-sm) text-brand font-semibold whitespace-nowrap shrink-0">
+                                Chọn dòng
+                              </span>
+                            </Button>
+                          ))}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="space-y-0.5 text-(length:--font-size-sm)">
+                        <div className="text-text-main font-medium break-words">
+                          {items[0]?.label || productName}
+                        </div>
+                        <div className="text-text-secondary">
+                          Mặt hàng khớp trực tiếp với yêu cầu
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           ) : (
             <Table<ReplenishmentSourceDocument>
               dataSource={filteredDocs}
               rowKey="id"
               pagination={false}
-              scroll={{ y: 340 }}
+              scroll={{ x: "max-content", y: 340 }}
               onRow={(doc) => ({
                 onClick: () => {
                   const isMultiLineSo =
@@ -285,7 +366,7 @@ const SourceSelectSession: React.FC<ReplenishmentSourceSelectModalProps> = ({
                     handleSelectDoc(doc);
                   }
                 },
-                className: "cursor-pointer hover:bg-[#f0f5ff]",
+                className: "cursor-pointer hover:bg-bg-row-active",
               })}
               columns={[
                 {
@@ -404,7 +485,7 @@ const SourceSelectSession: React.FC<ReplenishmentSourceSelectModalProps> = ({
             />
           )}
           {/* Summary footer */}
-          <div className="px-4 py-2 bg-[#f8f9fc] border-t border-border-divider text-xs text-text-tertiary flex items-center justify-between">
+          <div className="px-4 py-2 bg-bg-app border-t border-border-divider text-xs text-text-tertiary flex items-center justify-between">
             <span>Hiển thị {filteredDocs.length} chứng từ phù hợp</span>
           </div>
         </div>

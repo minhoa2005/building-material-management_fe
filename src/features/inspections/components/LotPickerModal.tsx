@@ -1,4 +1,3 @@
-import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import React, { useState } from "react";
 import { BarcodeOutlined } from "@ant-design/icons";
 import { Alert, Button, Dialog, Input } from "@shared/ui";
@@ -16,15 +15,16 @@ export interface LotPickerModalProps {
   /** Verified lots of this product only, oldest first. */
   batches: Batch[];
   canCreate: boolean;
+  /** "Viên / hộp": base and carton unit names (decision 3). */
+  cartonName: string;
+  piecesLabel: string;
   onSelect: (lotId: string) => void;
   onCreated: (lot: LotListItem) => Promise<unknown> | void;
   onClose: () => void;
 }
 
 /** QĐ-01: the worker types the lot number printed on the carton, then picks the match or registers the lot. */
-export const LotPickerModal: React.FC<LotPickerModalProps> = ({ product, batches, canCreate, onSelect, onCreated, onClose }) => {
-  const {name: packagingName} = usePackagingUnit();
-
+export const LotPickerModal: React.FC<LotPickerModalProps> = ({ product, batches, canCreate, cartonName, piecesLabel, onSelect, onCreated, onClose }) => {
   const [printed, setPrinted] = useState("");
   const [saving, setSaving] = useState(false);
   const key = printedKey(printed);
@@ -44,26 +44,26 @@ export const LotPickerModal: React.FC<LotPickerModalProps> = ({ product, batches
           <div className="text-sm font-semibold text-text-main">{product.label}</div>
         </div>
         <div>
-          <label htmlFor="printed-lot" className="mb-1 block text-sm">Số lô in trên {packagingName.toLocaleLowerCase('vi')}</label>
+          <label htmlFor="printed-lot" className="mb-1 block text-sm">Số lô in trên {cartonName.toLocaleLowerCase('vi')}</label>
           <Input id="printed-lot" autoFocus maxLength={100} className="font-mono" placeholder="Ví dụ: L2611-A01"
             value={printed} disabled={saving} onChange={(event) => setPrinted(event.target.value)} />
         </div>
         {matches.map((batch) => (
-          <div key={batch.id} className="flex flex-wrap items-center justify-between gap-3 rounded border border-border-divider p-3">
-            <dl className="m-0 flex flex-wrap gap-x-6 gap-y-1 text-sm">
+          <div key={batch.id} className="flex flex-col gap-3 rounded-md border border-border-divider p-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+            <dl className="m-0 grid grid-cols-2 gap-3 text-sm sm:flex sm:flex-wrap sm:gap-x-6 sm:gap-y-1">
               {([
                 ["Số lô", batch.manufacturerLot],
                 ["Tông màu", batch.tone || "—"],
                 ["Cỡ gạch", batch.calibre || "—"],
-                [`Viên / ${packagingName.toLocaleLowerCase('vi')}`, batch.piecesPerCarton],
+                [piecesLabel, batch.piecesPerCarton],
               ] as const).map(([label, value]) => (
-                <div key={label}>
+                <div key={label} className="min-w-0">
                   <dt className="text-xs text-text-secondary">{label}</dt>
-                  <dd className="m-0 font-semibold">{value}</dd>
+                  <dd className="m-0 font-semibold break-words">{value}</dd>
                 </div>
               ))}
             </dl>
-            <Button type="primary" onClick={() => onSelect(batch.id)}>Chọn lô này</Button>
+            <Button type="primary" className="w-full sm:w-auto" onClick={() => onSelect(batch.id)}>Chọn lô này</Button>
           </div>
         ))}
         {key && !matches.length && (canCreate ? (

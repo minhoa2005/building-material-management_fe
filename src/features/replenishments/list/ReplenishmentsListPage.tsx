@@ -1,4 +1,6 @@
 import { ExcelExportButton } from '@shared/components/ExcelExportButton';
+import { formatCartons } from "@shared/components/CartonQtyInput";
+import { cartonLabel, useUnitName } from "@shared/lib/useUnitName";
 import React, { useState, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
@@ -11,23 +13,24 @@ import {
 import {
   Alert,
   Button,
+  CollapsibleFilters,
   EmptyState,
   Input,
   PageContainer,
   PageHeader,
+  Pagination,
   Table,
   TableSkeleton,
   Tabs,
   Tag,
 } from "@shared/ui";
 import type { ColumnsType } from "@shared/ui/Table";
-import { useCurrentRole, useStatusTabParam, type StatusTabDefinition } from "@shared/hooks";
+import { useCurrentRole, useIsMobile, useStatusTabParam, type StatusTabDefinition } from "@shared/hooks";
 import { useDebounce } from "@shared/hooks/useDebounce";
 import {
   workflowStatusMeta,
   decisionMeta,
   formatDate,
-  formatDecimalNumber,
 } from "../components/replenishmentUtils";
 import { useGetReplenishmentsQuery } from "@features/replenishments/api/replenishmentsApi";
 import type {
@@ -46,8 +49,10 @@ const REPLENISHMENT_STATUS_TABS: readonly StatusTabDefinition<ReplenishmentWorkf
 ];
 
 export const ReplenishmentsListPage: React.FC = () => {
+  const isMobile = useIsMobile();
   const navigate = useNavigate();
   const role = useCurrentRole();
+  const unitName = useUnitName();
 
   // Default tab based on role
   const isAccountant = role === "accountant";
@@ -191,13 +196,20 @@ export const ReplenishmentsListPage: React.FC = () => {
             {record.lineCount} dòng sản phẩm
           </div>
           <div className="text-(length:--font-size-sm) text-text-secondary mt-0.5 space-y-0.5 tabular-nums">
-            {record.linePreview?.slice(0, 2).map((line) => (
+            {record.linePreview?.slice(0, 2).map((line) => {
+              // QĐ-02: "X <carton> + Y <base>" by catalogue names by the lot, else the carton snapshot, else the newest lot in use.
+              const qty = formatCartons(
+                line.qtyBase || undefined,
+                line.lot?.piecesPerCarton ?? line.packagingSnapshot?.baseUnitsPerPackage ?? line.fallbackPiecesPerCarton ?? undefined,
+                unitName(line.baseUom?.code),
+                          cartonLabel(line, unitName) ?? "",
+              );
+              return (
               <div
                 key={line.id}
                 className="break-words"
-                title={`${line.product.name || line.product.sku}: ${formatDecimalNumber(line.enteredQty)} ${line.enteredUom?.name || line.enteredUom?.code || ""}`}
+                title={`${line.product.name || line.product.sku}: ${qty}`}
               >
-                ,{" "}
                 {line.product.sku && line.product.name ? (
                   <>
                     <span>{line.product.sku}</span>
@@ -209,10 +221,10 @@ export const ReplenishmentsListPage: React.FC = () => {
                     {line.product.name || line.product.sku}
                   </span>
                 )}
-                : {formatDecimalNumber(line.enteredQty)}{" "}
-                {line.enteredUom?.name || line.enteredUom?.code || ""}
+                : {qty}
               </div>
-            ))}
+              );
+            })}
             {record.lineCount > 2 && (
               <div>
                 và {record.lineCount - 2} sản phẩm khác...
@@ -266,10 +278,13 @@ export const ReplenishmentsListPage: React.FC = () => {
     <PageContainer>
       <PageHeader title="Đề nghị nhập hàng" />
 
-      {/* Top Row: Search/Filter date on left, 2 Action buttons on right */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-3 flex-1">
-          <div className="w-64">
+      {/* Top Row: Search/Filter date on left, Action buttons on right */}
+      <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
+        <CollapsibleFilters
+          activeCount={[searchTerm, createdFrom, createdTo].filter(Boolean).length}
+          className="grid grid-cols-1 gap-3 md:flex md:flex-wrap md:items-end md:gap-3 flex-1"
+        >
+          <div className="w-full md:w-64">
             <Input
               placeholder="Tìm theo số đề nghị..."
               prefix={<SearchOutlined className="text-text-muted" />}
@@ -282,27 +297,31 @@ export const ReplenishmentsListPage: React.FC = () => {
             />
           </div>
 
-          <div className="flex items-center gap-2">
-            <span className="text-sm text-text-muted">Từ ngày:</span>
-            <Input
-              type="date"
-              value={createdFrom}
-              onChange={(e) => {
-                setCreatedFrom(e.target.value);
-                setPage(1);
-              }}
-              className="w-36"
-            />
-            <span className="text-sm text-text-muted">Đến:</span>
-            <Input
-              type="date"
-              value={createdTo}
-              onChange={(e) => {
-                setCreatedTo(e.target.value);
-                setPage(1);
-              }}
-              className="w-36"
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:flex md:items-center md:gap-2">
+            <label className="w-full space-y-1 md:w-auto md:space-y-0 md:flex md:items-center md:gap-2">
+              <span className="block text-(length:--font-size-sm) text-text-secondary md:whitespace-nowrap">Từ ngày:</span>
+              <Input
+                type="date"
+                value={createdFrom}
+                onChange={(e) => {
+                  setCreatedFrom(e.target.value);
+                  setPage(1);
+                }}
+                className="w-full md:w-36"
+              />
+            </label>
+            <label className="w-full space-y-1 md:w-auto md:space-y-0 md:flex md:items-center md:gap-2">
+              <span className="block text-(length:--font-size-sm) text-text-secondary md:whitespace-nowrap">Đến:</span>
+              <Input
+                type="date"
+                value={createdTo}
+                onChange={(e) => {
+                  setCreatedTo(e.target.value);
+                  setPage(1);
+                }}
+                className="w-full md:w-36"
+              />
+            </label>
           </div>
 
           {(searchTerm ||
@@ -315,18 +334,20 @@ export const ReplenishmentsListPage: React.FC = () => {
               icon={<ClearOutlined />}
               onClick={handleClearFilters}
               size="small"
+              className="w-full md:w-auto"
             >
               Xóa lọc
             </Button>
           )}
-        </div>
+        </CollapsibleFilters>
 
-        {/* 2 Action Buttons on the right */}
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        {/* Action Buttons on the right */}
+        <div className="flex flex-wrap items-center gap-2 shrink-0 max-[768px]:w-full">
           <Button
             icon={<ReloadOutlined />}
             onClick={() => refetch()}
             loading={isFetching}
+            className="flex-1 min-[769px]:flex-none"
           >
             Làm mới
           </Button>
@@ -335,20 +356,23 @@ export const ReplenishmentsListPage: React.FC = () => {
               type="primary"
               icon={<PlusOutlined />}
               onClick={() => navigate("/replenishments/create")}
+              className="w-full min-[769px]:w-auto"
             >
               Tạo mới
             </Button>
           )}
-          <ExcelExportButton url="/replenishments" title="Yeu cau bo sung" params={queryArgs} disabled={!!error || isFetching} />
+          <div className="flex-1 min-[769px]:flex-none [&_button]:w-full min-[769px]:[&_button]:w-auto">
+            <ExcelExportButton url="/replenishments" title="Yeu cau bo sung" params={queryArgs} disabled={!!error || isFetching} />
+          </div>
         </div>
       </div>
 
-      {/* Main card with status tabs and table */}
-      <div className="bg-white rounded-xl border border-border-divider shadow-xs p-6 space-y-4">
+      {/* Main card with status tabs and table/cards */}
+      <div className="bg-white rounded-xl border border-border-divider shadow-xs p-4 md:p-6 space-y-4">
         {/* Status navigation tabs */}
         <Tabs
           activeKey={activeTab}
-          className="[&_.ant-tabs-nav]:mb-0"
+          className="status-tabs-wrap [&_.ant-tabs-nav]:mb-0"
           onChange={handleTabChange}
           items={tabItems}
         />
@@ -372,50 +396,193 @@ export const ReplenishmentsListPage: React.FC = () => {
           />
         )}
 
-        {/* Data Table */}
-        <Table<ReplenishmentListItem>
-          columns={columns}
-          dataSource={items}
-          rowKey="id"
-          loading={isFetching && items.length > 0}
-          scroll={{ x: "max-content" }}
-          className="visible-table-scroll"
-          pagination={{
-            current: page,
-            pageSize: limit,
-            total: total,
-            showSizeChanger: true,
-            pageSizeOptions: ["10", "20", "50"],
-            showTotal: (totalCount, range) =>
-              `${range[0]}-${range[1]} của ${totalCount} yêu cầu`,
-            onChange: (p, l) => {
-              setPage(p);
-              setLimit(l);
-            },
-          }}
-          locale={{
-            emptyText: isLoading ? (
-              <TableSkeleton
-                rows={6}
-                columns={7}
-                ariaLabel="Đang tải danh sách đề nghị nhập hàng"
+        {/* Data List / Table */}
+        {isMobile ? (
+          isLoading ? (
+            <TableSkeleton
+              rows={4}
+              columns={3}
+              ariaLabel="Đang tải danh sách đề nghị nhập hàng"
+            />
+          ) : items.length === 0 ? (
+            <div className="py-6">
+              <EmptyState
+                description={
+                  effectiveSearch ||
+                  statusParam ||
+                  createdFrom ||
+                  createdTo
+                    ? "Không tìm thấy kết quả phù hợp với điều kiện lọc hiện tại."
+                    : "Chưa có đề nghị nhập hàng nào."
+                }
               />
-            ) : (
-              <div className="py-6">
-                <EmptyState
-                  description={
-                    effectiveSearch ||
-                    statusParam ||
-                    createdFrom ||
-                    createdTo
-                      ? "Không tìm thấy kết quả phù hợp với điều kiện lọc hiện tại."
-                      : "Chưa có đề nghị nhập hàng nào."
-                  }
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {items.map((record) => {
+                const meta = workflowStatusMeta[record.workflowStatus] || {
+                  label: record.workflowStatus,
+                  color: "default",
+                };
+                return (
+                  <article
+                    key={record.id}
+                    className="rounded-lg border border-border-divider bg-bg-card p-4 space-y-3"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <Link
+                          to={`/replenishments/${record.id}`}
+                          className="font-bold text-(length:--font-size-md) text-brand hover:underline break-all"
+                        >
+                          {record.documentNo}
+                        </Link>
+                        <div className="text-(length:--font-size-xs) text-text-secondary mt-0.5 tabular-nums">
+                          {formatDate(record.createdAt)}
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1 shrink-0">
+                        <Tag color={meta.color} className="m-0 text-(length:--font-size-sm) text-text-main!">
+                          {meta.label}
+                        </Tag>
+                        {record.needsRevision && (
+                          <Tag color={decisionMeta.REVISE.color} className="m-0 text-(length:--font-size-sm) text-text-main!">
+                            Cần sửa
+                          </Tag>
+                        )}
+                      </div>
+                    </div>
+
+                    <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-2 text-(length:--font-size-sm)">
+                      <div className="min-w-0">
+                        <dt className="text-text-secondary">Kho nhận</dt>
+                        <dd className="m-0 font-medium text-text-main break-words">
+                          {record.warehouse?.name || "Kho chưa đặt tên"}
+                        </dd>
+                      </div>
+                      <div className="min-w-0">
+                        <dt className="text-text-secondary">Ngày cần hàng</dt>
+                        <dd className="m-0 font-medium text-text-main tabular-nums">
+                          {formatDate(record.neededOn)}
+                        </dd>
+                      </div>
+                      <div className="min-w-0 col-span-2">
+                        <dt className="text-text-secondary">Người lập</dt>
+                        <dd className="m-0 text-text-main break-words">
+                          {record.createdBy?.fullName || "Hệ thống"}
+                        </dd>
+                      </div>
+                    </dl>
+
+                    <div className="rounded-md bg-bg-app border border-border-divider p-2.5 space-y-1 text-(length:--font-size-sm) tabular-nums">
+                      <div className="font-semibold text-text-main">
+                        {record.lineCount} dòng sản phẩm
+                      </div>
+                      {record.linePreview?.slice(0, 2).map((line) => {
+                        const qty = formatCartons(
+                          line.qtyBase || undefined,
+                          line.lot?.piecesPerCarton ?? line.packagingSnapshot?.baseUnitsPerPackage ?? line.fallbackPiecesPerCarton ?? undefined,
+                          unitName(line.baseUom?.code),
+                          cartonLabel(line, unitName) ?? "",
+                        );
+                        return (
+                          <div key={line.id} className="text-text-secondary break-words">
+                            {line.product.sku && line.product.name ? (
+                              <>
+                                <span>{line.product.sku}</span>
+                                {" - "}
+                                <span className="font-medium text-text-main">{line.product.name}</span>
+                              </>
+                            ) : (
+                              <span className="font-medium text-text-main">
+                                {line.product.name || line.product.sku}
+                              </span>
+                            )}
+                            : {qty}
+                          </div>
+                        );
+                      })}
+                      {record.lineCount > 2 && (
+                        <div className="text-text-secondary">
+                          và {record.lineCount - 2} sản phẩm khác...
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex justify-end border-t border-border-divider pt-2.5">
+                      <Button
+                        type="link"
+                        size="small"
+                        icon={<EyeOutlined />}
+                        onClick={() => navigate(`/replenishments/${record.id}`)}
+                      >
+                        Xem chi tiết
+                      </Button>
+                    </div>
+                  </article>
+                );
+              })}
+              {total > limit && (
+                <div className="flex justify-center pt-2">
+                  <Pagination
+                    current={page}
+                    pageSize={limit}
+                    total={total}
+                    showSizeChanger={false}
+                    onChange={(p, l) => {
+                      setPage(p);
+                      setLimit(l);
+                    }}
+                  />
+                </div>
+              )}
+            </div>
+          )
+        ) : (
+          <Table<ReplenishmentListItem>
+            columns={columns}
+            dataSource={items}
+            rowKey="id"
+            loading={isFetching && items.length > 0}
+            scroll={{ x: "max-content" }}
+            className="visible-table-scroll"
+            pagination={{
+              current: page,
+              pageSize: limit,
+              total: total,
+              showSizeChanger: true,
+              pageSizeOptions: ["10", "20", "50"],
+              showTotal: (totalCount, range) =>
+                `${range[0]}-${range[1]} của ${totalCount} yêu cầu`,
+              onChange: (p, l) => {
+                setPage(p);
+                setLimit(l);
+              },
+            }}
+            locale={{
+              emptyText: isLoading ? (
+                <TableSkeleton
+                  rows={6}
+                  columns={7}
+                  ariaLabel="Đang tải danh sách đề nghị nhập hàng"
                 />
-              </div>
-            ),
-          }}
-        />
+              ) : (
+                <div className="py-6">
+                  <EmptyState
+                    description={
+                      effectiveSearch ||
+                      statusParam ||
+                      createdFrom ||
+                      createdTo
+                        ? "Không tìm thấy kết quả phù hợp với điều kiện lọc hiện tại."
+                        : "Chưa có đề nghị nhập hàng nào."
+                    }
+                  />
+                </div>
+              ),
+            }}
+          />
+        )}
       </div>
     </PageContainer>
   );

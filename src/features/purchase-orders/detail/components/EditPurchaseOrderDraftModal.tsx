@@ -1,4 +1,5 @@
 import { commandConflict } from "@shared/lib/commandReceipt";
+import { cartonLabel, useUnitName } from '@shared/lib/useUnitName';
 import { formatViQty } from '@shared/lib/unitQuantity';
 import { ExactDecimal, exactOrZero, parseExactDecimal } from '@shared/lib/exactDecimal';
 import { useMemo, useRef, useState } from 'react';
@@ -116,6 +117,7 @@ export function EditPurchaseOrderDraftModal({ order: initialOrder, onClose }: {
     options.unshift({ value: order.supplier.id, label: order.supplier.name });
   }
 
+  const nameOf = useUnitName();
   const unitsFor = (line: DraftLineState) => unitOptions.data?.data?.products?.find((p) => p.id === line.productId)?.units ?? [];
   const priceUnitsFor = (line: DraftLineState) => unitOptions.data?.data?.products?.find((p) => p.id === line.productId)?.priceUnits ?? [];
   const priceUnitFor = (line: DraftLineState) => priceUnitsFor(line).find((unit) => unit.code === line.priceUnit);
@@ -125,9 +127,7 @@ export function EditPurchaseOrderDraftModal({ order: initialOrder, onClose }: {
     const code = unitCodeFor(line);
     const matched = unitsFor(line).find((unit) => unit.code === code);
     if (matched) return formatUomLabel(matched, code);
-    const source = sourceFor(line);
-    if (source?.enteredUom?.code === code) return formatUomLabel(source.enteredUom, code);
-    return code;
+    return nameOf(code);
   };
 
   const limitFor = (line: DraftLineState, unitCode = unitCodeFor(line)) => limitContextFor(line, unitCode)?.limit ?? null;
@@ -395,7 +395,7 @@ export function EditPurchaseOrderDraftModal({ order: initialOrder, onClose }: {
           )}
         </div>
 
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-semibold text-text-main m-0">Số lượng, đơn giá &amp; ghi chú từng dòng ({draftLines.length} dòng)</h3>
           <span className="text-sm text-text-secondary tabular-nums">
             Tổng tiền:{' '}
@@ -421,11 +421,7 @@ export function EditPurchaseOrderDraftModal({ order: initialOrder, onClose }: {
             const hintId = `po-edit-quantity-${line.localKey}`;
             const unitChoices = unitsFor(line).map((unit) => ({ value: unit.code, label: formatUomLabel(unit) }));
             if (!unitChoices.some((option) => option.value === unitCode)) {
-              const source = sourceFor(line);
-              const fallbackLabel = source?.enteredUom?.code === unitCode
-                ? formatUomLabel(source.enteredUom, unitCode)
-                : unitCode || 'Đơn vị trên phiếu đề nghị';
-              unitChoices.unshift({ value: unitCode, label: fallbackLabel });
+              unitChoices.unshift({ value: unitCode, label: nameOf(unitCode) || 'Đơn vị trên phiếu đề nghị' });
             }
             const limit = limitFor(line);
             const priceUnit = priceUnitFor(line);
@@ -544,10 +540,13 @@ export function EditPurchaseOrderDraftModal({ order: initialOrder, onClose }: {
                     {!qtyError && (() => {
                       const context = limitContextFor(line);
                       if (!context) return null;
-                      const baseLabel = formatUomLabel(context.source.baseUom);
+                      const baseLabel = nameOf(context.source.baseUom?.code);
                       const showBaseNote = unitCode !== context.source.baseUom?.code;
                       const note = showBaseNote
-                        ? orderedBaseNote(line.enteredQty, context.factor, context.roundArea, context.remainingBase, baseLabel)
+                        ? orderedBaseNote(line.enteredQty, context.factor, context.roundArea, context.remainingBase, baseLabel,
+                          context.isCarton ? context.factor
+                            : context.source.lot?.piecesPerCarton ?? context.source.packagingSnapshot?.baseUnitsPerPackage ?? context.source.fallbackPiecesPerCarton,
+                          context.isCarton ? unitName : cartonLabel(context.source, nameOf))
                         : null;
                       return (
                         <>

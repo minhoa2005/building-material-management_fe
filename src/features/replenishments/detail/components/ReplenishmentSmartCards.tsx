@@ -28,7 +28,7 @@ export const ReplenishmentSmartCards: React.FC<ReplenishmentSmartCardsProps> = (
   totalLines,
   totalRequestedQtyBase,
   purchaseOrdersCount,
-  baseUomName = 'm²',
+  baseUomName = '',
   onViewPurchaseOrders,
   warehouseDisplay,
   neededOnFormatted,
@@ -93,7 +93,7 @@ export const ReplenishmentSmartCards: React.FC<ReplenishmentSmartCardsProps> = (
     <Card className="border-border-divider rounded-md overflow-hidden [&_.ant-card-body]:p-0">
       {hasMetadata ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-border-divider">
-          <div className="lg:col-span-7 p-6 grid grid-cols-1 sm:grid-cols-2 gap-6">
+          <div className="lg:col-span-7 p-4 md:p-6 grid grid-cols-1 sm:grid-cols-2 gap-4 md:gap-6">
             <div className="space-y-1 min-w-0">
               <div className="text-xs font-medium text-text-secondary flex items-center gap-2">
                 <HomeOutlined />

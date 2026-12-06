@@ -7,7 +7,7 @@ import { Link } from 'react-router-dom';
 import { CheckCircleOutlined, CloseOutlined, ReloadOutlined } from '@ant-design/icons';
 import { Alert, Button, Input, Modal, Table, Tag } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
-import { useRetryableCommand } from '@shared/hooks';
+import { useIsMobile, useRetryableCommand } from '@shared/hooks';
 import { MAX_EVIDENCE_FILES, PurchaseEvidenceField } from '@features/receiving/components/PurchaseEvidenceField';
 import { useReplaceInspectionMutation } from '../api/inspectionsApi';
 import type {
@@ -130,6 +130,7 @@ function CorrectionBlockersContent({
   blockers: CorrectionBlocker[];
   reason?: string;
 }) {
+  const isMobile = useIsMobile();
   return (
     <div className="space-y-3">
       <Alert
@@ -143,14 +144,46 @@ function CorrectionBlockersContent({
         }
       />
       {blockers.length > 0 && (
-        <Table<CorrectionBlocker>
-          rowKey={(row) => `${row.documentType}-${row.documentId}`}
-          dataSource={blockers}
-          columns={blockerColumns}
-          pagination={false}
-          size="small"
-          scroll={{ x: 'max-content' }}
-        />
+        isMobile ? (
+          <div className="space-y-2">
+            {blockers.map((row) => {
+              const tag = blockerStatusTag(row);
+              return (
+                <div
+                  key={`${row.documentType}-${row.documentId}`}
+                  className="rounded-md border border-border-divider bg-bg-card p-3 space-y-2 text-(length:--font-size-sm)"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-text-secondary">
+                      {DOC_TYPE_LABELS[row.documentType] ?? row.documentType}
+                    </span>
+                    <Tag color={tag.color} className="m-0 text-(length:--font-size-sm) text-text-main!">
+                      {tag.label}
+                    </Tag>
+                  </div>
+                  <div>
+                    <Link
+                      to={blockerPath(row)}
+                      className="font-mono text-(length:--font-size-md) font-semibold text-brand hover:underline break-all"
+                    >
+                      {row.documentNo}
+                    </Link>
+                  </div>
+                  <p className="m-0 text-text-main">{row.message}</p>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <Table<CorrectionBlocker>
+            rowKey={(row) => `${row.documentType}-${row.documentId}`}
+            dataSource={blockers}
+            columns={blockerColumns}
+            pagination={false}
+            size="small"
+            scroll={{ x: 'max-content' }}
+          />
+        )
       )}
     </div>
   );
@@ -181,16 +214,17 @@ export const CorrectionBlockersModal: React.FC<CorrectionBlockersModalProps> = (
     title="Không thể sửa kết quả kiểm"
     width={880}
     footer={
-      <div className="flex flex-wrap justify-end gap-2">
+      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <Button
           variant="outline"
           leftIcon={<ReloadOutlined />}
           loading={checking}
+          className="w-full sm:w-auto"
           onClick={onRecheck}
         >
           Kiểm tra lại
         </Button>
-        <Button type="primary" leftIcon={<CloseOutlined />} onClick={onClose} disabled={checking}>
+        <Button type="primary" leftIcon={<CloseOutlined />} className="w-full sm:w-auto" onClick={onClose} disabled={checking}>
           Đóng
         </Button>
       </div>
@@ -345,10 +379,11 @@ export const CorrectionSubmitModal: React.FC<CorrectionSubmitModalProps> = ({
           />
         )}
 
-        <div className="flex flex-wrap justify-end gap-2 pt-4 border-t border-border-divider">
+        <div className="flex flex-col-reverse gap-2 pt-4 border-t border-border-divider sm:flex-row sm:justify-end">
           <Button
             variant="outline"
             leftIcon={<CloseOutlined />}
+            className="w-full sm:w-auto"
             onClick={onClose}
             disabled={isLoading || uncertain || evidenceBusy}
           >
@@ -359,6 +394,7 @@ export const CorrectionSubmitModal: React.FC<CorrectionSubmitModalProps> = ({
             htmlType="submit"
             leftIcon={uncertain ? <ReloadOutlined /> : <CheckCircleOutlined />}
             loading={isLoading}
+            className="w-full sm:w-auto"
             disabled={evidenceBusy || (!uncertain && hasRuntimeBlockers)}
           >
             {uncertain ? 'Thử lại' : 'Xác nhận'}

@@ -822,12 +822,74 @@ body,
   }
 }
 
-/* Touch targets: breadcrumb links reach 32px on narrow screens. */
+/* Touch targets & mobile viewport adaptation (<= 767px). */
+.mobile-sticky-bar {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+}
+
+#main-content-area {
+  scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+}
+
 @media (max-width: 767px) {
   .ant-breadcrumb a {
     display: inline-flex;
     align-items: center;
     min-height: 32px;
+  }
+
+  /* Keep overlays (Modal, Dialog, Drawer) strictly inside the phone viewport. */
+  .ant-modal {
+    max-width: calc(100vw - 16px) !important;
+    margin-inline: auto !important;
+  }
+
+  .ant-modal .ant-modal-content {
+    padding: 16px !important;
+  }
+
+  .ant-modal .ant-modal-body {
+    max-height: calc(100dvh - 180px);
+    overflow-y: auto;
+  }
+
+  .ant-drawer-content-wrapper {
+    max-width: 100vw !important;
+  }
+
+  /* Avoid double 24px+24px padding inside PageContainer on 390px screens. */
+  .ant-card .ant-card-head {
+    padding: 0 16px !important;
+    min-height: 44px;
+  }
+
+  .ant-card .ant-card-head-wrapper {
+    flex-wrap: wrap;
+    row-gap: 8px;
+    padding-block: 8px;
+  }
+
+  .ant-card .ant-card-extra {
+    margin-inline-start: auto;
+    padding: 0;
+  }
+
+  .ant-card .ant-card-body {
+    padding: 16px !important;
+  }
+
+  /* Compact wrapping pagination on narrow viewports. */
+  .ant-pagination {
+    display: flex;
+    flex-wrap: wrap;
+    row-gap: 8px;
+    justify-content: center;
+  }
+
+  /* Prevent horizontal overflow on long alert messages with action buttons. */
+  .ant-alert {
+    flex-wrap: wrap;
+    row-gap: 8px;
   }
 }
 

@@ -43,6 +43,8 @@ type NativeOrderFields = {
     productNameSnapshot?: string;
     productSpec?: ProductSpecInfo | null;
     packagingSnapshot?: { packageUnit?: string; baseUnitsPerPackage?: string } | null;
+    fallbackPiecesPerCarton?: string;
+    fallbackPackageUnit?: string;
     baseUnitsPerUnit?: string;
     baseUnitSnapshot?: string;
     qtyBase: string;
@@ -84,6 +86,8 @@ function nativeOrderLines(order: NativeOrderFields): PurchaseOrderLinePreview[] 
       enteredUnit: item.enteredUnit ?? null,
       baseUnitsPerUnit: item.baseUnitsPerUnit ?? null,
       packagingSnapshot: item.packagingSnapshot ?? null,
+      fallbackPiecesPerCarton: item.fallbackPiecesPerCarton ?? null,
+      fallbackPackageUnit: item.fallbackPackageUnit ?? null,
       productSpec: item.productSpec ?? null,
       priceUnit: item.priceUnit ?? null,
       priceUnitsPerBase: item.priceUnitsPerBase ?? null,

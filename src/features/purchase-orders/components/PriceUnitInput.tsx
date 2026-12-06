@@ -96,7 +96,7 @@ export const PriceUnitInput: React.FC<PriceUnitInputProps> = ({
           </span>
         )}
         onChange={onPriceUnitChange}
-        className="shrink-0 min-w-28"
+        className="shrink-0 min-w-24 sm:min-w-28"
       />
     </Space.Compact>
     {compactErrors ? (

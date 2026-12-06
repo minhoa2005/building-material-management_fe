@@ -62,6 +62,7 @@ import { ReplenishmentHistoryTab } from './components/ReplenishmentHistoryTab';
 import { ReplenishmentLinesTab } from './components/ReplenishmentLinesTab';
 import { ReplenishmentReferencesTab } from './components/ReplenishmentReferencesTab';
 import { ReplenishmentSmartCards } from './components/ReplenishmentSmartCards';
+import { useUnitName } from '@shared/lib/useUnitName';
 import { ReplenishmentStatusRibbon } from './components/ReplenishmentStatusRibbon';
 
 export const ReplenishmentDetailPage: React.FC = () => {
@@ -74,6 +75,7 @@ const ReplenishmentDetailContent: React.FC<{
   id: string | undefined;
   role: ReturnType<typeof useCurrentRole>;
 }> = ({ id, role }) => {
+  const unitName = useUnitName();
   const navigate = useNavigate();
   const goBack = useNavigateBack('/replenishments');
   const currentUserId = getCurrentUser()?.id;
@@ -551,7 +553,7 @@ const ReplenishmentDetailContent: React.FC<{
     ).length ??
     (storeOrder?.items.filter((i) => Boolean(i.purchaseOrderId)).length ? 1 : 0);
 
-  const baseUomName = detailData?.lines?.[0]?.baseUom?.name || 'm²';
+  const baseUomName = unitName(detailData?.lines?.[0]?.baseUom?.code);
 
   const detailEligibleLines =
     detailData && normalizedStatus === 'APPROVED'
@@ -590,7 +592,7 @@ const ReplenishmentDetailContent: React.FC<{
   return (
     <PageContainer>
       {/* 1. Document Header and Pipeline Ribbon */}
-      <Card className="border-border-divider rounded-md [&_.ant-card-body]:p-6">
+      <Card className="border-border-divider rounded-md [&_.ant-card-body]:p-4 md:[&_.ant-card-body]:p-6">
         <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
           <div className="min-w-0 flex-1">
             <PageHeader
@@ -618,13 +620,13 @@ const ReplenishmentDetailContent: React.FC<{
         </div>
       </Card>
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Button variant="outline" leftIcon={<ArrowLeftOutlined />} onClick={goBack}>
+      <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:justify-between">
+        <Button variant="outline" leftIcon={<ArrowLeftOutlined />} onClick={goBack} className="self-start">
           Quay lại
         </Button>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" icon={<ReloadOutlined />} onClick={reloadOrder}>
+        <div className="flex flex-wrap items-center gap-2 max-[768px]:w-full">
+          <Button variant="outline" icon={<ReloadOutlined />} onClick={reloadOrder} className="flex-1 min-[769px]:flex-none">
             Làm mới
           </Button>
           {canCancel && !retrySubmit && (
@@ -632,12 +634,13 @@ const ReplenishmentDetailContent: React.FC<{
               variant="danger-outline"
               icon={<CloseCircleOutlined />}
               onClick={() => setCancelOpen(true)}
+              className="flex-1 min-[769px]:flex-none"
             >
               Hủy phiếu
             </Button>
           )}
           {(canEdit || canEditSubmitted) && !retrySubmit && (
-            <Button variant="outline" icon={<EditOutlined />} onClick={handleGoToEdit}>
+            <Button variant="outline" icon={<EditOutlined />} onClick={handleGoToEdit} className="flex-1 min-[769px]:flex-none">
               Sửa
             </Button>
           )}
@@ -645,6 +648,7 @@ const ReplenishmentDetailContent: React.FC<{
             <Button
               type="primary"
               icon={<SendOutlined />}
+              className="w-full min-[769px]:w-auto"
               onClick={() => {
                 setActionEvaluations([]);
                 setSubmitOpen(true);
@@ -658,6 +662,7 @@ const ReplenishmentDetailContent: React.FC<{
               <Button
                 variant="danger-outline"
                 icon={<CloseCircleOutlined />}
+                className="flex-1 min-[769px]:flex-none"
                 onClick={() => {
                   setRejectDecision('REJECT');
                   setRejectOpen(true);
@@ -669,6 +674,7 @@ const ReplenishmentDetailContent: React.FC<{
                 <Button
                   variant="outline"
                   icon={<EditOutlined />}
+                  className="flex-1 min-[769px]:flex-none"
                   onClick={() => {
                     setRejectDecision('REVISE');
                     setRejectOpen(true);
@@ -680,6 +686,7 @@ const ReplenishmentDetailContent: React.FC<{
               <Button
                 type="primary"
                 icon={<CheckCircleOutlined />}
+                className="w-full min-[769px]:w-auto"
                 onClick={() => setApproveOpen(true)}
               >
                 Duyệt
@@ -691,6 +698,7 @@ const ReplenishmentDetailContent: React.FC<{
               variant="outline"
               icon={<LockOutlined />}
               disabled={hasDraftPurchaseOrder}
+              className="flex-1 min-[769px]:flex-none"
               title={
                 hasDraftPurchaseOrder
                   ? 'Cần xác nhận hoặc hủy đơn mua hàng nháp trước khi đóng đề nghị'
@@ -705,16 +713,19 @@ const ReplenishmentDetailContent: React.FC<{
             <Button
               type="primary"
               icon={<ShoppingCartOutlined />}
+              className="w-full min-[769px]:w-auto"
               onClick={() => setPurchaseOpen(true)}
             >
               Tạo đơn
             </Button>
           )}
           {(detailData || storeOrder) && (
-            <ExcelDocumentExportButton
-              document={detailData ?? storeOrder!}
-              title={documentNo}
-            />
+            <div className="flex-1 min-[769px]:flex-none [&_button]:w-full min-[769px]:[&_button]:w-auto">
+              <ExcelDocumentExportButton
+                document={detailData ?? storeOrder!}
+                title={documentNo}
+              />
+            </div>
           )}
         </div>
       </div>
@@ -859,6 +870,7 @@ const ReplenishmentDetailContent: React.FC<{
       <Card className="border-border-divider rounded-md">
         <Tabs
           activeKey={activeTab}
+          className="status-tabs-wrap"
           onChange={(key) => {
             if (key === 'lines' || key === 'history' || key === 'references') {
               setActiveTab(key);

@@ -1,5 +1,6 @@
 import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { exactOrZero } from "@shared/lib/exactDecimal";
+import { unitSelectOptions } from "@shared/lib/useUnitName";
 import { useState } from "react";
 import {
   AppstoreOutlined,
@@ -27,9 +28,11 @@ import {
 import { useGetReplenishmentLotOptionsInfiniteQuery } from "../api/replenishmentsApi";
 import { ReplenishmentSourceSelectModal } from "./ReplenishmentSourceSelectModal";
 import { FieldError } from "@shared/components/FieldError";
+import { useIsMobile } from "@shared/hooks";
 import { formatMetreDimensions } from "@shared/lib/units";
+import { ReplenishmentProductMobileCards } from "./ReplenishmentProductMobileCards";
 
-function QuantitySuggestionHint({
+export function QuantitySuggestionHint({
   state,
   product,
   onApply,
@@ -128,7 +131,7 @@ function QuantitySuggestionHint({
 }
 
 /** Quantity breakdown line under the quantity input, derived from base pieces. */
-function QuantityConversionHint({
+export function QuantityConversionHint({
   line,
   baseUnit,
   units,
@@ -190,12 +193,7 @@ function QuantityConversionHint({
   );
   if (norm.error || !exactOrZero(norm.qtyBase).gt(0)) return null;
 
-  const breakdown = quantityBreakdown(
-    norm.qtyBase,
-    units,
-    lotPerCarton,
-    wholeBaseUnits,
-  );
+  const breakdown = quantityBreakdown(norm.qtyBase, units, lotPerCarton);
   if (!breakdown) return null;
 
   return (
@@ -234,6 +232,7 @@ export const ReplenishmentProductTable = ({
   onChange,
   onQtyBlur,
 }: ReplenishmentProductTableProps) => {
+  const isCompact = useIsMobile(1023);
   const {name: packagingName} = usePackagingUnit();
 
   const [selectedRowKey, setSelectedRowKey] = useState<string>();
@@ -570,20 +569,7 @@ export const ReplenishmentProductTable = ({
           return [];
         })();
 
-        const unitOptions = availableUnits.map((u) => ({
-          value: u.code,
-          label: u.code,
-        }));
-
-        if (
-          line?.enteredUnit &&
-          !unitOptions.some((opt) => opt.value === line.enteredUnit)
-        ) {
-          unitOptions.unshift({
-            value: line.enteredUnit,
-            label: line.enteredUnit,
-          });
-        }
+        const unitOptions = unitSelectOptions(availableUnits, line?.enteredUnit);
 
         const error = errorFor(line, index, "enteredUnit");
         return (
@@ -700,21 +686,48 @@ export const ReplenishmentProductTable = ({
 
   return (
     <div className="space-y-1">
-      <div className="border border-border-divider bg-white rounded-md overflow-hidden shadow-2xs">
-        <Table<DraftLine>
-          dataSource={lines}
-          columns={columns}
-          rowKey={(line) => line._rowKey ?? line.id ?? line.productId}
-          pagination={false}
-          scroll={{ x: 1144 }}
-          className="[&_tbody>tr>td.ant-table-cell]:align-top!"
-          rowClassName={(_, index) =>
-            invalidLineNos?.includes(index + 1)
-              ? "bg-status-danger-light/70 border-l-4 border-status-danger"
-              : ""
+      {isCompact ? (
+        <ReplenishmentProductMobileCards
+          lines={lines}
+          products={products}
+          sources={sources}
+          warehouseId={warehouseId}
+          requestId={requestId}
+          authorized={authorized}
+          invalidLineNos={invalidLineNos}
+          suggestionsByKey={suggestionsByKey}
+          disabled={disabled}
+          errors={errors}
+          rowKey={rowKey}
+          onUpdateLine={updateLine}
+          onRemoveLine={(key) =>
+            onChange(
+              lines.filter(
+                (candidate, rowIndex) => rowKey(candidate, rowIndex) !== key,
+              ),
+            )
           }
+          onOpenSourceSelect={setSelectedRowKey}
+          onClearSource={clearSource}
+          onQtyBlur={onQtyBlur}
         />
-      </div>
+      ) : (
+        <div className="border border-border-divider bg-white rounded-md overflow-hidden shadow-2xs">
+          <Table<DraftLine>
+            dataSource={lines}
+            columns={columns}
+            rowKey={(line) => line._rowKey ?? line.id ?? line.productId}
+            pagination={false}
+            scroll={{ x: 1144 }}
+            className="[&_tbody>tr>td.ant-table-cell]:align-top!"
+            rowClassName={(_, index) =>
+              invalidLineNos?.includes(index + 1)
+                ? "bg-status-danger-light/70 border-l-4 border-status-danger"
+                : ""
+            }
+          />
+        </div>
+      )}
 
       {/* Modal chọn chứng từ nguồn nhu cầu */}
       {selectedLine && (

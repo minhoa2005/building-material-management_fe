@@ -58,23 +58,23 @@ export const PageHeader: FC<PageHeaderProps> = ({
         className,
       )}
     >
-      <div className="min-w-0 flex flex-col gap-2">
+      <div className="min-w-0 flex-1 flex flex-col gap-2">
         <Title
           level={2}
-          className="mb-0! flex items-center gap-3 text-(length:--font-size-2xl) font-bold! text-text-main"
+          className="mb-0! flex flex-wrap items-center gap-x-3 gap-y-1 text-(length:--font-size-xl) sm:text-(length:--font-size-2xl) font-bold! text-text-main text-balance"
         >
           {icon ? <span className="shrink-0 text-brand">{icon}</span> : null}
-          <span>{title}</span>
+          <span className="min-w-0 break-words">{title}</span>
         </Title>
-        {subtitle ? <Text className="text-(length:--font-size-md) text-text-muted">{subtitle}</Text> : null}
+        {subtitle ? <Text className="text-(length:--font-size-md) text-text-muted break-words">{subtitle}</Text> : null}
         {computedBreadcrumbs.length > 0 ? (
           <Breadcrumb
             items={computedBreadcrumbs}
-            className="mt-0.5 text-(length:--font-size-md) font-medium text-text-muted"
+            className="mt-0.5 text-(length:--font-size-sm) sm:text-(length:--font-size-md) font-medium text-text-muted"
           />
         ) : null}
       </div>
-      {extra ? <div className="page-heading-actions flex flex-wrap items-center gap-3">{extra}</div> : null}
+      {extra ? <div className="page-heading-actions flex w-full flex-wrap items-center gap-2 sm:gap-3 md:w-auto">{extra}</div> : null}
     </div>
   );
 };

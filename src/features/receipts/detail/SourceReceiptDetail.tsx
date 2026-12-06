@@ -35,11 +35,13 @@ export function SourceReceiptDetail({ receipt, refresh }: { receipt: GenericRece
     <PageHeader title={documentKind === 'CUSTOMER_RETURN' ? <span className="flex flex-wrap items-center gap-3">
       <span>{receipt.documentNo}</span><Tag color={status.color}>{status.label}</Tag>
     </span> : receipt.documentNo} />
-    {!editCustomerDraft && <div className="flex flex-wrap items-center justify-between gap-3">
-      <Button variant="outline" leftIcon={<ArrowLeftOutlined />} onClick={goBack}>Quay lại</Button>
-      <ExcelDocumentExportButton document={receipt} title={receipt.documentNo} />
-      {inspectionLink}
-      {returnActions}
+    {!editCustomerDraft && <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:justify-between">
+      <Button variant="outline" leftIcon={<ArrowLeftOutlined />} className="w-fit" onClick={goBack}>Quay lại</Button>
+      <div className="flex w-full flex-wrap items-center gap-2 md:w-auto">
+        <ExcelDocumentExportButton document={receipt} title={receipt.documentNo} />
+        {inspectionLink}
+        {returnActions}
+      </div>
     </div>}
     {editCustomerDraft ? <SourceReceiptForm key={receipt._id} kind="CUSTOMER_RETURN" id={header.returnId!} onCancel={goBack}
       headerActions={<><ExcelDocumentExportButton document={receipt} title={receipt.documentNo} />{inspectionLink}{returnActions}</>} /> : inspectTransferDraft ? <SourceReceiptForm kind="TRANSFER" id={header.dispatchId!} /> : <>

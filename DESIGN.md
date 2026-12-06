@@ -27,13 +27,13 @@ Apply these rules when creating, changing, or reviewing frontend screens, compon
 
 ## 3. Layout and hierarchy
 
-- Page roots, sections, cards, toolbars, and tables occupy the full available content width. The baseline page layout is `w-full min-w-0 space-y-6 p-6`, already provided by `PageContainer`.
+- Page roots, sections, cards, toolbars, and tables occupy the full available content width. The baseline page layout is `w-full min-w-0 space-y-4 p-4 md:space-y-6 md:p-6`, already provided by `PageContainer` (24px on desktop, 16px on mobile `<= 767px` to preserve usable horizontal space at 390px, matching `workspace.css`).
 - Do not apply `max-w-*` or centered `mx-auto` constraints to page roots, sections, cards, or tables. Only an inner form field group may have a readable width limit; keep it left-aligned.
 - Use the 4/8px spacing grid. Use theme spacing or standard Tailwind spacing utilities rather than arbitrary pixel values (`p-[13px]`, `gap-[10px]`). Use these gaps:
 
   | Context | Gap | Tailwind |
   | --- | --- | --- |
-  | Between sections; page and card padding | at least 24px | `space-y-6`, `p-6` |
+  | Between sections; page and card padding | 24px desktop / 16px mobile | `space-y-4 md:space-y-6`, `p-4 md:p-6` |
   | Between form fields | at least 16px | `gap-4` |
   | Label to field; icon to text | 4–8px | `gap-1`, `gap-2` |
   | Adjacent buttons; toolbar items; filter tags | 8px | `gap-2` |

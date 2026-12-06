@@ -172,8 +172,8 @@ export const ReplenishmentActionDialogs: React.FC<ReplenishmentActionDialogsProp
         onClose={onCloseApprove}
         title="Xác nhận phê duyệt"
         footer={
-          <div className="flex justify-end gap-2">
-            <Button variant="outline" leftIcon={<CloseOutlined />} onClick={onCloseApprove}>
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+            <Button variant="outline" leftIcon={<CloseOutlined />} onClick={onCloseApprove} className="w-full sm:w-auto">
               Hủy
             </Button>
             <Button
@@ -181,6 +181,7 @@ export const ReplenishmentActionDialogs: React.FC<ReplenishmentActionDialogsProp
               leftIcon={<CheckCircleOutlined />}
               loading={isReviewingApi}
               onClick={onApprove}
+              className="w-full sm:w-auto"
             >
               Duyệt
             </Button>
@@ -226,8 +227,8 @@ export const ReplenishmentActionDialogs: React.FC<ReplenishmentActionDialogsProp
         onClose={onCloseReject}
         title={rejectDecision === 'REVISE' ? 'Yêu cầu sửa đề nghị' : 'Từ chối đề nghị'}
         footer={
-          <div className="flex justify-end gap-2">
-            <Button variant="outline" leftIcon={<CloseOutlined />} onClick={onCloseReject}>
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+            <Button variant="outline" leftIcon={<CloseOutlined />} onClick={onCloseReject} className="w-full sm:w-auto">
               Hủy
             </Button>
             <Button
@@ -236,6 +237,7 @@ export const ReplenishmentActionDialogs: React.FC<ReplenishmentActionDialogsProp
                 : { variant: 'danger' as const, leftIcon: <CloseCircleOutlined /> })}
               loading={isReviewingApi}
               onClick={onReject}
+              className="w-full sm:w-auto"
             >
               {rejectDecision === 'REVISE' ? 'Gửi yêu cầu sửa' : 'Từ chối'}
             </Button>
@@ -276,8 +278,8 @@ export const ReplenishmentActionDialogs: React.FC<ReplenishmentActionDialogsProp
         onClose={onCloseSubmit}
         title="Gửi đề nghị cho chủ cửa hàng duyệt"
         footer={
-          <div className="flex justify-end gap-2">
-            <Button variant="outline" leftIcon={<CloseOutlined />} onClick={onCloseSubmit}>
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+            <Button variant="outline" leftIcon={<CloseOutlined />} onClick={onCloseSubmit} className="w-full sm:w-auto">
               Hủy
             </Button>
             <Button
@@ -285,6 +287,7 @@ export const ReplenishmentActionDialogs: React.FC<ReplenishmentActionDialogsProp
               leftIcon={<SendOutlined />}
               loading={isSubmittingApi}
               onClick={onSubmit}
+              className="w-full sm:w-auto"
             >
               Gửi duyệt
             </Button>
@@ -312,12 +315,13 @@ export const ReplenishmentActionDialogs: React.FC<ReplenishmentActionDialogsProp
         onClose={onCloseCancel}
         title={`Hủy đề nghị nhập hàng: ${documentNo}`}
         footer={
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
             <Button
               variant="outline"
               leftIcon={<CloseOutlined />}
               disabled={cancelling}
               onClick={onCloseCancel}
+              className="w-full sm:w-auto"
             >
               Quay lại
             </Button>
@@ -326,6 +330,7 @@ export const ReplenishmentActionDialogs: React.FC<ReplenishmentActionDialogsProp
               leftIcon={<CloseCircleOutlined />}
               loading={cancelling}
               onClick={onCancelReplenishment}
+              className="w-full sm:w-auto"
             >
               Xác nhận hủy
             </Button>
@@ -338,7 +343,7 @@ export const ReplenishmentActionDialogs: React.FC<ReplenishmentActionDialogsProp
             <span className="font-semibold">Hành động này không thể hoàn tác.</span>
           </div>
 
-          <div className="text-xs text-text-secondary bg-bg-app border border-border-divider rounded-md p-3 flex items-center justify-between tabular-nums">
+          <div className="text-xs text-text-secondary bg-bg-app border border-border-divider rounded-md p-3 flex flex-wrap items-center justify-between gap-2 tabular-nums">
             <span>
               Kho tiếp nhận: <strong className="text-text-main">{warehouseName}</strong>
             </span>
@@ -379,12 +384,13 @@ export const ReplenishmentActionDialogs: React.FC<ReplenishmentActionDialogsProp
         onClose={onCloseCloseDialog}
         title={`Đóng đề nghị nhập hàng: ${documentNo}`}
         footer={
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
             <Button
               variant="outline"
               leftIcon={<CloseOutlined />}
               disabled={closing}
               onClick={onCloseCloseDialog}
+              className="w-full sm:w-auto"
             >
               Quay lại
             </Button>
@@ -393,6 +399,7 @@ export const ReplenishmentActionDialogs: React.FC<ReplenishmentActionDialogsProp
               leftIcon={<LockOutlined />}
               loading={closing}
               onClick={onCloseReplenishment}
+              className="w-full sm:w-auto"
             >
               Xác nhận đóng
             </Button>
@@ -408,7 +415,7 @@ export const ReplenishmentActionDialogs: React.FC<ReplenishmentActionDialogsProp
             </span>
           </div>
 
-          <div className="text-(length:--font-size-sm) text-text-secondary bg-bg-app border border-border-divider rounded-md p-3 flex items-center justify-between tabular-nums">
+          <div className="text-(length:--font-size-sm) text-text-secondary bg-bg-app border border-border-divider rounded-md p-3 flex flex-wrap items-center justify-between gap-2 tabular-nums">
             <span>
               Kho tiếp nhận: <strong className="text-text-main">{warehouseName}</strong>
             </span>

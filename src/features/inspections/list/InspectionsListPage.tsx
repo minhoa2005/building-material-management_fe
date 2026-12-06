@@ -2,9 +2,9 @@ import { ExcelExportButton } from '@shared/components/ExcelExportButton';
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { EyeOutlined, FileTextOutlined, PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
-import { Alert, Button, EmptyState, Input, PageContainer, PageHeader, Table, TableSkeleton, Tabs, Tag } from '@shared/ui';
+import { Alert, Button, EmptyState, Input, PageContainer, PageHeader, Pagination, Table, TableSkeleton, Tabs, Tag } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
-import { useHasPermission, useStatusTabParam, type StatusTabDefinition } from '@shared/hooks';
+import { useHasPermission, useIsMobile, useStatusTabParam, type StatusTabDefinition } from '@shared/hooks';
 import { useDebounce } from '@shared/hooks/useDebounce';
 import {
   useGetInspectionsQuery,
@@ -20,6 +20,7 @@ const INSPECTION_STATUS_TABS: readonly StatusTabDefinition[] = [
 
 export const InspectionsListPage: React.FC = () => {
   const navigate = useNavigate();
+  const isMobile = useIsMobile();
   const canCreate = useHasPermission('goods_receipt_inspection:create');
   const [page, setPage] = useState(1);
   const { activeKey: activeTab, statusParam: status, tabItems, handleTabChange } = useStatusTabParam({
@@ -173,8 +174,8 @@ export const InspectionsListPage: React.FC = () => {
       <PageHeader title="Kiểm hàng" />
 
       {/* Thanh tìm kiếm và hành động (không nền trắng) */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-4">
+      <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-4">
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
           <Input
             placeholder="Tìm theo số phiếu, người giao..."
             aria-label="Tìm phiếu kiểm hàng"
@@ -186,80 +187,197 @@ export const InspectionsListPage: React.FC = () => {
             }}
             allowClear
             prefix={<SearchOutlined className="text-text-muted" />}
-            className="w-72"
+            className="w-full sm:w-72"
           />
           <span className="text-xs text-text-secondary" aria-live="polite">
-            Tổng số: <strong className="text-text-main font-semibold">{total}</strong> phiếu
+            Tổng số: <strong className="text-text-main font-semibold tabular-nums">{total}</strong> phiếu
           </span>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="outline"
-            leftIcon={<ReloadOutlined />}
-            loading={isFetching}
-            disabled={waitingForSearch}
-            onClick={() => void refetch()}
-          >
-            Làm mới
-          </Button>
+        <div className="flex w-full flex-col gap-2 md:w-auto md:flex-row md:flex-wrap md:items-center">
           {canCreate && (
             <Button
               type="primary"
               leftIcon={<PlusOutlined />}
+              className="w-full md:order-2 md:w-auto"
               onClick={() => navigate('/inspections/create')}
             >
               Kiểm hàng
             </Button>
           )}
-          <ExcelExportButton url="/goods-inspections" title="Kiem hang" params={filters} disabled={loading || isFetching || isError} />
+          <div className="flex flex-wrap items-center gap-2 md:order-1">
+            <Button
+              variant="outline"
+              leftIcon={<ReloadOutlined />}
+              loading={isFetching}
+              disabled={waitingForSearch}
+              className="flex-1 md:flex-none"
+              onClick={() => void refetch()}
+            >
+              Làm mới
+            </Button>
+            <div className="flex-1 md:flex-none [&_button]:w-full md:[&_button]:w-auto">
+              <ExcelExportButton url="/goods-inspections" title="Kiem hang" params={filters} disabled={loading || isFetching || isError} />
+            </div>
+          </div>
         </div>
       </div>
 
-      <div className="bg-white rounded-xl border border-border-divider shadow-xs p-6 space-y-4">
+      <div className="bg-white rounded-xl border border-border-divider shadow-xs p-4 md:p-6 space-y-4">
         {/* Status navigation tabs (dạng tabs có underline theo mẫu) */}
         <Tabs
           activeKey={activeTab}
-          className="[&_.ant-tabs-nav]:mb-0"
+          className="status-tabs-wrap [&_.ant-tabs-nav]:mb-0"
           onChange={handleTabChange}
           items={tabItems}
         />
 
         {!loading && isError && <Alert type="error" showIcon message="Không tải được danh sách phiếu kiểm hàng. Hãy làm mới để thử lại." />}
-        <Table<InspectionDocument>
-          columns={columns}
-          dataSource={items}
-          rowKey={(record) => record?._id || ''}
-          loading={isFetching && items.length > 0}
-          scroll={{ x: 'max-content' }}
-          pagination={{
-            current: page,
-            pageSize: 10,
-            total,
-            onChange: (p) => setPage(p),
-            showSizeChanger: false,
-          }}
-          locale={{
-            emptyText: loading ? (
-              <TableSkeleton
-                rows={5}
-                columns={7}
-                ariaLabel="Đang tải danh sách phiếu kiểm hàng"
+        {isMobile ? (
+          loading ? (
+            <TableSkeleton
+              rows={4}
+              columns={3}
+              ariaLabel="Đang tải danh sách phiếu kiểm hàng"
+            />
+          ) : items.length === 0 ? (
+            <div className="py-6">
+              <EmptyState
+                description={
+                  isError
+                    ? 'Không có dữ liệu để hiển thị.'
+                    : q || status
+                      ? 'Không tìm thấy phiếu kiểm phù hợp.'
+                      : 'Chưa có phiếu kiểm hàng nào.'
+                }
               />
-            ) : (
-              <div className="py-6">
-                <EmptyState
-                  description={
-                    isError
-                      ? 'Không có dữ liệu để hiển thị.'
-                      : q || status
-                        ? 'Không tìm thấy phiếu kiểm phù hợp.'
-                        : 'Chưa có phiếu kiểm hàng nào.'
-                  }
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {items.map((record) => {
+                const st = record.workflowStatus;
+                const statusInfo =
+                  st === 'CONFIRMED' || st === 'COMPLETED'
+                    ? { label: 'Đã chốt kiểm', color: 'success' as const }
+                    : st === 'DRAFT'
+                      ? { label: 'Bản nháp', color: 'warning' as const }
+                      : st === 'CANCELLED'
+                        ? { label: 'Đã hủy', color: 'error' as const }
+                        : { label: '—', color: 'default' as const };
+                return (
+                  <article
+                    key={record._id}
+                    className="rounded-lg border border-border-divider bg-bg-card p-4 space-y-3"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <Link
+                        to={`/inspections/${record._id}`}
+                        className="font-mono text-(length:--font-size-md) font-semibold text-brand hover:underline break-all"
+                      >
+                        {record.documentNo || '—'}
+                      </Link>
+                      <Tag color={statusInfo.color} className="m-0 text-(length:--font-size-sm) text-text-main!">
+                        {statusInfo.label}
+                      </Tag>
+                    </div>
+                    <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-2 text-(length:--font-size-sm)">
+                      <div className="min-w-0">
+                        <dt className="text-text-secondary">Đơn mua hàng</dt>
+                        <dd className="m-0 font-medium text-text-main break-words">
+                          {record.header?.purchaseOrderId || '—'}
+                        </dd>
+                      </div>
+                      <div className="min-w-0">
+                        <dt className="text-text-secondary">Thời điểm nhận</dt>
+                        <dd className="m-0 tabular-nums text-text-main">
+                          {formatDateTime(record.header?.arrivedAt || record.createdAt)}
+                        </dd>
+                      </div>
+                      <div className="min-w-0">
+                        <dt className="text-text-secondary">Người giao</dt>
+                        <dd className="m-0 font-medium text-text-main break-words">
+                          {record.header?.delivererName || '—'}
+                        </dd>
+                      </div>
+                      <div className="min-w-0">
+                        <dt className="text-text-secondary">Số phiếu giao</dt>
+                        <dd className="m-0 text-text-main break-words">
+                          {record.header?.deliveryReference || '—'}
+                        </dd>
+                      </div>
+                    </dl>
+                    <div className="flex flex-wrap items-center gap-2 border-t border-border-divider pt-3">
+                      <Button
+                        variant="outline"
+                        leftIcon={<EyeOutlined />}
+                        className="flex-1"
+                        onClick={() => record._id && navigate(`/inspections/${record._id}`)}
+                      >
+                        Xem chi tiết
+                      </Button>
+                      {record.goodsReceiptId && (
+                        <Button
+                          variant="outline"
+                          leftIcon={<FileTextOutlined />}
+                          className="flex-1"
+                          onClick={() => navigate(`/receipts/${encodeURIComponent(record.goodsReceiptId!)}?kind=PURCHASE`)}
+                        >
+                          Phiếu nhập
+                        </Button>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+              {total > 10 && (
+                <div className="flex justify-center pt-2">
+                  <Pagination
+                    current={page}
+                    pageSize={10}
+                    total={total}
+                    onChange={(p) => setPage(p)}
+                    showSizeChanger={false}
+                  />
+                </div>
+              )}
+            </div>
+          )
+        ) : (
+          <Table<InspectionDocument>
+            columns={columns}
+            dataSource={items}
+            rowKey={(record) => record?._id || ''}
+            loading={isFetching && items.length > 0}
+            scroll={{ x: 'max-content' }}
+            pagination={{
+              current: page,
+              pageSize: 10,
+              total,
+              onChange: (p) => setPage(p),
+              showSizeChanger: false,
+            }}
+            locale={{
+              emptyText: loading ? (
+                <TableSkeleton
+                  rows={5}
+                  columns={7}
+                  ariaLabel="Đang tải danh sách phiếu kiểm hàng"
                 />
-              </div>
-            ),
-          }}
-        />
+              ) : (
+                <div className="py-6">
+                  <EmptyState
+                    description={
+                      isError
+                        ? 'Không có dữ liệu để hiển thị.'
+                        : q || status
+                          ? 'Không tìm thấy phiếu kiểm phù hợp.'
+                          : 'Chưa có phiếu kiểm hàng nào.'
+                    }
+                  />
+                </div>
+              ),
+            }}
+          />
+        )}
       </div>
     </PageContainer>
   );

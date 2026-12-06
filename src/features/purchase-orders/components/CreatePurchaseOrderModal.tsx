@@ -1,8 +1,9 @@
 import { commandConflict } from "@shared/lib/commandReceipt";
+import { cartonLabel, useUnitName } from '@shared/lib/useUnitName';
 import { formatViQty } from '@shared/lib/unitQuantity';
 import { ExactDecimal, exactOrZero } from '@shared/lib/exactDecimal';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useRetryableCommand } from '@shared/hooks';
+import { useIsMobile, useRetryableCommand } from '@shared/hooks';
 import { baseToUnitQty, formatCurrency, vnToday, VND_ONLY } from '@shared/lib';
 import {
   CalendarOutlined,
@@ -59,6 +60,7 @@ import {
   validateUnitPrice,
 } from './purchaseOrderLineUtils';
 import { formatDayVi } from '@shared/lib/format';
+import { CreatePurchaseOrderMobileCards } from './CreatePurchaseOrderMobileCards';
 import { PriceUnitInput } from './PriceUnitInput';
 
 export interface CreatePurchaseOrderModalProps {
@@ -69,7 +71,7 @@ export interface CreatePurchaseOrderModalProps {
   onSuccess?: (newPoId: string) => void;
 }
 
-interface LineRowState {
+export interface LineRowState {
   rowKey: string;
   rrLineId: string;
   productSku: string;
@@ -85,6 +87,10 @@ interface LineRowState {
   sourceFactor: string;
   sourceRoundArea: boolean;
   sourceIsCarton: boolean;
+  /** QĐ-02: carton size of the RR line (lot, snapshot, else newest lot in use) for the "= X Hộp + Y Viên" note. */
+  cartonSize?: string | number;
+  /** Catalogue name of that carton unit; empty keeps the note in base units. */
+  cartonUnit?: string;
   baseUomCode?: string | null;
   baseUomName?: string | null;
   wholeBaseUnits?: boolean;
@@ -121,6 +127,7 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
   initialReplenishment,
   onSuccess,
 }) => {
+  const isCompact = useIsMobile(1023);
   const [selectedRrId, setSelectedRrId] = useState<string | undefined>(
     initialRrId || initialReplenishment?.id,
   );
@@ -179,14 +186,16 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
   // Mutation to create Purchase Order
   const [createPurchaseOrder, { isLoading: isSubmitting }] = useCreatePurchaseOrderMutation();
   const unitOptions = useGetReplenishmentOptionsQuery({ mode: 'FILTER', includePriceUnits: true }, { skip: !activeReplenishment });
+  const unitName = useUnitName();
 
   // Update allowances from fresh RR data while keeping typed values for the same request.
   const linksSignature = (activeReplenishment?.purchaseLineLinks ?? [])
     .map((link) => `${link.id}:${link.linkedQtyBase}`)
     .sort()
     .join('|');
+  // The catalogue name of the first base unit is part of the key so rows pick up unit names once the catalogue loads; typed values are kept.
   const sourceKey = activeReplenishment
-    ? `${activeReplenishment.id}:${activeReplenishment.version}:${linksSignature}`
+    ? `${activeReplenishment.id}:${activeReplenishment.version}:${linksSignature}:${unitName(activeReplenishment.lines?.[0]?.baseUom?.code)}`
     : "";
   const [previousSource, setPreviousSource] = useState("");
   if (previousSource !== sourceKey) {
@@ -222,10 +231,7 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
         );
         const { exact, packaged } = maxEnteredQty(remainingBase, factor, roundArea, isCarton);
         const prefillQty = isCarton ? packaged : exact;
-        const uomName = formatUomLabel(
-          line.enteredUom?.name || line.enteredUom?.code ? line.enteredUom : line.baseUom,
-          'Đơn vị',
-        );
+        const uomName = unitName(uomCode) || 'Đơn vị';
 
         return {
           rowKey: `${line.id}__1`,
@@ -243,8 +249,10 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
           sourceFactor: factor,
           sourceRoundArea: roundArea,
           sourceIsCarton: isCarton,
+          cartonSize: line.lot?.piecesPerCarton ?? line.packagingSnapshot?.baseUnitsPerPackage ?? line.fallbackPiecesPerCarton ?? undefined,
           baseUomCode: line.baseUom?.code,
-          baseUomName: formatUomLabel(line.baseUom),
+          cartonUnit: cartonLabel(line, unitName),
+          baseUomName: unitName(line.baseUom?.code),
           wholeBaseUnits: line.product?.wholeBaseUnits,
           approvedQtyBase: approvedBase,
           linkedQtyBase: linkedBase,
@@ -640,7 +648,7 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
                 : quantityLimitText(limit, row.uomName)}
             </div>}
             {!qtyError && row.uomCode !== row.baseUomCode && (() => {
-              const note = orderedBaseNote(row.enteredQty, row.factor, row.roundArea, row.remainingQtyBase, row.baseUomName || row.baseUomCode || '');
+              const note = orderedBaseNote(row.enteredQty, row.factor, row.roundArea, row.remainingQtyBase, row.baseUomName || row.baseUomCode || '', row.isCarton ? row.factor : row.cartonSize, row.isCarton ? row.uomName : row.cartonUnit);
               return note && <div className="mt-0.5 text-(length:--font-size-sm) text-status-info tabular-nums text-right leading-normal">{note}</div>;
             })()}
           </div>
@@ -779,8 +787,8 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
       icon={<ShoppingCartOutlined className="text-brand text-lg" />}
       width={1280}
       footer={
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-border-divider">
-          <div className="text-xs text-text-secondary flex items-center gap-2">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-border-divider">
+          <div className="text-xs text-text-secondary flex flex-wrap items-center gap-2">
             {activeReplenishment ? <span>Đã chọn: <strong className="text-text-main font-semibold">{selectedLines.length}</strong> dòng</span> : <span>Chọn đề nghị nhập hàng để lập đơn.</span>}
             {selectedLines.length > 0 && (
               <>
@@ -795,8 +803,8 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
               </>
             )}
           </div>
-          <div className="flex items-center gap-2">
-            <Button leftIcon={<CloseOutlined />} onClick={onClose} disabled={isSubmitting || uncertain} variant="outline">
+          <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
+            <Button leftIcon={<CloseOutlined />} onClick={onClose} disabled={isSubmitting || uncertain} variant="outline" className="w-full sm:w-auto">
               Hủy
             </Button>
             <Button
@@ -805,7 +813,7 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
               onClick={handleSubmit}
               loading={isSubmitting}
               disabled={!uncertain && (isLoadingDetail || currentRr.isFetching || unitOptions.isFetching)}
-              className="font-semibold shadow-xs px-5"
+              className="w-full sm:w-auto font-semibold shadow-xs px-5"
             >
               {uncertain ? 'Thử lại' : 'Tạo đơn'}
             </Button>
@@ -916,7 +924,7 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
         {/* 2. Chi tiết hàng hóa đề nghị mua */}
         {activeReplenishment && !isLoadingDetail && (
           <div className="space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span className="text-xs font-semibold text-text-main">
                   Danh mục hàng hóa đề nghị mua
@@ -938,18 +946,42 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
               />
             )}
             {lineRows.length > 0 ? (
-              <div className="border border-border-divider rounded-xl overflow-hidden shadow-2xs bg-bg-card visible-table-scroll po-lines-table">
-                <Table
-                  columns={columns}
-                  dataSource={lineRows}
-                  rowKey="rowKey"
-                  pagination={false}
-                  size="small"
-                  scroll={{ x: 1220 }}
-                  rowClassName={(row) => (!row.selected ? 'opacity-60 bg-bg-app' : '')}
-                  className="w-full"
+              isCompact ? (
+                <CreatePurchaseOrderMobileCards
+                  lineRows={lineRows}
+                  isSubmitting={isSubmitting}
+                  uncertain={uncertain}
+                  unitOptionsFetching={unitOptions.isFetching}
+                  optionProductFor={optionProductFor}
+                  unitsFor={unitsFor}
+                  priceUnitsFor={priceUnitsFor}
+                  priceUnitFor={priceUnitFor}
+                  limitsFor={limitsFor}
+                  pricingFor={pricingFor}
+                  getRowValidation={getRowValidation}
+                  onSelectAll={handleSelectAll}
+                  onRowSelect={handleRowSelect}
+                  onUnitChange={handleUnitChange}
+                  onQtyChange={handleQtyChange}
+                  onQtyBlur={handleQtyBlur}
+                  onPriceChange={handlePriceChange}
+                  onPriceBlur={handlePriceBlur}
+                  onNoteChange={handleNoteChange}
                 />
-              </div>
+              ) : (
+                <div className="border border-border-divider rounded-xl overflow-hidden shadow-2xs bg-bg-card visible-table-scroll po-lines-table">
+                  <Table
+                    columns={columns}
+                    dataSource={lineRows}
+                    rowKey="rowKey"
+                    pagination={false}
+                    size="small"
+                    scroll={{ x: 1220 }}
+                    rowClassName={(row) => (!row.selected ? 'opacity-60 bg-bg-app' : '')}
+                    className="w-full"
+                  />
+                </div>
+              )
             ) : (
               <EmptyState
                 description="Đề nghị này không còn mặt hàng nào cần lập đơn mua."

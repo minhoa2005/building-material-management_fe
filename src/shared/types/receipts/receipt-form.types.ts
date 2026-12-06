@@ -13,6 +13,8 @@ export type EligibleLine = {
   unit?: string;
   whole?: boolean;
   perPackage?: string;
+  /** Carton unit code the BE returns for the source line (plan "Đơn vị tính lấy từ danh mục", Phần 2 step 6). */
+  packageUnit?: string;
   variants: { quality: SourceQuality; remaining: string; packaging: ReceiptPackaging }[];
 };
 
