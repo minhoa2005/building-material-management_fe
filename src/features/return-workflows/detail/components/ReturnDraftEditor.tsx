@@ -202,7 +202,7 @@ export function ReturnDraftEditor({ doc, resource, warehouse, canLinkStocktake, 
               <ReturnProductCell line={line} />
               {line.lotCode && <div className="text-xs text-text-secondary">{line.lotCode}</div>}
               <div>{supplier ? `Tồn vật lý ${quantityLabel(row.physical, line, packagingName)} · Đang giữ ${quantityLabel(row.reserved, line, packagingName)}`
-                : `Theo nguồn ${quantityLabel(row.received, line, packagingName)} · Đã dùng hạn mức ${quantityLabel(row.claimed, line, packagingName)}`}</div>
+                : `Theo nguồn ${quantityLabel(row.received, { baseUnitSnapshot: line.baseUnitSnapshot })} · Đã dùng hạn mức ${quantityLabel(row.claimed, { baseUnitSnapshot: line.baseUnitSnapshot })}`}</div>
               <div>{`Lần này ${quantityLabel(quantities[index], line, packagingName)}`}{row.available != null && ` · Còn ${quantityLabel(row.available, line, packagingName)}`}</div>
             </div>;
           })}

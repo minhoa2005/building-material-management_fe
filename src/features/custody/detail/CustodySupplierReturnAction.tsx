@@ -7,7 +7,7 @@ import type { ReceivingDocument, ReceivingDocumentLine } from '@shared/types/rec
 import { useWorkflowCommandMutation } from '@features/return-workflows/api';
 import { errorText, ReturnPlannedDateField } from '@features/return-workflows/workflow-ui';
 import { CustodyStockSummary } from './CustodyStockSummary';
-import { formatQuantity } from '@shared/lib/format';
+import { formatCartons } from '@shared/components';
 
 type ReturnFields = { enteredQty: string; enteredUnit?: string; reason: string; plannedDate?: string };
 
@@ -71,7 +71,7 @@ export function CustodySupplierReturnAction({ document, line }: { document: Rece
               { title: 'Dòng chứng từ nguồn', width: 218, render: () => <span className="break-words font-medium">{document.documentNo}</span> },
               { title: 'Lô hàng', width: 184, render: (_, row) => <div className="space-y-2">
                 <div>{row.lotLabelSnapshot || row.lotSpec?.manufacturerLot || row.lotId || '—'}</div>
-                <CustodyStockSummary line={row} />
+                <CustodyStockSummary line={row} returnFlow />
               </div> },
               { title: 'Số lượng trả', width: 132, render: () => <ReturnQuantityField source={quantitySource} disabled={isLoading} /> },
               { title: 'Đơn vị nhập', width: 110, render: () => <ReturnUnitField source={quantitySource} disabled={isLoading} /> },
@@ -85,8 +85,8 @@ export function CustodySupplierReturnAction({ document, line }: { document: Rece
       </Form>
       {review && <div className="space-y-3">
         <strong>{document.documentNo} · {line.lotLabelSnapshot || line.lotSpec?.manufacturerLot || line.lotId} · {line.holdingLocationCode}</strong>
-        <CustodyStockSummary line={line} />
-        <p>Lần này đề nghị trả {formatQuantity(review.quantity, line.baseUnitSnapshot)}</p>
+        <CustodyStockSummary line={line} returnFlow />
+        <p>Lần này đề nghị trả {formatCartons(review.quantity, line.packagingSnapshot?.baseUnitsPerPackage ?? line.lotSpec?.piecesPerCarton ?? undefined, line.baseUnitSnapshot || line.productSpec?.baseUnit || 'đơn vị gốc')}</p>
         <p>{review.values.reason}</p>
       </div>}
       {error && <Alert type="error" message={error} />}

@@ -3,6 +3,7 @@ import { PageContainer, PageHeader, ProductSpecificationCell, SectionCard } from
 import { ExcelDocumentExportButton } from '@shared/components/ExcelExportButton';
 import { Alert, Button, Descriptions, Table, Tag } from '@shared/ui';
 import { CommandForm } from '@features/return-workflows/command';
+import { quantityLabel } from '@features/return-workflows/WorkflowQuantity';
 import { supplierInspectionIssues } from '@features/return-workflows/detail/components/inspectionDocuments';
 import { useWorkflowDetailQuery, useWorkflowOptionsQuery } from '@features/return-workflows/api';
 import type { GoodsIssue } from './api';
@@ -59,7 +60,7 @@ export function SupplierIssueWorkspace({ doc, readError, refresh }: { doc: Goods
           { title: 'Sản phẩm', render: (_, item) => <ProductSpecificationCell name={item.productNameSnapshot} productSpec={item.productSpec} showThumbnail /> },
           { title: 'Lô hàng', render: (_, item) => item.lotLabel || '—' },
           { title: 'Vị trí xuất', render: (_, item) => item.sourceLocations?.join(', ') || '—' },
-          { title: 'Số lượng', align: 'right', render: (_, item) => `${item.qtyBase} ${item.baseUnitName || item.baseUnitSnapshot}` },
+          { title: 'Số lượng', align: 'right', render: (_, item) => quantityLabel(item.qtyBase, { ...item, baseUnitSnapshot: item.baseUnitName || item.baseUnitSnapshot }) },
           { title: 'Ghi chú khi kiểm', render: (_, item) => item.note || '—' },
         ]} /></SectionCard>}
     {draft && !readError && !parentQuery.error && !options.error && mayDispatch && selected && drafts.length > 1 &&

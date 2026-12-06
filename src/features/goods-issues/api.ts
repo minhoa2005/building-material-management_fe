@@ -3,6 +3,8 @@ import type { ProductSpecInfo } from '@shared/components';
 
 export type IssueItem = { _id: string; productId: string; productNameSnapshot: string; baseUnitSnapshot: string; qtyBase: string; note?: string;
   productSpec?: ProductSpecInfo;
+  lotSpec?: { piecesPerCarton?: number | null } | null;
+  packagingSnapshot?: { baseUnitsPerPackage?: string };
   enteredQty: string; enteredUnit: string; enteredUnitName?: string; baseUnitsPerUnit: string; baseUnitName?: string; lotLabel: string; sourceLocations: string[]; stagingLocations: string[]; preparedQtyBase: string | null; issuedQtyBase: string;
   /** Direct sales issue: quantity the customer takes, editable after handover until completion. */
   deliveredQtyBase?: string | null };
