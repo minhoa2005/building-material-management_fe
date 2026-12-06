@@ -1,4 +1,3 @@
-import { acknowledgeRackFit } from '@shared/lib/rackFit';
 import { useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
@@ -751,11 +750,7 @@ function OpeningDetail({ id }: { id: string }) {
     try {
       const path = '/' + encodeURIComponent(id) + '/' + action;
       const body = {expectedVersion: document.version, reason};
-      try {
-        await command.run(path, body);
-      } catch (cause) {
-        await command.run(path, {...body, acceptedRackFit: await acknowledgeRackFit(cause)});
-      }
+      await command.run(path, body);
       setAction(undefined);
       setReason('');
     } catch (err) {

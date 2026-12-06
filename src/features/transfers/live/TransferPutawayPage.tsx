@@ -31,11 +31,11 @@ export function TransferPutawayPage() {
     return warning ? [warning] : [];
   });
   const ready=selected.length>0&&selected.every((row,index)=>locations.some(location=>location.id===row.locationId &&
-    !location.lockedByStocktake && fitsSlot(location,Number(task.lines[index].qtyBase),Number(task.lines[index].piecesPerCarton),task.lines[index].stacking,row.measuredLoad,true)));
+    !location.lockedByStocktake && fitsSlot(location,Number(task.lines[index].qtyBase),Number(task.lines[index].piecesPerCarton),task.lines[index].stacking,row.measuredLoad)));
   const submit=async()=>{
     setError('');
     try {
-      await retry.runWithRackFit('putaway',{id:task.id,body:{idempotencyKey:crypto.randomUUID(),expectedVersion:task.version,destinations:selected}},payload=>confirm(payload).unwrap(), [...new Set(warnings.map(w => w.reviewed))].sort().join('\n'));
+      await retry.run('putaway',{id:task.id,body:{idempotencyKey:crypto.randomUUID(),expectedVersion:task.version,destinations:selected}},payload=>confirm(payload).unwrap());
       setReview(false);await query.refetch();
     } catch(cause){setError(errorText(cause));}
   };
@@ -58,8 +58,8 @@ export function TransferPutawayPage() {
           reserved={selected.filter((_,i)=>i!==index).map(item=>item.locationId)} disabled={locked||options.isFetching}
           onChange={locationId=>setDestinations(current=>({...current,[row.receiptLineId]:locationId}))}/>},
       ]} />
-      {task.status==='OPEN' && !review && [...new Set(warnings.map(w => w.text))].map(text => <Alert key={text} type="warning" showIcon title={text} />)}
-      {task.status==='OPEN'&&task.requestStatus==='APPROVED'&&<Button className="mt-4 w-full sm:w-auto" htmlType="button" variant="primary" leftIcon={<CheckCircleOutlined aria-hidden="true" />} disabled={!ready||locked||!!options.error} onClick={()=>warnings.length ? void submit() : setReview(true)}>{warnings.length ? 'Bỏ qua cảnh báo và cất hàng' : 'Cất hàng'}</Button>}
+      {task.status==='OPEN' && !review && [...new Set(warnings)].map(text => <Alert key={text} type="warning" showIcon title={text} />)}
+      {task.status==='OPEN'&&task.requestStatus==='APPROVED'&&<Button className="mt-4 w-full sm:w-auto" htmlType="button" variant="primary" leftIcon={<CheckCircleOutlined aria-hidden="true" />} disabled={!ready||locked||!!options.error} onClick={()=>setReview(true)}>Cất hàng</Button>}
     </SectionCard>
     {error&&!review&&<Alert type="error" title={error} />}
     <Dialog open={review} onClose={()=>{if(!locked)setReview(false);}} title={`Xác nhận cất hàng, ${task.documentNo}`}>

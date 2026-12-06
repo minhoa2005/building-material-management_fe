@@ -187,7 +187,7 @@ export function MoveForm({
         throw Error('Vị trí đích phải khác vị trí nguồn.');
       }
       const target=locations.find(slot=>slot.id===destination);
-      if (!target || target.lockedByStocktake || !destinationFits(target,true)) throw Error('Ô đích không khả dụng. Hãy chọn lại vị trí.');
+      if (!target || target.lockedByStocktake || !destinationFits(target)) throw Error(warningFor(destination) || 'Ô đích không khả dụng. Hãy chọn lại vị trí.');
       const entries = Object.entries(selected);
       if (!entries.length) {
         throw Error('Vui lòng chọn ít nhất 1 dòng hàng cần chuyển.');

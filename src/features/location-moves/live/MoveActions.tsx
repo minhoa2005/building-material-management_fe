@@ -87,7 +87,7 @@ export function MoveActions({
     setError('');
     try {
       if (mode === 'confirm') {
-        await retry.runWithRackFit(
+        await retry.run(
           'confirm',
           { id: doc.id, body: { expectedVersion: doc.version, idempotencyKey: crypto.randomUUID(), lines } },
           (payload) => confirm(payload).unwrap(),

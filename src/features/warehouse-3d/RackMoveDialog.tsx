@@ -29,8 +29,6 @@ export function RackMoveDialog({warehouseId, source, destination, onClose, onDon
   const load = source.contents!;
   const gap = Number(load.heightMm) + Number(destination.rack!.liftMm) - Number(destination.rack!.heightMm);
   const tooLarge = !fitsSlot(destination, 1, 1, undefined, load);
-  const usableHeight = Number(destination.rack!.heightMm) - Number(destination.rack!.liftMm);
-  const reviewedWarning = tooLarge ? `Ô ${destination.code}: pallet ${load.lengthMm} × ${load.widthMm} × ${load.heightMm} mm; ô ${Number(destination.usableLengthMm)} × ${Number(destination.usableWidthMm)} mm, cao khả dụng ${usableHeight} mm sau khi trừ khoảng nâng.` : undefined;
 
   async function submit() {
     if (submitting.current) return;
@@ -60,9 +58,9 @@ export function RackMoveDialog({warehouseId, source, destination, onClose, onDon
         if (current.workflowStatus !== 'OPEN') throw new Error('Phiếu đã thay đổi. Mở phiếu để xem trạng thái mới nhất.');
         if (current.version !== doc.version || current.lines.some(line => line.fromLocationId !== source.id || line.toLocationId !== destination.id))
           throw new Error('Phiếu đã được sửa. Hãy mở phiếu và kiểm tra trước khi xác nhận.');
-        await retry.runWithRackFit('confirm', {id: doc.id, body: {expectedVersion: current.version,
+        await retry.run('confirm', {id: doc.id, body: {expectedVersion: current.version,
           idempotencyKey: crypto.randomUUID(), lines: current.lines.map(line => ({lineId: line.id, actualQtyBase: line.remainingQtyBase}))}},
-          command => confirm(command).unwrap(), reviewedWarning);
+          command => confirm(command).unwrap());
       }
       onDone(doc.documentNo);
     } catch (cause) {
@@ -102,7 +100,7 @@ export function RackMoveDialog({warehouseId, source, destination, onClose, onDon
       <div className="flex justify-end gap-2">
         {order && canCancel && <Button disabled={busy || (retry.uncertain && retry.pendingKind !== 'cancel')} onClick={()=>void cancelOrder()}>Hủy phiếu và chọn lại</Button>}
         <Button disabled={busy || retry.uncertain} onClick={onClose}>{order ? 'Đóng' : 'Chọn lại ô'}</Button>
-        <Button variant="primary" disabled={retry.pendingKind === 'cancel'} loading={busy} onClick={()=>void submit()}>{retry.uncertain ? 'Kiểm tra / thử lại' : tooLarge ? 'Bỏ qua cảnh báo và chuyển pallet' : 'Xác nhận chuyển pallet'}</Button>
+        <Button variant="primary" disabled={retry.pendingKind === 'cancel' || (tooLarge && !retry.uncertain)} loading={busy} onClick={()=>void submit()}>{retry.uncertain ? 'Kiểm tra / thử lại' : 'Xác nhận chuyển pallet'}</Button>
       </div>
     </div>
   </Dialog>;

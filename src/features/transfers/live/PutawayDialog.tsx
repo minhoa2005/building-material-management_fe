@@ -107,8 +107,8 @@ function PutawayTaskForm({ id, onClose, onDone }: { id: string; onClose: () => v
     if (result && 'error' in result) { setError(result.error); return; }
     setError('');
     try {
-      await retry.runWithRackFit('putaway', { id: task.id, body: { idempotencyKey: crypto.randomUUID(), expectedVersion: task.version, destinations: result?.destinations ?? [] } },
-        payload => confirm(payload).unwrap(), [...new Set(warnings.map(w => w.reviewed))].sort().join('\n'));
+      await retry.run('putaway', { id: task.id, body: { idempotencyKey: crypto.randomUUID(), expectedVersion: task.version, destinations: result?.destinations ?? [] } },
+        payload => confirm(payload).unwrap());
       onDone();
     } catch (cause) { setError(errorText(cause)); }
   };
@@ -163,14 +163,14 @@ function PutawayTaskForm({ id, onClose, onDone }: { id: string; onClose: () => v
         </div>;
       } },
     ]} />
-    {[...new Set(warnings.map(w => w.text))].map(text => <Alert key={text} type="warning" showIcon title={text} />)}
+    {[...new Set(warnings)].map(text => <Alert key={text} type="warning" showIcon title={text} />)}
     {error && <Alert type="error" title={error} />}
     {retry.uncertain && <Alert type="warning" title="Chưa rõ kết quả. Thử lại giữ nguyên vị trí và mã thao tác đã gửi." />}
     <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
       <Button htmlType="button" variant="outline" disabled={locked} onClick={onClose}>Đóng</Button>
       {task.status === 'OPEN' && <Button htmlType="button" variant="primary" leftIcon={<CheckOutlined aria-hidden />} loading={state.isLoading}
-        disabled={state.isLoading || options.isFetching || !!options.isError} onClick={() => void submit()}>
-        {retry.uncertain ? 'Kiểm tra / thử lại' : warnings.length ? 'Bỏ qua cảnh báo và cất hàng' : 'Xác nhận cất hàng'}
+        disabled={state.isLoading || options.isFetching || !!options.isError || (!retry.uncertain && warnings.length > 0)} onClick={() => void submit()}>
+        {retry.uncertain ? 'Kiểm tra / thử lại' : 'Xác nhận cất hàng'}
       </Button>}
     </div>
   </div>;
