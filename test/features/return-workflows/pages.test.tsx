@@ -88,7 +88,7 @@ describe('API return workflow screens', () => {
     expect(screen.getByText('Chi tiết kiểm hàng')).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Đơn vị kiểm hàng dòng 1' })).toBeInTheDocument();
     expect(screen.getByRole('row', { name: /Gạch mẫu.*LOT-01/ })).toBeInTheDocument();
-    expect(screen.getByText('1 thùng = 4 viên')).toBeInTheDocument();
+    expect(screen.getByText('1 hộp = 4 viên')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Về đề nghị trả hàng' }));
     expect(screen.getByRole('button', { name: 'Ghi nhận kiểm tra' })).toBeInTheDocument();
@@ -190,13 +190,13 @@ describe('API return workflow screens', () => {
     expect(screen.getByText('Chi tiết kiểm hàng')).toBeInTheDocument();
     expect(screen.getByText('CUSTODY-05')).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'NCC đã đồng ý nhận' })).toBeInTheDocument();
-    expect(screen.getByText(/Còn theo thỏa thuận.*1 Thùng.*2 Viên/i)).toBeInTheDocument();
+    expect(screen.getByText(/Còn theo thỏa thuận.*1 Hộp.*2 Viên/i)).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Thực kiểm đợt này' })).toBeInTheDocument();
     expect(screen.getByText('Trả gạch nứt')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Lưu nháp phiếu kiểm' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Chốt kiểm' })).toBeEnabled();
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Đơn vị kiểm hàng dòng 1' }));
-    fireEvent.click(await screen.findByText('Thùng', { exact: true }));
+    fireEvent.click(await screen.findByText('Hộp', { exact: true }));
     fireEvent.change(screen.getByRole('textbox', { name: 'Thực kiểm' }), { target: { value: '1' } });
     fireEvent.click(screen.getByRole('button', { name: 'Lưu nháp phiếu kiểm' }));
     await waitFor(() => expect(state.command).toHaveBeenCalledWith(expect.objectContaining({

@@ -1,5 +1,5 @@
 import { WorkflowQuantityInput } from './WorkflowQuantity';
-import { InlineReturnItems, lotAllowance, quantityFromSource } from './InlineReturnItems';
+import { InlineReturnItems, lotAllowance, quantityFromSource, sourceLineQuantity } from './InlineReturnItems';
 import { isDocumentKindVisible } from '@config/salesVisibility';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -499,7 +499,7 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
             return <div key={index} className="border-b border-border-divider py-2">
               <strong>{[source.documentNo, source.manufacturerLot, source.productNameSnapshot || source.name].filter(Boolean).join(' · ')}</strong>
               <div>Lần này {quantityFromSource(source, qty)} · Còn theo nguồn {quantityFromSource(source, source.availableQty ?? undefined)}</div>
-              {source.returnAllowance && <div>Theo nguồn {quantityFromSource(source, source.returnAllowance.basisQty)} · Đã dùng hạn mức {quantityFromSource(source, source.returnAllowance.claimedQty)}</div>}
+              {source.returnAllowance && <div>Theo nguồn {sourceLineQuantity(source, source.returnAllowance.basisQty)} · Đã dùng hạn mức {sourceLineQuantity(source, source.returnAllowance.claimedQty)}</div>}
               {supplierReturn && stock?.quantityBase != null && <div>{stock.locationCode && `${stock.locationCode} · `}Tồn vật lý {quantityFromSource(source, stock.quantityBase)} · Tồn khả dụng {quantityFromSource(source, stock.availableQty ?? undefined)}</div>}
             </div>;
           })}

@@ -11,9 +11,12 @@ it('uses remaining source and approval quantities for partial actions',()=>{
  expect(commandLimit('handback',line,doc)).toBe('1');
  expect(commandLimit('execute',{...line,remainingQtyBase:'4'},doc)).toBe('4');
 });
-it('formats cartons and historical area without changing the base quantity',()=>{
+it('displays cartons from the original lot, or the base quantity when the carton size is missing',()=>{
  expect(quantityLabel('10',line)).toBe('2 Hộp + 2 Viên');
- expect(quantityLabel('10',{...line,enteredUnit:'Mét vuông',baseUnitsPerUnit:'2.5'})).toBe('2 Hộp + 2 Viên ≈ 4 m²');
+ expect(quantityLabel('10',{...line,enteredUnit:'Mét vuông',baseUnitsPerUnit:'2.5'})).toBe('2 Hộp + 2 Viên');
+ expect(quantityLabel('10',{...line,baseUnitsPerPackage:undefined,enteredUnit:'Mét vuông',baseUnitsPerUnit:'2.5'})).toBe('10 Viên');
+ expect(quantityLabel('10',{...line,baseUnitsPerPackage:undefined,lotSpec:{ piecesPerCarton:6 }})).toBe('1 Hộp + 4 Viên');
+ expect(quantityLabel('10',{...line,baseUnitsPerPackage:undefined,packagingSnapshot:{ packageUnit:'BOX',baseUnitsPerPackage:'5' },lotSpec:{ piecesPerCarton:6 }})).toBe('2 Hộp');
  expect(quantityLabel('10',{...line,enteredUnit:'BOX',baseUnitsPerUnit:'4'})).toBe('2 Hộp + 2 Viên');
 });
 it('acknowledgement caps exclude superseded records and correction retains the original quantity',()=>{

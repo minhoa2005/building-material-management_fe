@@ -112,15 +112,18 @@ it('links to a relocation prefilled with balances from the first receiving locat
   });
 });
 
-it('links a customer return receipt to its source', async () => {
+it('links a customer return receipt to its source and shows the original lot carton size', async () => {
   localStorage.setItem('tile_erp_user', JSON.stringify({ role: 'sales', permissions: ['customer_return:read'] }));
   server.use(http.get('*/goods-receipts/:id', () => HttpResponse.json({ success: true, data: {
     ...fixture, documentKind: 'CUSTOMER_RETURN', header: { returnId: 'return1' },
-    items: [{ ...fixture.items[0], qualityCode: 'GOOD', destinationLocationCode: 'IN-A' }],
+    items: [{ ...fixture.items[0], qtyBase: '10', enteredUnit: 'm²', baseUnitSnapshot: 'Viên',
+      lotSpec: { piecesPerCarton: 4 }, qualityCode: 'GOOD', destinationLocationCode: 'IN-A' }],
   } })));
   renderWithStore(<ReceiptDetailPage />);
   expect(await screen.findByRole('link', { name: 'return1' })).toHaveAttribute('href', '/returns/return1');
   expect(screen.getByText('IN-A')).toBeInTheDocument();
+  expect(screen.getByText('2 Hộp + 2 Viên')).toBeInTheDocument();
+  expect(screen.queryByText(/m²/)).not.toBeInTheDocument();
 });
 
 it('reports an inaccessible receipt', async () => {
@@ -439,15 +442,15 @@ it('displays full SKU, product specifications, receiving location, summary total
         lotId: 'lot-1',
         lotLabelSnapshot: 'LOT-2610-A1',
         lotSpec: { tone: 'T1', calibre: 'C1', piecesPerCarton: 4 },
-        enteredUnit: 'Thùng',
+        enteredUnit: 'Hộp',
         baseUnitSnapshot: 'Viên',
-        packagingSnapshot: { packageUnit: 'Thùng', baseUnitsPerPackage: '4' },
+        packagingSnapshot: { packageUnit: 'Hộp', baseUnitsPerPackage: '4' },
         enteredQty: '27',
         qtyBase: '108',
         destinationLocationCode: 'REC-01',
         destinationLocationName: 'Bãi nhận 1',
         unitPurchasePrice: '167000',
-        poEnteredUnit: 'Thùng',
+        poEnteredUnit: 'Hộp',
         receivedLineAmount: '4509000',
         details: { qualityCode: 'GOOD', packagingCondition: 'SEALED', receivingLocationId: 'receiving1' },
       },
@@ -473,7 +476,7 @@ it('displays full SKU, product specifications, receiving location, summary total
   expect(screen.getByText('REC-01')).toBeInTheDocument();
   expect(screen.getByText('Tone: T1, Cỡ: C1')).toBeInTheDocument();
   expect(screen.getAllByText('108 Viên').length).toBeGreaterThanOrEqual(2);
-  expect(screen.getAllByText('27 Thùng').length).toBeGreaterThanOrEqual(1);
+  expect(screen.getAllByText('27 Hộp').length).toBeGreaterThanOrEqual(1);
   expect(screen.getAllByText('4.509.000 VNĐ').length).toBeGreaterThanOrEqual(1);
   expect(screen.getByText('Tổng cộng (1 dòng hàng)')).toBeInTheDocument();
   view.unmount();
@@ -504,7 +507,7 @@ it('shows preflight block message and allows reversing a POSTED purchase receipt
       success: true,
       data: eligible
         ? { eligible: true, receiptVersion: 2 }
-        : { eligible: false, reason: 'Hàng của phiếu đã bị chuyển, xuất hoặc mở thùng tại vị trí RCV-1', receiptVersion: 2 },
+        : { eligible: false, reason: 'Hàng của phiếu đã bị chuyển, xuất hoặc mở hộp tại vị trí RCV-1', receiptVersion: 2 },
     })),
     http.get('*/purchase-documents/receipt1/evidence', () => HttpResponse.json({ success: true, data: { items: [] } })),
     http.post('*/goods-receipts/purchase/receipt1/reverse', async ({ request }) => {
@@ -516,7 +519,7 @@ it('shows preflight block message and allows reversing a POSTED purchase receipt
   const view = renderWithStore(<ReceiptDetailPage />);
   fireEvent.click(await screen.findByRole('button', { name: '⋯' }));
   fireEvent.click(await screen.findByRole('menuitem', { name: /Hoàn tác/ }));
-  expect(await screen.findByText('Hàng của phiếu đã bị chuyển, xuất hoặc mở thùng tại vị trí RCV-1')).toBeInTheDocument();
+  expect(await screen.findByText('Hàng của phiếu đã bị chuyển, xuất hoặc mở hộp tại vị trí RCV-1')).toBeInTheDocument();
   expect(within(screen.getByRole('dialog')).getByRole('button', { name: /Hoàn tác/ })).toBeDisabled();
   view.unmount();
 

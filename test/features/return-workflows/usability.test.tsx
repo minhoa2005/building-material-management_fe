@@ -125,27 +125,27 @@ it('uses a replenishment-style unit selector and combines cartons and pieces acr
   fireEvent.click(await screen.findByText('K01, Kho 1'));
   await waitFor(() => expect(screen.getByRole('combobox', { name: 'Dòng nguồn' })).toBeEnabled());
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Dòng nguồn' }));
-  fireEvent.click(await screen.findByText('PX-01, Gạch mẫu, 2 Thùng, Còn 1 Thùng + 2 Viên'));
+  fireEvent.click(await screen.findByText('PX-01, Gạch mẫu, 2 Hộp, Còn 1 Hộp + 2 Viên'));
   const quantity = await screen.findByRole('textbox', { name: 'Số lượng phần 1' });
-  expect(screen.getByText('Còn đề nghị 6 Viên')).toBeVisible();
+  expect(screen.getByText('Còn đề nghị 1 Hộp + 2 Viên')).toBeVisible();
   fireEvent.change(quantity, { target: { value: '6' } });
   expect(await screen.findByText('Còn đề nghị 0 Viên')).toBeVisible();
   fireEvent.change(quantity, { target: { value: '' } });
-  expect(await screen.findByText('Còn đề nghị 6 Viên')).toBeVisible();
+  expect(await screen.findByText('Còn đề nghị 1 Hộp + 2 Viên')).toBeVisible();
   const shipment = screen.getByLabelText('Hạn mức dòng chứng từ');
   const lot = screen.getByLabelText('Hạn mức lô đã chọn');
-  expect(shipment).toHaveTextContent(/Khách đã nhận\s*7 Viên/);
-  expect(lot).toHaveTextContent(/Đã xuất theo lô\s*8 Viên/);
+  expect(shipment).toHaveTextContent(/Khách đã nhận\s*1 Hộp \+ 3 Viên/);
+  expect(lot).toHaveTextContent(/Đã xuất theo lô\s*2 Hộp/);
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Đơn vị nhập phần 1' }));
-  fireEvent.click(await screen.findByText('Thùng', { exact: true }));
-  await waitFor(() => expect(screen.getByRole('table')).toHaveTextContent('1 thùng = 4 Viên'));
-  expect(shipment).toHaveTextContent(/Khách đã nhận\s*1 Thùng \+ 3 Viên/);
-  expect(shipment).toHaveTextContent(/Đã dùng hạn mức\s*0 Thùng \+ 1 Viên/);
-  expect(shipment).toHaveTextContent(/Còn theo dòng\s*1 Thùng \+ 2 Viên/);
-  expect(lot).toHaveTextContent(/Đã xuất theo lô\s*2 Thùng/);
-  expect(lot).toHaveTextContent(/Đã dùng hạn mức\s*0 Thùng \+ 1 Viên/);
-  expect(lot).toHaveTextContent(/Còn theo lô\s*1 Thùng \+ 3 Viên/);
-  expect(screen.getByText('Còn đề nghị 1 Thùng')).toBeVisible();
+  fireEvent.click(await screen.findByText('Hộp', { exact: true }));
+  await waitFor(() => expect(screen.getByRole('table')).toHaveTextContent('1 hộp = 4 Viên'));
+  expect(shipment).toHaveTextContent(/Khách đã nhận\s*1 Hộp \+ 3 Viên/);
+  expect(shipment).toHaveTextContent(/Đã dùng hạn mức\s*1 Viên/);
+  expect(shipment).toHaveTextContent(/Còn theo dòng\s*1 Hộp \+ 2 Viên/);
+  expect(lot).toHaveTextContent(/Đã xuất theo lô\s*2 Hộp/);
+  expect(lot).toHaveTextContent(/Đã dùng hạn mức\s*1 Viên/);
+  expect(lot).toHaveTextContent(/Còn theo lô\s*1 Hộp \+ 3 Viên/);
+  expect(screen.getByText('Còn đề nghị 1 Hộp + 2 Viên')).toBeVisible();
   fireEvent.change(quantity, { target: { value: '2' } });
   await screen.findByText(/Số lượng vượt mức 6/);
   fireEvent.change(quantity, { target: { value: '1' } });
@@ -159,7 +159,28 @@ it('uses a replenishment-style unit selector and combines cartons and pieces acr
   await waitFor(() => expect(state.mutate).toHaveBeenCalledOnce());
   expect(state.mutate.mock.calls[0][0].body.lines).toMatchObject([{ lotId: 'lot', qtyBase: '4' }, { lotId: 'lot', qtyBase: '2' }]);
 });
-it('offers square metres when the original source records the conversion', async () => {
+it('uses the selected lot carton size and keeps the mixed shipment allowance in base units', async () => {
+  state.sourceRows = [{ _id: 'source', documentNo: 'PX-01', name: 'Gạch mẫu', documentKind: 'GI_SALE', unit: 'Viên',
+    qtyBase: '20', availableQty: '20', customerName: 'Khách mẫu',
+    returnAllowance: { basis: 'RECEIVED', basisQty: '20', claimedQty: '0' },
+    sourceLots: [
+      { lotId: 'a', manufacturerLot: 'LOT-A', quantityBase: '8', availableQty: '8', baseUnitsPerPackage: '4' },
+      { lotId: 'b', manufacturerLot: 'LOT-B', quantityBase: '12', availableQty: '12', baseUnitsPerPackage: '6' },
+    ] }];
+  render(<MemoryRouter><WorkflowCreatePage resource="customer-returns" /></MemoryRouter>);
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Kho xử lý' }));
+  fireEvent.click(await screen.findByText('K01, Kho 1'));
+  await waitFor(() => expect(screen.getByRole('combobox', { name: 'Dòng nguồn' })).toBeEnabled());
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Dòng nguồn' }));
+  fireEvent.click(await screen.findByText('PX-01, Gạch mẫu, 20 Viên, Còn 20 Viên'));
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Lô hàng khách trả' }));
+  fireEvent.click(await screen.findByText('LOT-B · còn 2 Hộp'));
+  expect(screen.getByLabelText('Hạn mức dòng chứng từ')).toHaveTextContent(/Khách đã nhận\s*20 Viên/);
+  expect(screen.getByLabelText('Hạn mức lô đã chọn')).toHaveTextContent(/Đã xuất theo lô\s*2 Hộp/);
+  fireEvent.change(screen.getByRole('textbox', { name: 'Số lượng phần 1' }), { target: { value: '2' } });
+  expect(await screen.findByText('Còn đề nghị 1 Hộp + 4 Viên')).toBeVisible();
+});
+it('offers square metres as an entry unit while showing the remaining allowance in base units', async () => {
   Object.assign(state.sourceRows[0], { enteredUnit: 'M2', baseUnitsPerUnit: '2.5', wholeBaseUnits: true });
   render(<MemoryRouter><WorkflowCreatePage resource="customer-returns" /></MemoryRouter>);
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Kho xử lý' }));
@@ -170,7 +191,7 @@ it('offers square metres when the original source records the conversion', async
   fireEvent.change(quantity, { target: { value: '2' } });
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Đơn vị nhập phần 1' }));
   fireEvent.click(await screen.findByText('m²', { exact: true }));
-  await screen.findByText('Còn đề nghị 2,4 m²');
+  await screen.findByText('Còn đề nghị 6 Viên');
   expect(quantity).toHaveValue('');
   fireEvent.change(quantity, { target: { value: '1,6' } });
   await waitFor(() => expect(screen.getByRole('table')).toHaveTextContent('Quy đổi 4 Viên'));
@@ -269,14 +290,14 @@ it('shares the available stock across rows of one balance and submits separate b
   await waitFor(() => expect(screen.getByRole('combobox', { name: 'Dòng nguồn' })).toBeEnabled());
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Dòng nguồn' }));
   expect(state.calls.at(-1)).toMatchObject({ kind: 'sources', warehouseId: 'w1', supplierId: 'supplier', lotId: 'lot', balanceId: 'balance' });
-  fireEvent.click(await screen.findByText(/PN-01, Gạch mẫu, LOT-01, 5 Thùng, Còn 2 Thùng/));
+  fireEvent.click(await screen.findByText(/PN-01, Gạch mẫu, LOT-01, 5 Hộp, Còn 2 Hộp/));
   expect(screen.getByRole('heading', { name: 'Danh sách sản phẩm' })).toBeVisible();
   const table = within(screen.getByRole('table'));
   expect(table.getByRole('columnheader', { name: 'Sản phẩm' })).toBeVisible();
   expect(table.getByRole('cell', { name: /AP6601 - Gạch mẫu/ })).toBeVisible();
   expect(table.getByRole('cell', { name: /TRUNG-STOCK/ })).toBeVisible();
   fireEvent.change(screen.getByRole('textbox', { name: 'Số lượng phần 1' }), { target: { value: '2' } });
-  expect(await screen.findByText('Còn đề nghị 6 Viên')).toBeVisible();
+  expect(await screen.findByText('Còn đề nghị 1 Hộp + 2 Viên')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Thêm dòng hàng' }));
   const secondStock = screen.getAllByRole('combobox', { name: 'Hàng tồn' })[1];
   const secondSource = () => screen.getAllByRole('combobox', { name: 'Dòng nguồn' })[1];
@@ -284,7 +305,7 @@ it('shares the available stock across rows of one balance and submits separate b
   fireEvent.click((await screen.findAllByText(/BIN-01, Gạch mẫu, TRUNG-STOCK/)).at(-1)!);
   await waitFor(() => expect(secondSource()).toBeEnabled());
   fireEvent.mouseDown(secondSource());
-  fireEvent.click((await screen.findAllByText(/PN-02, Gạch mẫu, LOT-01, 5 Thùng, Còn 2 Thùng/)).at(-1)!);
+  fireEvent.click((await screen.findAllByText(/PN-02, Gạch mẫu, LOT-01, 5 Hộp, Còn 2 Hộp/)).at(-1)!);
   const secondQuantity = screen.getByRole('textbox', { name: 'Số lượng phần 2' });
   fireEvent.change(secondQuantity, { target: { value: '5' } });
   await waitFor(() => expect(screen.getAllByText('Còn đề nghị 1 Viên')).toHaveLength(2));
@@ -297,9 +318,9 @@ it('shares the available stock across rows of one balance and submits separate b
   await waitFor(() => expect(secondSource()).toBeEnabled());
   fireEvent.mouseDown(secondSource());
   await waitFor(() => expect(state.calls).toContainEqual(expect.objectContaining({ kind: 'sources', lotId: 'lot-two', balanceId: 'balance-two' })));
-  fireEvent.click((await screen.findAllByText(/PN-02, Gạch mẫu, LOT-01, 5 Thùng, Còn 2 Thùng/)).at(-1)!);
+  fireEvent.click((await screen.findAllByText(/PN-02, Gạch mẫu, LOT-01, 5 Hộp, Còn 2 Hộp/)).at(-1)!);
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Đơn vị nhập phần 2' }));
-  fireEvent.click(await screen.findByText('Thùng', { exact: true }));
+  fireEvent.click(await screen.findByText('Hộp', { exact: true }));
   fireEvent.change(screen.getByRole('textbox', { name: 'Số lượng phần 2' }), { target: { value: '1' } });
   await waitFor(() => expect(screen.getByRole('table')).toHaveTextContent('Quy đổi 4 Viên'));
   fireEvent.change(screen.getByRole('textbox', { name: 'Lý do / ghi chú chung' }), { target: { value: 'Trả hàng thử' } });

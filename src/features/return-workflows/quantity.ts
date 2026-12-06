@@ -47,7 +47,7 @@ export function returnRequestUnits(source?: ReturnQuantitySource, packagingName 
     { code: 'BASE', name: source.unit || source.baseUnitSnapshot || 'Đơn vị gốc', isBase: true },
   ];
   const perCarton = source.baseUnitsPerPackage ?? source.packagingSnapshot?.baseUnitsPerPackage;
-  if (Number(perCarton) > 0) units.push({ code: 'CARTON', name: packagingLabel(source.packagingSnapshot?.packageUnit || packagingName), isCarton: true, basePerUnit: perCarton });
+  if (Number(perCarton) > 0) units.push({ code: 'CARTON', name: packagingLabel(packagingName), isCarton: true, basePerUnit: perCarton });
   if (['m2', 'm²', 'mét vuông'].includes(source.enteredUnit?.toLowerCase() || '') && Number(source.baseUnitsPerUnit) > 0) {
     units.push({ code: 'AREA', name: 'm²', areaMm2: '1000000', basePerUnit: source.baseUnitsPerUnit });
   }

@@ -1,19 +1,13 @@
 import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
-import { quantityUnits } from './quantity';
 import { CartonQtyInput, formatCartons } from '@shared/components';
 import { Input } from '@shared/ui';
 import type { Entity } from './api';
 
-export function quantityLabel(quantity: string | undefined, line: Entity, packagingName = 'Hộp') {
-  const packs = formatCartons(quantity, line.baseUnitsPerPackage || line.packagingSnapshot?.baseUnitsPerPackage, line.baseUnitSnapshot || 'đơn vị gốc', line.packagingSnapshot?.packageUnit || packagingName);
-  if (!['m2', 'm²', 'mét vuông'].includes((line.enteredUnit || '').toLowerCase()) || !quantity || !/^\d+(\.\d{1,12})?$/.test(line.baseUnitsPerUnit || '')) return packs;
-  const [whole, fraction = ''] = line.baseUnitsPerUnit!.split('.');
-  const factor = BigInt(whole + fraction.padEnd(12, '0'));
-  const base = quantityUnits(quantity);
-  if (!factor || base === undefined) return packs;
-  const area = base * 1000000000000n / factor;
-  const decimal = (area % 1000000n).toString().padStart(6, '0').replace(/0+$/, '');
-  return `${packs} ≈ ${area / 1000000n}${decimal ? `,${decimal}` : ''} m²`;
+type QuantityDisplaySource = Partial<Entity> & { unit?: string; lotSpec?: { piecesPerCarton?: number | null } | null };
+
+export function quantityLabel(quantity: string | undefined, line?: QuantityDisplaySource, packagingName = 'Hộp') {
+  const perCarton = line?.baseUnitsPerPackage ?? line?.packagingSnapshot?.baseUnitsPerPackage ?? line?.lotSpec?.piecesPerCarton ?? undefined;
+  return formatCartons(quantity, perCarton, line?.baseUnitSnapshot || line?.unit || 'đơn vị gốc', packagingName);
 }
 
 export function WorkflowQuantityInput({ value = '', onChange, line, label, id, disabled, allowFractionalCartons }: {
