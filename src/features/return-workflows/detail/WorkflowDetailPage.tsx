@@ -414,7 +414,7 @@ export function WorkflowDetailPage({ resource, editDraft = false }: { resource: 
               { title: 'Lần kiểm tra', dataIndex: 'inspectionNo', render: (value?: number) => value ? `Lần ${value}` : '—' },
               { title: 'Ngày kiểm tra', dataIndex: 'inspectedAt', render: (value?: string) => formatDate(value, 'Asia/Ho_Chi_Minh') || '—' },
               { title: 'Mã người kiểm tra', dataIndex: 'inspectedBy', render: (value?: string) => value || '—' },
-              { title: 'Số lượng', dataIndex: 'quantityBase', align: 'right', render: (value: string | undefined, row) => formatQuantity(value, doc.lines?.find((l) => l._id === row.returnLineId)?.baseUnitSnapshot ?? 'đơn vị gốc') },
+              { title: 'Số lượng', dataIndex: 'quantityBase', align: 'right', render: (value: string | undefined, row) => quantityLabel(value, doc.lines?.find((l) => l._id === row.returnLineId)) },
               {
                 title: 'Kết quả',
                 render: (_, inspection) => (
@@ -442,7 +442,7 @@ export function WorkflowDetailPage({ resource, editDraft = false }: { resource: 
                 dataIndex: 'itemId',
                 render: (id: string) => doc.lines?.find((l) => l._id === id)?.productNameSnapshot || id,
               },
-              { title: 'Lượng thỏa thuận', dataIndex: 'agreedQtyBase', render: (value: string | undefined, row) => formatQuantity(value, doc.lines?.find((l) => l._id === row.itemId)?.baseUnitSnapshot) },
+              { title: 'Lượng thỏa thuận', dataIndex: 'agreedQtyBase', render: (value: string | undefined, row) => quantityLabel(value, doc.lines?.find((l) => l._id === row.itemId)) },
               { title: 'Phiên bản', dataIndex: 'version' },
               { title: 'Người xác minh', render: (_, row) => row.verifiedByName || '—' },
               { title: 'Ngày xác minh', dataIndex: 'verifiedAt', render: (value: string) => formatDate(value, 'Asia/Ho_Chi_Minh') || '—' },

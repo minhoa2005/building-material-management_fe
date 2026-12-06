@@ -57,7 +57,7 @@ export function SourceReceiptDetail({ receipt, refresh }: { receipt: GenericRece
             {reference.id ? <Link className="text-brand" to={`${reference.route}/${encodeURIComponent(reference.id)}`}>{header.dispatchId ?? reference.id}</Link> : header.dispatchId ?? '—'}</div>
         </Card>
       </div>
-      <Card title="Hàng hóa"><ReceiptLinesTable lines={receipt.lines ?? []} /></Card>
+      <Card title="Hàng hóa"><ReceiptLinesTable lines={receipt.lines ?? []} customerReturn={documentKind === 'CUSTOMER_RETURN'} /></Card>
     </>}
   </PageContainer>;
 }

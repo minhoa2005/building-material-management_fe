@@ -8,9 +8,8 @@ import { ProductSpecificationCell, formatCartons, useProductSpecLookup } from '@
 import type { ReceiptLineItem } from '@shared/types/receipts/receipt.types';
 import { getQualityTag } from './utils';
 
-export function ReceiptLinesTable({ lines }: { lines: ReceiptLineItem[] }) {
+export function ReceiptLinesTable({ lines, customerReturn }: { lines: ReceiptLineItem[]; customerReturn?: boolean }) {
   const {name: packagingName} = usePackagingUnit();
-
   const productLookup = useProductSpecLookup(lines);
   const getProductSpec = (row: ReceiptLineItem) => row.productSpec ?? productLookup.get(row.productId);
   const getBaseUnit = (row: ReceiptLineItem) => row.baseUnitSnapshot?.trim() || getProductSpec(row)?.baseUnit?.trim();
@@ -98,9 +97,9 @@ export function ReceiptLinesTable({ lines }: { lines: ReceiptLineItem[] }) {
       width: 115,
       render: (_, row) => {
         const baseUnit = getBaseUnit(row);
-        const enteredUnit = getEnteredUnit(row);
+        const enteredUnit = customerReturn ? baseUnit : getEnteredUnit(row);
         const perPackage = row.packagingSnapshot?.baseUnitsPerPackage ?? row.lotSpec?.piecesPerCarton;
-        const pkgUnit = packagingLabel(row.packagingSnapshot?.packageUnit || packagingName);
+        const pkgUnit = packagingLabel(customerReturn ? packagingName : row.packagingSnapshot?.packageUnit || packagingName);
         return (
           <div className="space-y-0.5">
             <div className="font-medium text-text-main text-(length:--font-size-md)">{enteredUnit || '(thiếu ĐVT)'}</div>
@@ -124,6 +123,11 @@ export function ReceiptLinesTable({ lines }: { lines: ReceiptLineItem[] }) {
         const enteredUnit = getEnteredUnit(row);
         const perPackage = row.packagingSnapshot?.baseUnitsPerPackage ?? row.lotSpec?.piecesPerCarton;
         const pkgUnit = packagingLabel(row.packagingSnapshot?.packageUnit || packagingName);
+        if (customerReturn) {
+          return <span className="tabular-nums font-semibold text-text-main">
+            {formatCartons(row.qtyBase ?? undefined, perPackage ?? undefined, baseUnit || 'đơn vị gốc', packagingName)}
+          </span>;
+        }
         return (
           <div className="text-right space-y-0.5">
             <div className="tabular-nums font-semibold text-text-main text-(length:--font-size-md)">

@@ -102,7 +102,7 @@ it('shows a posted receipt read-only without resolution actions', async () => {
 });
 
 it.each([
-  { action: 'Gửi trả', unit: 'Thùng', quantity: '1', expected: '4', draftOnly: false },
+  { action: 'Gửi trả', unit: 'Hộp', quantity: '1', expected: '4', draftOnly: false },
   { action: 'Lưu nháp', unit: 'Viên', quantity: '3', expected: '3', draftOnly: true },
 ])('uses the posted custody source with $action', async ({ action, unit, quantity, expected, draftOnly }) => {
   let body: unknown;
@@ -128,7 +128,7 @@ it.each([
   expect(dialog.getByRole('cell', { name: /AP6601 - Gạch men/ })).toBeInTheDocument();
   expect(dialog.getByRole('cell', { name: 'CRCV-1' })).toBeInTheDocument();
   expect(dialog.getByRole('cell', { name: /AP6601-260915-A/ })).toBeInTheDocument();
-  expect(dialog.getByLabelText('Số lượng tạm giữ')).toHaveTextContent(draftOnly ? /Còn được trả\s*3 Viên/ : /Còn được trả\s*5 Viên/);
+  expect(dialog.getByLabelText('Số lượng tạm giữ')).toHaveTextContent(draftOnly ? /Còn được trả\s*3 Viên/ : /Còn được trả\s*1 Hộp \+ 1 Viên/);
   expect(dialog.getByText('CUSTODY-05')).toBeInTheDocument();
   const quantityInput = dialog.getByRole('textbox', { name: 'Số lượng trả' });
   fireEvent.change(quantityInput, { target: { value: '6' } });
@@ -136,9 +136,9 @@ it.each([
   fireEvent.click(dialog.getByRole('button', { name: action }));
   expect(await screen.findByText(`Số lượng vượt mức ${draftOnly ? '3' : '5'} được hiển thị.`)).toBeInTheDocument();
   expect(body).toBeUndefined();
-  if (unit === 'Thùng') {
+  if (unit === 'Hộp') {
     fireEvent.mouseDown(dialog.getByRole('combobox', { name: 'Đơn vị nhập' }));
-    fireEvent.click(await screen.findByText('Thùng', { exact: true }));
+    fireEvent.click(await screen.findByText('Hộp', { exact: true }));
   }
   fireEvent.change(quantityInput, { target: { value: quantity } });
   if (draftOnly) expect(await dialog.findByText('Còn đề nghị 0 Viên')).toBeInTheDocument();

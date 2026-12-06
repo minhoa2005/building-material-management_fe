@@ -5,7 +5,6 @@ import { baseToUnitQty, normalizeQuantity } from '@shared/lib/unitQuantity';
 import type { Line } from '../../api';
 import { quantityUnits, returnRequestUnits } from '../../quantity';
 import { quantityLabel } from '../../WorkflowQuantity';
-import { formatQuantity } from '@shared/lib/format';
 
 export function InspectionQuantityInput({ line, label, index, limit, limitLabel, value = '', onChange, id, disabled, stacked,
   'aria-invalid': invalid, 'aria-describedby': description }: {
@@ -31,9 +30,6 @@ export function InspectionQuantityInput({ line, label, index, limit, limitLabel,
   const selected = units.find(option => option.code === unitCode);
   const inputValue = typed?.base === value ? typed.text : unitCode === 'CARTON' ? baseToUnitQty(value, selected) : value;
   const perCarton = units.find(option => option.isCarton)?.basePerUnit;
-  const display = (quantity: string) => unitCode === 'CARTON' && line
-    ? quantityLabel(quantity, { ...line, enteredUnit: undefined }, packagingName)
-    : formatQuantity(quantity, selected?.name || line?.baseUnitSnapshot);
   return <div className="min-w-0 space-y-1">
     <div className={stacked ? "grid min-w-0 gap-2" : "grid grid-cols-[minmax(64px,1fr)_minmax(92px,auto)] gap-2"}>
       <Input id={id} size="small" inputMode="decimal" aria-label={label} aria-invalid={invalid} aria-describedby={description}
@@ -66,7 +62,7 @@ export function InspectionQuantityInput({ line, label, index, limit, limitLabel,
     </div>
     {perCarton && <div className="text-sm text-text-secondary">1 {packagingName.toLocaleLowerCase('vi')} = {perCarton} {(line?.baseUnitSnapshot || 'đơn vị gốc').toLocaleLowerCase('vi-VN')}</div>}
     {limit !== undefined && <div className="text-sm text-text-secondary tabular-nums">
-      {quantityUnits(value) === undefined ? '—' : display(value)} / {display(limit)}
+      {quantityUnits(value) === undefined ? '—' : quantityLabel(value, line, packagingName)} / {quantityLabel(limit, line, packagingName)}
       {limitLabel && ` ${limitLabel}`}
     </div>}
     {switchError && <div role="status" className="text-sm text-text-secondary">{switchError}</div>}
