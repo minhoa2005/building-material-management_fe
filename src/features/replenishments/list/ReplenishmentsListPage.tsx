@@ -14,6 +14,7 @@ import {
   Alert,
   Button,
   CollapsibleFilters,
+  DatePicker,
   EmptyState,
   Input,
   PageContainer,
@@ -281,7 +282,7 @@ export const ReplenishmentsListPage: React.FC = () => {
       {/* Top Row: Search/Filter date on left, Action buttons on right */}
       <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
         <CollapsibleFilters
-          activeCount={[searchTerm, createdFrom, createdTo].filter(Boolean).length}
+          activeCount={[searchTerm, createdFrom || createdTo].filter(Boolean).length}
           className="grid grid-cols-1 gap-3 md:flex md:flex-wrap md:items-end md:gap-3 flex-1"
         >
           <div className="w-full md:w-64">
@@ -297,31 +298,18 @@ export const ReplenishmentsListPage: React.FC = () => {
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:flex md:items-center md:gap-2">
-            <label className="w-full space-y-1 md:w-auto md:space-y-0 md:flex md:items-center md:gap-2">
-              <span className="block text-(length:--font-size-sm) text-text-secondary md:whitespace-nowrap">Từ ngày:</span>
-              <Input
-                type="date"
-                value={createdFrom}
-                onChange={(e) => {
-                  setCreatedFrom(e.target.value);
-                  setPage(1);
-                }}
-                className="w-full md:w-36"
-              />
-            </label>
-            <label className="w-full space-y-1 md:w-auto md:space-y-0 md:flex md:items-center md:gap-2">
-              <span className="block text-(length:--font-size-sm) text-text-secondary md:whitespace-nowrap">Đến:</span>
-              <Input
-                type="date"
-                value={createdTo}
-                onChange={(e) => {
-                  setCreatedTo(e.target.value);
-                  setPage(1);
-                }}
-                className="w-full md:w-36"
-              />
-            </label>
+          <div className="w-full space-y-1 md:w-auto md:space-y-0 md:flex md:items-center md:gap-2">
+            <span id="rr-created-range-label" className="block text-(length:--font-size-sm) text-text-secondary md:whitespace-nowrap">Ngày tạo:</span>
+            <DatePicker.RangePicker
+              aria-labelledby="rr-created-range-label"
+              value={[createdFrom, createdTo]}
+              onValueChange={([from, to]) => {
+                setCreatedFrom(from);
+                setCreatedTo(to);
+                setPage(1);
+              }}
+              className="w-full md:w-72"
+            />
           </div>
 
           {(searchTerm ||

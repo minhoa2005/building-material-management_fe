@@ -1,5 +1,5 @@
 import { AuditOutlined, CloseOutlined, ReloadOutlined, SaveOutlined, SendOutlined } from '@ant-design/icons';
-import { Button, Card, Input, Select } from '@shared/ui';
+import { Button, Card, DatePicker, Input, Select } from '@shared/ui';
 import { FieldError } from '@shared/components/FieldError';
 import type {
   DraftHeaderField,
@@ -67,11 +67,11 @@ export const ReplenishmentSidebarInfo: React.FC<ReplenishmentSidebarInfoProps> =
 
         <div>
           <label htmlFor="neededOn" className="mb-1 block text-sm"><span>Ngày cần hàng</span> <span aria-hidden="true">*</span></label>
-          <FieldError error={errors?.neededOn}>{(aria) => <Input
-            {...aria} id="neededOn" aria-label="Ngày cần hàng" aria-required="true" type="date" min={vnToday()}
+          <FieldError error={errors?.neededOn}>{(aria) => <DatePicker
+            {...aria} id="neededOn" aria-label="Ngày cần hàng" aria-required="true" minDate={vnToday()}
             status={errors?.neededOn ? 'error' : undefined}
-            value={values.neededOn} disabled={disabled}
-            onChange={(event) => onChange({ neededOn: event.target.value })}
+            value={values.neededOn} disabled={disabled} className="w-full"
+            onValueChange={(neededOn) => onChange({ neededOn })}
           />}</FieldError>
         </div>
 

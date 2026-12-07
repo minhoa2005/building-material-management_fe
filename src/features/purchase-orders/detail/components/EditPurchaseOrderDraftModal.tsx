@@ -4,7 +4,7 @@ import { formatViQty } from '@shared/lib/unitQuantity';
 import { ExactDecimal, exactOrZero, parseExactDecimal } from '@shared/lib/exactDecimal';
 import { useMemo, useRef, useState } from 'react';
 import { CheckOutlined, CloseOutlined, DeleteOutlined, ReloadOutlined } from '@ant-design/icons';
-import { Alert, Button, Dialog, Input, Select, Tag, message } from '@shared/ui';
+import { Alert, Button, DatePicker, Dialog, Input, Select, Tag, message } from '@shared/ui';
 import { FieldError, focusFirstFieldError } from '@shared/components/FieldError';
 import { formatCurrency, vnToday, VND_ONLY } from '@shared/lib';
 import { useGetSupplierNamesQuery } from '@features/suppliers';
@@ -378,11 +378,11 @@ export function EditPurchaseOrderDraftModal({ order: initialOrder, onClose }: {
             </div>
             <div>
               <label htmlFor="po-draft-date" className="mb-1 block text-sm">Ngày dự kiến giao</label>
-              <FieldError error={headerErrors?.date}>{(aria) => <Input
-                {...aria} id="po-draft-date" type="date" min={vnToday()}
+              <FieldError error={headerErrors?.date}>{(aria) => <DatePicker
+                {...aria} id="po-draft-date" minDate={vnToday()}
                 status={headerErrors?.date ? 'error' : undefined}
-                disabled={locked} value={values.expectedOn}
-                onChange={(event) => setValues({ ...values, expectedOn: event.target.value })}
+                disabled={locked} value={values.expectedOn} className="w-full"
+                onValueChange={(expectedOn) => setValues({ ...values, expectedOn })}
               />}</FieldError>
             </div>
           </div>

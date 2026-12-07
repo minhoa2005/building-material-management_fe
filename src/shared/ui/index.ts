@@ -9,6 +9,7 @@ export * from './Checkbox';
 export * from './ChoiceInput';
 export * from './ConfigProvider';
 export * from './DataTable';
+export * from './DatePicker';
 export * from './Dialog';
 export * from './Descriptions';
 export * from './Drawer';

@@ -3,7 +3,7 @@ import { ExcelExportButton } from '@shared/components/ExcelExportButton';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ClearOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
-import { Alert, Button, CollapsibleFilters, EmptyState, Input, PageContainer, PageHeader, Pagination, Select, Table, TableSkeleton, Tabs, Tag } from '@shared/ui';
+import { Alert, Button, CollapsibleFilters, DatePicker, EmptyState, Input, PageContainer, PageHeader, Pagination, Select, Table, TableSkeleton, Tabs, Tag } from '@shared/ui';
 import { useIsMobile, useSessionPermissions, useStatusTabParam, type StatusTabDefinition } from '@shared/hooks';
 import { useDebounce } from '@shared/hooks/useDebounce';
 import { useGetWarehouseOptionsQuery } from '@shared/api/warehouseLocationsApi';
@@ -22,15 +22,6 @@ const RECEIPT_STATUS_TABS: readonly StatusTabDefinition[] = [
   { key: 'cancelled', label: getReceiptStatusTag('CANCELLED').label, status: 'CANCELLED' },
   { key: 'draft', label: getReceiptStatusTag('DRAFT').label, status: 'DRAFT' },
 ];
-
-/** Last 24 months as "MM/YYYY" options; replaces the native month input that rendered "---------- ----" (25/11/2026). */
-const MONTH_OPTIONS = Array.from({ length: 24 }, (_, i) => {
-  const d = new Date();
-  d.setDate(1);
-  d.setMonth(d.getMonth() - i);
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  return { value: `${d.getFullYear()}-${mm}`, label: `${mm}/${d.getFullYear()}` };
-});
 
 function monthRange(month: string) {
   if (!/^\d{4}-\d{2}$/.test(month)) return {};
@@ -77,8 +68,23 @@ export function ReceiptsListPage() {
             loading={warehouses.isFetching}
             options={(warehouses.data?.data.warehouses ?? []).map(row => ({ value: row.id, label: row.name }))}
             onChange={value => { setWarehouseId(value); setPage(1); }} /></label>}
-        <label className="w-full space-y-1 md:w-auto"><span className="block text-xs text-text-secondary">Tháng lập phiếu</span>
-          <Select<string> aria-label="Tháng lập phiếu" allowClear showSearch optionFilterProp="label" placeholder="Tất cả các tháng" className="w-full md:w-44" value={month || undefined} options={MONTH_OPTIONS} onChange={v => { setMonth(v ?? ''); setPage(1); }} /></label>
+        <div className="w-full space-y-1 md:w-auto">
+          <label htmlFor="receipts-month-filter" className="block text-(length:--font-size-sm) text-text-secondary">
+            Tháng lập phiếu
+          </label>
+          <DatePicker
+            id="receipts-month-filter"
+            picker="month"
+            aria-label="Tháng lập phiếu"
+            placeholder="Tất cả các tháng"
+            className="w-full md:w-44"
+            value={month}
+            onValueChange={(next) => {
+              setMonth(next);
+              setPage(1);
+            }}
+          />
+        </div>
         <Input aria-label="Tìm số phiếu" allowClear placeholder="Tìm số phiếu" className="w-full md:w-52" value={search}
           onChange={e => { setSearch(e.target.value); setPage(1); }} />
         {hasToolbarFilters && <Button icon={<ClearOutlined />} className="w-full md:w-auto" onClick={() => {

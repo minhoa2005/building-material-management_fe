@@ -19,6 +19,7 @@ import {
   Alert,
   Button,
   Checkbox,
+  DatePicker,
   Dialog,
   EmptyState,
   Input,
@@ -765,15 +766,14 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
         <CalendarOutlined className="text-text-secondary" />
         <span>Ngày giao hàng dự kiến</span>
       </label>
-      <FieldError error={errors?.date}>{(aria) => <Input
+      <FieldError error={errors?.date}>{(aria) => <DatePicker
         {...aria}
         disabled={isSubmitting || uncertain}
         status={errors?.date ? "error" : undefined}
         id="po-expected-on"
-        type="date"
         value={expectedOn}
-        min={vnToday()}
-        onChange={(e) => setExpectedOn(e.target.value)}
+        minDate={vnToday()}
+        onValueChange={setExpectedOn}
         className="w-full"
       />}</FieldError>
     </div>

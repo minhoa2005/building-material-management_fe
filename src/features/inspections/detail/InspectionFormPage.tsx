@@ -17,6 +17,7 @@ import {
   Alert,
   Button,
   Card,
+  DatePicker,
   DetailPageSkeleton,
   InlineValueSkeleton,
   Input,
@@ -1206,17 +1207,18 @@ const InspectionFormContent: React.FC = () => {
                 </label>
                 <FieldError error={currentErrors?.header?.arrivedAt}>
                   {(aria) => (
-                    <Input
+                    <DatePicker
                       {...aria}
                       id="inspection-arrivedAt"
                       status={
                         currentErrors?.header?.arrivedAt ? "error" : undefined
                       }
-                      type="datetime-local"
+                      showTime={{ format: "HH:mm" }}
+                      disableFuture
                       disabled={locked}
-                      max={toLocalInputValue(new Date())}
                       value={arrivedAt}
-                      onChange={(e) => change({ arrivedAt: e.target.value })}
+                      className="w-full"
+                      onValueChange={(next) => change({ arrivedAt: next })}
                     />
                   )}
                 </FieldError>
