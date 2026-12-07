@@ -3,7 +3,7 @@ import { PageContainer, PageHeader, ProductSpecificationCell, SectionCard } from
 import { ExcelDocumentExportButton } from '@shared/components/ExcelExportButton';
 import { Alert, Button, Descriptions, Table, Tag } from '@shared/ui';
 import { CommandForm } from '@features/return-workflows/command';
-import { quantityLabel } from '@features/return-workflows/WorkflowQuantity';
+import { useReturnQuantityDisplay } from '@features/return-workflows/WorkflowQuantity';
 import { supplierInspectionIssues } from '@features/return-workflows/detail/components/inspectionDocuments';
 import { useWorkflowDetailQuery, useWorkflowOptionsQuery } from '@features/return-workflows/api';
 import type { GoodsIssue } from './api';
@@ -11,6 +11,7 @@ import { dateLabel, issueReason, issueStatuses } from './presentation';
 import { ReturnStockActions } from '@features/return-workflows/detail/components/ReturnStockActions';
 
 export function SupplierIssueWorkspace({ doc, readError, refresh }: { doc: GoodsIssue; readError: boolean; refresh: () => void }) {
+  const { format: quantityLabel } = useReturnQuantityDisplay();
   const navigate = useNavigate();
   const source = doc.supplierReturn;
   const sourcePath = source ? '/supplier-returns/' + encodeURIComponent(source.id) : '';

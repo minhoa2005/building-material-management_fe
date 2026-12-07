@@ -7,6 +7,7 @@ import { useRetryableCommand } from '@shared/hooks/useRetryableCommand';
 import { EvidenceUpload, RecordPicker, receiptPortions, receiptPackagingOptions, useWorkflowCommandMutation, volumeError } from '@features/return-workflows';
 import { useDirectIssueOptionsQuery, useUpdateGoodsIssueMutation, type DirectOptions, type GoodsIssue, type IssueItem } from './api';
 import { addDecimal, compareDecimal } from '@shared/lib/decimal';
+import { useUnitName } from '@shared/lib/useUnitName';
 import { errorText, issuePath, dateLabel } from './presentation';
 import { convertedQuantity, quantityError } from './QuantityField';
 
@@ -24,7 +25,6 @@ const inLineUnit = (qtyBase: string, line?: DirectLine) => {
   const per = Number(line?.baseUnitsPerUnit || '1'), value = Number(qtyBase) / per;
   return Number.isFinite(value) && per > 0 ? String(Number(value.toFixed(6))) : qtyBase;
 };
-const lineUnit = (line?: DirectLine) => line?.enteredUnit || line?.unit || 'đơn vị gốc';
 const toBase = (quantity: string | undefined, line?: DirectLine) => convertedQuantity(quantity || '', line?.baseUnitsPerUnit || '1');
 
 /**
@@ -32,6 +32,8 @@ const toBase = (quantity: string | undefined, line?: DirectLine) => convertedQua
  * and issue at most that much now; the rest stays open for later issues, so the request is delivered in one or more rounds.
  */
 export function DirectIssueForm({ setLocked, reasonSelector }: { setLocked: (value: boolean) => void; reasonSelector?: ReactNode }) {
+  const unitName = useUnitName();
+  const lineUnit = (line?: DirectLine) => unitName(line?.enteredUnit || line?.unit) || 'đơn vị gốc';
   const query = useDirectIssueOptionsQuery(), [params] = useSearchParams(), navigate = useNavigate();
   const [form] = Form.useForm<CreateValues>(), [mutate, state] = useWorkflowCommandMutation(), retry = useRetryableCommand(), [error, setError] = useState('');
   const orderId = Form.useWatch('salesOrderId', form), warehouseId = Form.useWatch('warehouseId', form), lines = Form.useWatch('lines', form) as CreateValues['lines'] | undefined;
@@ -103,11 +105,12 @@ const inCartons = (qtyBase: string, row: EditRow) => {
   return Number.isFinite(value) && per > 0 ? String(Number(value.toFixed(6))) : qtyBase;
 };
 function DirectQuantityEditor({ doc, refresh }: { doc: GoodsIssue; refresh: () => void }) {
+  const unitName = useUnitName();
   const draft = doc.workflowStatus === 'DRAFT';
   const [update, updateState] = useUpdateGoodsIssueMutation(), [mutate, state] = useWorkflowCommandMutation(), retry = useRetryableCommand();
   const [values, setValues] = useState<Record<string, string>>({}), [error, setError] = useState(''), [saved, setSaved] = useState('');
   const rows = doc.items as EditRow[];
-  const unit = (row: EditRow) => row.saleUnitName || row.baseUnitSnapshot;
+  const unit = (row: EditRow) => unitName(row.saleUnitName || row.baseUnitSnapshot) || 'đơn vị gốc';
   // Quantities are typed in cartons; the lines store base units.
   const current = (row: EditRow) => values[row._id] ?? inCartons(draft ? row.qtyBase : row.deliveredQtyBase ?? row.unconfirmedQtyBase ?? row.issuedQtyBase, row);
   const base = (row: EditRow) => { const value = current(row); return value === '0' && !draft ? '0' : convertedQuantity(value, row.baseUnitsPerSaleUnit || '1'); };

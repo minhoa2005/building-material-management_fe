@@ -1,3 +1,4 @@
+import { packagingLabel } from './packagingLabel';
 import { useCallback, useMemo } from 'react';
 import { useGetUomsQuery } from '@features/uoms/api/uomsApi';
 
@@ -11,7 +12,7 @@ export type UnitName = (code?: string | null) => string;
 export function useUnitName(): UnitName {
   const { data } = useGetUomsQuery({ limit: 100 });
   const names = useMemo(() => new Map((data?.data.items ?? []).map(uom => [uom.code, uom.name])), [data]);
-  return useCallback((code?: string | null) => (code ? names.get(code) ?? code : ''), [names]);
+  return useCallback((code?: string | null) => (code ? packagingLabel(names.get(code) ?? code) : ''), [names]);
 }
 
 /** Carton name of a line: its snapshot, else the fallback unit the BE returns; undefined means base units only. */
@@ -26,7 +27,7 @@ export function cartonLabel(
 /** Select options labelled by name with the code as value; a saved code missing from the list stays as a locked option. */
 export function unitSelectOptions(units: ReadonlyArray<{ code: string; name?: string | null }>, current?: string | null) {
   const options: Array<{ value: string; label: string; disabled?: boolean }> =
-    units.map(unit => ({ value: unit.code, label: unit.name || unit.code }));
-  if (current && !units.some(unit => unit.code === current)) options.push({ value: current, label: current, disabled: true });
+    units.map(unit => ({ value: unit.code, label: packagingLabel(unit.name || unit.code) }));
+  if (current && !units.some(unit => unit.code === current)) options.push({ value: current, label: packagingLabel(current), disabled: true });
   return options;
 }

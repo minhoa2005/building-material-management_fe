@@ -1,4 +1,5 @@
 import { triggerDownload } from './download';
+import { packagingLabel } from './packagingLabel';
 import { mm2ToM2, mm3ToM3, mmToM } from './units';
 
 export type ExportRow = Record<string, unknown>;
@@ -84,7 +85,10 @@ export async function makeWorkbook(title: string, rows: ExportRow[], filters: Re
   for (const row of flat) {
     // Explicit strings remain literal Excel text, including formula-like product names and long IDs.
     sheet.addRow(Object.fromEntries(keys.map(key => {
-      const value = metricValue(key, row[key]);
+      const raw = row[key];
+      const value = typeof raw === 'string' && raw.trim() && ['baseUnit', 'baseUnitSnapshot', 'uomName', 'unit', 'enteredUnit'].includes(key)
+        ? packagingLabel(raw)
+        : metricValue(key, raw);
       if (typeof value === 'boolean') return [key, value ? 'Có' : 'Không'];
       const numeric = /Qty|qty|quantity|differenceBase|deltaQty|Mm[23]?$|Per|Count$/.test(key) && typeof value === 'string' && /^-?\d+(\.\d+)?$/.test(value) && value.replace(/[^0-9]/g, '').replace(/^0+/, '').length <= 15;
       return [key, numeric ? Number(value) : value ?? ''];
