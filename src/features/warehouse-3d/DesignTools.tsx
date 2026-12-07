@@ -125,10 +125,10 @@ export function DesignTools(p: Props) {
           <Tool icon={<BorderInnerOutlined aria-hidden />} label="Vẽ ô" active={p.active === 'slot'} disabled={!p.editable || !p.hasZone}
             hint={!p.hasZone ? 'Chọn lớp khu vực trước' : undefined} onClick={p.onDrawSlot} />
         </div>
-        {p.editable && p.closed && <p className="design-note">{p.hasZone ? 'Ô vẽ ra thuộc lớp khu vực đã chọn. Khi lưu, ô mới thành vị trí trong danh sách vị trí.' : 'Chọn lớp khu vực (hoặc bấm vào khu vực trên sơ đồ) rồi vẽ ô bên trong.'}</p>}
+        {p.editable && p.closed && <p className="design-note">{p.hasZone ? 'Lưu bản nháp để tạo vị trí cho ô mới.' : 'Chọn khu vực trước khi vẽ ô.'}</p>}
       </section>
 
-      <p className="design-shortcuts">Cuộn chuột: thu phóng · Chuột phải hoặc Ctrl + kéo: di chuyển · Bấm chỗ trống hoặc Esc: bỏ chọn, hủy thao tác · Mũi tên: dịch mục hoặc tường đang chọn 10 cm (Shift 1 m, Alt 1 cm) · Shift + kéo khung hoặc Shift/Ctrl + bấm ô: chọn nhiều ô · Ctrl+Shift+D: nhân bản ô đang chọn</p>
+      <details className="design-disclosure"><summary>Phím tắt</summary><p className="design-shortcuts">Cuộn chuột: thu phóng · Chuột phải hoặc Ctrl + kéo: di chuyển · Bấm chỗ trống hoặc Esc: bỏ chọn, hủy thao tác · Mũi tên: dịch mục hoặc tường đang chọn 10 cm (Shift 1 m, Alt 1 cm) · Shift + kéo khung hoặc Shift/Ctrl + bấm ô: chọn nhiều ô · Ctrl+Shift+D: nhân bản ô đang chọn</p></details>
     </aside>
   );
 }

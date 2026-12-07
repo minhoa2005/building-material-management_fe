@@ -1,7 +1,8 @@
 import { PutawayLocationField } from './PutawayLocationField';
 import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { formatCartons } from '@shared/components/CartonQtyInput';
-import { fitsSlot, putawayFitWarning } from '@shared/lib/rackFit';
+import { fitsSlot, putawayFit } from '@shared/lib/rackFit';
+import { PutawayFitAlerts, usePutawayFit } from './PutawayFit';
 import { MeasuredLoadFields, type MeasuredLoad } from '@shared/components/MeasuredLoadFields';
 import { useCallback,useEffect,useRef,useState } from 'react';
 import { useNavigate,useParams,useSearchParams } from 'react-router-dom';
@@ -20,25 +21,31 @@ export function TransferPutawayPage() {
   const [confirm,state]=useConfirmTransferTaskMutation(),retry=useRetryableCommand();
   const [loads,setLoads]=useState<Record<string,MeasuredLoad|undefined>>({});
   const [destinations,setDestinations]=useState<Record<string,string>>({}),[review,setReview]=useState(false),[error,setError]=useState('');
+  const [mapFor,setMapFor]=useState<string>();
   const locked=state.isLoading||retry.uncertain;
+  const locations=(options.currentData?.locations||[]).filter(row=>row.locationType==='STORAGE'&&row.isActive);
+  const selected=(task?.lines??[]).map(row=>({receiptLineId:row.receiptLineId,measuredLoad:loads[row.receiptLineId],locationId:destinations[row.receiptLineId]??row.toLocationId??''}));
+  const fit=usePutawayFit(task?.status==='OPEN'?selected.flatMap((row,index)=>{
+    const line=task.lines[index];
+    const found=putawayFit(locations.find(slot=>slot.id===row.locationId),Number(line.qtyBase),Number(line.piecesPerCarton),line.stacking,row.measuredLoad);
+    return found?[found]:[];
+  }):[]);
   if(query.error)return <PageContainer><Alert type="error" title="Không có quyền hoặc không tải được TO cất hàng." /></PageContainer>;
   if(!task)return <DetailPageSkeleton ariaLabel="Đang tải TO cất hàng…" />;
-  const locations=(options.currentData?.locations||[]).filter(row=>row.locationType==='STORAGE'&&row.isActive);
-  const selected=task.lines.map(row=>({receiptLineId:row.receiptLineId,measuredLoad:loads[row.receiptLineId],locationId:destinations[row.receiptLineId]??row.toLocationId??''}));
-  const warnings = selected.flatMap((row,index) => {
-    const line = task.lines[index];
-    const warning = putawayFitWarning(locations.find(slot => slot.id === row.locationId), Number(line.qtyBase), Number(line.piecesPerCarton), line.stacking, row.measuredLoad);
-    return warning ? [warning] : [];
-  });
-  const ready=selected.length>0&&selected.every((row,index)=>locations.some(location=>location.id===row.locationId &&
-    !location.lockedByStocktake && fitsSlot(location,Number(task.lines[index].qtyBase),Number(task.lines[index].piecesPerCarton),task.lines[index].stacking,row.measuredLoad)));
-  const submit=async()=>{
+  // Lift warnings are decided under the table; footprint problems and missing bins keep the action disabled.
+  const ready=selected.length>0&&!fit.base.length&&selected.every((row,index)=>locations.some(location=>location.id===row.locationId &&
+    !location.lockedByStocktake && !location.rackOccupied && fitsSlot(location,Number(task.lines[index].qtyBase),Number(task.lines[index].piecesPerCarton),task.lines[index].stacking,row.measuredLoad,true)));
+  const override=!retry.uncertain&&fit.lift.length>0&&!fit.base.length;
+  const submit=async(accept=false)=>{
     setError('');
     try {
-      await retry.run('putaway',{id:task.id,body:{idempotencyKey:crypto.randomUUID(),expectedVersion:task.version,destinations:selected}},payload=>confirm(payload).unwrap());
-      setReview(false);await query.refetch();
+      const done=await fit.confirm(acceptedRackFit=>retry.run('putaway',{id:task.id,body:{idempotencyKey:crypto.randomUUID(),expectedVersion:task.version,destinations:selected,
+        ...(acceptedRackFit&&{acceptedRackFit})}},payload=>confirm(payload).unwrap()),accept);
+      setReview(false);
+      if(done)await query.refetch();
     } catch(cause){setError(errorText(cause));}
   };
+  const pickOther=(locationId:string)=>setMapFor(selected.find(row=>row.locationId===locationId)?.receiptLineId);
   return <PageContainer>
     <PageHeader title={`Cất hàng, ${task.documentNo}`} subtitle={`Kho đích: ${task.warehouseLabel||'Không còn trong danh mục'}, Phiếu nhận ${task.receiptNo}`} extra={<Button htmlType="button" variant="outline" disabled={locked} onClick={()=>navigate('/transfers/'+encodeURIComponent(task.requestId))}>Về đơn chuyển kho</Button>} />
     <div className="flex flex-wrap items-center gap-2"><Tag>{task.status==='CONFIRMED'?'Đã cất hàng':'Chờ chọn vị trí đích'}</Tag>
@@ -51,15 +58,19 @@ export function TransferPutawayPage() {
         {title:'Sản phẩm / lô',render:(_,row)=><div><span>{row.productName}</span><div className="mt-1 text-sm text-text-secondary">Lô: {row.lotLabel||'Chưa có nhãn lô'}</div></div>},
         {title:'Vị trí nhận',render:(_,row)=>row.fromLocationLabel||'Không còn trong danh mục'},
         {title:'Số lượng',align:'right',render:(_,row)=><span className="tabular-nums">{formatCartons(row.qtyBase,row.piecesPerCarton ?? undefined,row.baseUnit,packagingName)}</span>},
-        {title:'Kích thước',render:(_,row)=>task.status==='OPEN'&&<MeasuredLoadFields value={loads[row.receiptLineId]} onChange={v=>setLoads({...loads,[row.receiptLineId]:v})} disabled={locked}/>},
+        {title:'Kích thước',render:(_,row)=>task.status==='OPEN'&&<MeasuredLoadFields value={loads[row.receiptLineId]} onChange={v=>{fit.reset();setLoads({...loads,[row.receiptLineId]:v});}} disabled={locked}/>},
         {title:'Vị trí đích',render:(_,row,index)=>task.status==='CONFIRMED'?row.toLocationLabel||'Không còn trong danh mục':<PutawayLocationField
           label={`Vị trí đích dòng ${index+1} ${row.productName}`} warehouse={task.warehouseId} locations={locations} quantity={row.qtyBase}
           perCarton={row.piecesPerCarton} stacking={row.stacking} measured={loads[row.receiptLineId]} value={selected[index].locationId}
           reserved={selected.filter((_,i)=>i!==index).map(item=>item.locationId)} disabled={locked||options.isFetching}
-          onChange={locationId=>setDestinations(current=>({...current,[row.receiptLineId]:locationId}))}/>},
+          mapOpen={mapFor===row.receiptLineId} onMapOpenChange={open=>setMapFor(open?row.receiptLineId:undefined)}
+          onChange={locationId=>{fit.reset();setDestinations(current=>({...current,[row.receiptLineId]:locationId}));}}/>},
       ]} />
-      {task.status==='OPEN' && !review && [...new Set(warnings)].map(text => <Alert key={text} type="warning" showIcon title={text} />)}
-      {task.status==='OPEN'&&task.requestStatus==='APPROVED'&&<Button className="mt-4 w-full sm:w-auto" htmlType="button" variant="primary" leftIcon={<CheckCircleOutlined aria-hidden="true" />} disabled={!ready||locked||!!options.error} onClick={()=>setReview(true)}>Cất hàng</Button>}
+      {task.status==='OPEN' && <div className="mt-4"><PutawayFitAlerts fit={fit} onPickOther={pickOther} /></div>}
+      {task.status==='OPEN'&&task.requestStatus==='APPROVED'&&(override
+        ? <Button className="mt-4 w-full sm:w-auto" htmlType="button" variant="primary" leftIcon={<CheckCircleOutlined aria-hidden="true" />} loading={state.isLoading}
+            disabled={!ready||state.isLoading||!!options.error} onClick={()=>void submit(true)}>Bỏ qua cảnh báo và cất hàng</Button>
+        : <Button className="mt-4 w-full sm:w-auto" htmlType="button" variant="primary" leftIcon={<CheckCircleOutlined aria-hidden="true" />} disabled={!ready||locked||!!options.error} onClick={()=>setReview(true)}>Cất hàng</Button>)}
     </SectionCard>
     {error&&!review&&<Alert type="error" title={error} />}
     <Dialog open={review} onClose={()=>{if(!locked)setReview(false);}} title={`Xác nhận cất hàng, ${task.documentNo}`}>

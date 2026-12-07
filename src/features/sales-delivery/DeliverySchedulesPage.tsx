@@ -1,15 +1,17 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Alert, Button, Card, InputNumber, Modal, Select, Space, Table, Typography } from 'antd';
+import { Alert, Button, Card, InputNumber, Modal, Radio, Select, Space, Table, Typography } from 'antd';
 import { message } from '@shared/ui';
 import { hasPermission } from '@shared/hooks/useCurrentRole';
-import { useSdCreateDoMutation, useSdPickOptionsQuery, useSdSchedulesQuery } from './api';
+import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
+import { useSdCreateDoMutation, useSdOptionsQuery, useSdPickOptionsQuery, useSdSchedulesQuery } from './api';
 import { DELIVERY_STATUS, StatusTag, dayOf, endOfDayIsoVn, errText, fmtDate, newKey, num, toIsoVn, todayVn, trimNum } from './helpers';
 
 const pickKey = (soLineId: string, balanceId: string) => `${soLineId}:${balanceId}`;
 
 export function DeliverySchedulesPage() {
+  const { name: packagingName } = usePackagingUnit();
   const navigate = useNavigate();
   const [from, setFrom] = useState(todayVn());
   const [to, setTo] = useState('');
@@ -21,6 +23,13 @@ export function DeliverySchedulesPage() {
   const [picks, setPicks] = useState<Record<string, string>>({});
   const options = useSdPickOptionsQuery({ scheduleId: target?.scheduleId ?? '', deliveryId: target?.id ?? '' }, { skip: !target });
   const lines: any[] = options.data?.lines ?? [];
+  // Quantities are shown and typed in cartons by default; they are kept in base units (pieces) underneath.
+  const [unit, setUnit] = useState<'carton' | 'base'>('carton');
+  const lotInfo = useSdOptionsQuery(undefined, { skip: !target });
+  const perCarton = new Map<string, number>((lotInfo.data?.batches ?? []).map((b: any) => [String(b.id), Number(b.piecesPerCarton) || 0]));
+  const factorOf = (line: any) => (unit === 'carton' && (perCarton.get(String(line.lotId)) ?? 0) > 0 ? (perCarton.get(String(line.lotId)) as number) : 1);
+  const unitName = (line: any) => (factorOf(line) > 1 ? packagingName.toLocaleLowerCase('vi') : 'viên');
+  const show = (line: any, base: any) => trimNum(num(base) / factorOf(line));
 
   // Start from the FIFO locations already held for this delivery; warehouse staff may change them.
   useEffect(() => {
@@ -37,7 +46,7 @@ export function DeliverySchedulesPage() {
   const total = (line: any) => (line.selectable ?? []).reduce((n: number, s: any) => n + num(picks[pickKey(line.soLineId, s.balanceId)]), 0);
   const allOk = lines.length > 0 && lines.every(l => Math.abs(total(l) - num(l.qtyBase)) < 1e-9);
 
-  function close() { setTarget(null); setPicks({}); }
+  function close() { setTarget(null); setPicks({}); setUnit('carton'); }
 
   async function make() {
     if (!target) return;
@@ -77,7 +86,7 @@ export function DeliverySchedulesPage() {
               if (r.doId) return <Link to={`/delivery-orders/${encodeURIComponent(r.doId)}`}>Xem DO</Link>;
               if (r.status !== 'PLANNED') return null;
               if (!r.canCreateNow) return <span>Tạo DO từ {fmtDate(r.createDoFrom)}</span>;
-              return hasPermission('delivery_order:create') ? <Button type="primary" size="small" onClick={() => setTarget(r)}>Chọn vị trí và tạo DO</Button> : null;
+              return hasPermission('delivery_order:create') ? <Button type="primary" size="small" onClick={() => { setUnit('carton'); setTarget(r); }}>Chọn vị trí và tạo DO</Button> : null;
             },
           },
         ]}
@@ -86,6 +95,12 @@ export function DeliverySchedulesPage() {
 
       <Modal open={Boolean(target)} width={820} title="Chọn vị trí lấy hàng" okText="Tạo DO" cancelText="Đóng" okButtonProps={{ disabled: !allOk }}
         confirmLoading={createState.isLoading} onOk={make} onCancel={close}>
+        <Space style={{ marginBottom: 8 }}>Đơn vị hiển thị và nhập:
+          <Radio.Group value={unit} onChange={e => setUnit(e.target.value)}>
+            <Radio.Button value="carton">{packagingName}</Radio.Button>
+            <Radio.Button value="base">Viên</Radio.Button>
+          </Radio.Group>
+        </Space>
         {options.isFetching && <Typography.Text>Đang tải danh sách vị trí…</Typography.Text>}
         {options.error && <Alert type="error" message={errText(options.error)} />}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -94,26 +109,29 @@ export function DeliverySchedulesPage() {
             const ok = Math.abs(got - num(line.qtyBase)) < 1e-9;
             const lost = (line.current ?? []).filter((c: any) => !(line.selectable ?? []).some((s: any) => s.balanceId === c.balanceId));
             return (
-              <Card key={line.soLineId} size="small" title={`${line.productName ?? ''} — lô ${line.lotCode ?? ''} — cần lấy ${line.qtyBase}`}>
+              <Card key={line.soLineId} size="small" title={`${line.productName ?? ''} — lô ${line.lotCode ?? ''} — cần lấy ${show(line, line.qtyBase)} ${unitName(line)}`}>
                 {lost.length > 0 && <Alert type="warning" showIcon style={{ marginBottom: 8 }} message={`Vị trí ${lost.map((c: any) => c.locationCode ?? '?').join(', ')} không còn chọn được (hết hàng, khóa kiểm kho hoặc không hợp lệ). Hãy chọn vị trí khác.`} />}
                 <Table size="small" rowKey="balanceId" pagination={false} dataSource={line.selectable ?? []} locale={{ emptyText: 'Không có vị trí nào còn hàng của lô này' }} columns={[
                   { title: 'Vị trí', dataIndex: 'locationCode' },
-                  { title: 'Có thể lấy', dataIndex: 'availableQtyBase' },
-                  { title: 'Đang giữ cho lần giao này', render: (_: unknown, s: any) => (num(s.currentQtyBase) > 0 ? s.currentQtyBase : '—') },
+                  { title: `Có thể lấy (${unitName(line)})`, render: (_: unknown, s: any) => show(line, s.availableQtyBase) },
+                  { title: 'Đang giữ cho lần giao này', render: (_: unknown, s: any) => (num(s.currentQtyBase) > 0 ? show(line, s.currentQtyBase) : '—') },
                   { title: 'Nhập từ', render: (_: unknown, s: any) => fmtDate(s.firstReceivedAt) },
                   {
-                    title: 'Lấy', render: (_: unknown, s: any) => (
-                      <InputNumber stringMode min="0" max={String(s.availableQtyBase)} value={picks[pickKey(line.soLineId, s.balanceId)]}
-                        onChange={v => setPicks({ ...picks, [pickKey(line.soLineId, s.balanceId)]: String(v ?? '') })} />
-                    ),
+                    title: `Lấy (${unitName(line)})`, render: (_: unknown, s: any) => {
+                      const key = pickKey(line.soLineId, s.balanceId);
+                      return (
+                        <InputNumber stringMode min="0" max={show(line, s.availableQtyBase)} value={picks[key] ? show(line, picks[key]) : undefined}
+                          onChange={v => setPicks({ ...picks, [key]: v === null || v === '' ? '' : trimNum(num(v) * factorOf(line)) })} />
+                      );
+                    },
                   },
                 ]} />
-                <Typography.Text type={ok ? 'success' : 'danger'}>Đã chọn {trimNum(got)} / {line.qtyBase}{ok ? '' : ' — cần chọn đủ đúng số lượng'}</Typography.Text>
+                <Typography.Text type={ok ? 'success' : 'danger'}>Đã chọn {show(line, got)} / {show(line, line.qtyBase)} {unitName(line)} ({trimNum(got)} / {line.qtyBase} viên){ok ? '' : ' — cần chọn đủ đúng số lượng'}</Typography.Text>
                 {(line.held ?? []).length > 0 && (
                   <div style={{ marginTop: 8 }}>
                     <Typography.Text type="secondary">Có hàng nhưng đang được giữ cho đơn khác (chỉ xem):</Typography.Text>
                     {(line.held ?? []).map((h: any) => (
-                      <div key={h.balanceId}>{h.locationCode}: giữ {h.heldQtyBase} — {(h.orders ?? []).map((o: any) => `${o.soDocumentNo ?? o.documentType} (${o.qtyBase})`).join(', ')}</div>
+                      <div key={h.balanceId}>{h.locationCode}: giữ {show(line, h.heldQtyBase)} {unitName(line)} — {(h.orders ?? []).map((o: any) => `${o.soDocumentNo ?? o.documentType} (${show(line, o.qtyBase)})`).join(', ')}</div>
                     ))}
                   </div>
                 )}

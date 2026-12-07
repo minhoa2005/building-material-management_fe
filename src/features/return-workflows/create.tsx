@@ -1,5 +1,6 @@
 import { WorkflowQuantityInput } from './WorkflowQuantity';
-import { InlineReturnItems, lotAllowance, quantityFromSource, sourceLineQuantity } from './InlineReturnItems';
+import { InlineReturnItems, lotAllowance, quantityFromSource, sourceLineQuantity, withLot } from './InlineReturnItems';
+import { useReturnQuantityDisplay } from './WorkflowQuantity';
 import { isDocumentKindVisible } from '@config/salesVisibility';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -23,6 +24,7 @@ import { enteredCustomerReturnLimits, enteredSupplierReturnLimits, normalizeRetu
 import { EvidenceFile, errorText, fileFingerprint, paths, required, ReturnPlannedDateField, createLabels, recordNames, titles, type Resource, type Values } from './workflow-ui';
 
 function SourceLine({ name, filters, selected, onSelect, disabled, supplier }: { name: number; filters: LookupFilters; selected?: LookupRow; onSelect: (row: LookupRow) => void; disabled: boolean; supplier: boolean }) {
+  const { format } = useReturnQuantityDisplay();
   const lotId = Form.useWatch([name, 'lotId']) as string | undefined;
   const sourceLot = selected?.sourceLots?.find(lot => lot.lotId === lotId);
   const availableQty = selected && sourceLot ? lotAllowance(selected, sourceLot.availableQty) : selected?.availableQty;
@@ -32,10 +34,10 @@ function SourceLine({ name, filters, selected, onSelect, disabled, supplier }: {
       <Form.Item name={[name, supplier ? 'originLineId' : 'salesIssueLineId']} label="Dòng chứng từ nguồn" help={filters.purpose === 'customer-returns' ? (filters.salesOrderId ? 'Chọn dòng phiếu xuất thuộc yêu cầu đã chọn.' : 'Chỉ hiện phiếu xuất bán độc lập và chứng từ giao ngoài đã xác minh.') : undefined} rules={required}>
         <RecordPicker kind="sources" title="Dòng nguồn" filters={filters} disabled={disabled} onSelect={onSelect} />
       </Form.Item>
-      <Form.Item name={[name, 'qtyBase']} label={quantityName} extra={selected ? `Nguồn ${quantityFromSource(selected, selected.qtyBase)} · còn đề nghị ${quantityFromSource(selected, availableQty ?? undefined)}` : undefined}
+      <Form.Item name={[name, 'qtyBase']} label={quantityName} extra={selected ? `Nguồn ${quantityFromSource(selected, selected.qtyBase, format)} · còn đề nghị ${quantityFromSource(selected, availableQty ?? undefined, format)}` : undefined}
         rules={[...required, { validator: async (_, value: string) => { const error = quantityError(value, availableQty ?? undefined, false, selected?.wholeBaseUnits); if (error) throw new Error(error); } }]}><WorkflowQuantityInput label={quantityName} line={selected && { ...selected, baseUnitSnapshot: selected.unit }} disabled={!selected} /></Form.Item>
       {filters.purpose === 'customer-returns' && selected?.sourceLots && <Form.Item name={[name, 'lotId']} label="Lô hàng khách trả" rules={required}>
-        <Select options={selected.sourceLots.map(lot => ({ value: lot.lotId, label: `${lot.manufacturerLot} · còn ${quantityFromSource(selected, lotAllowance(selected, lot.availableQty))}` }))} placeholder="Chọn lô đã xuất" />
+        <Select options={selected.sourceLots.map(lot => ({ value: lot.lotId, label: `${lot.manufacturerLot} · còn ${quantityFromSource(withLot(selected, lot.lotId), lotAllowance(selected, lot.availableQty), format)}` }))} placeholder="Chọn lô đã xuất" />
       </Form.Item>}
       {filters.purpose === 'customer-returns' && selected?.sourceLots?.length === 0 && <Alert type="warning" showIcon message="Không tìm thấy lô đã ghi nhận trong xuất kho này. Cần kiểm tra lại chứng từ nguồn trước khi tạo đề nghị." />}
       {supplier && <Form.Item name={[name, 'defectHoldId']} label="Báo cáo hàng lỗi đang giữ hàng (nếu có)"><RecordPicker kind="holds" title="Báo cáo hàng lỗi" filters={filters} disabled={!filters.balanceId} /></Form.Item>}
@@ -44,6 +46,7 @@ function SourceLine({ name, filters, selected, onSelect, disabled, supplier }: {
   </section>;
 }
 function SourceItems({ filters, disabled, supplier, selectedLines, onSelect, onRemove, setDraftPending }: { setDraftPending: (pending: boolean) => void; filters: LookupFilters; disabled: boolean; supplier: boolean; selectedLines: Record<number, LookupRow>; onSelect: (index: number, row: LookupRow) => void; onRemove: (index: number) => void }) {
+  const { format } = useReturnQuantityDisplay();
   const [draft] = Form.useForm();
   const [selected, setSelected] = useState<LookupRow>();
   const [error, setError] = useState('');
@@ -70,10 +73,10 @@ function SourceItems({ filters, disabled, supplier, selectedLines, onSelect, onR
     <Typography.Title level={4}>Danh sách hàng đề nghị</Typography.Title>
     <Table rowKey="key" pagination={false} scroll={{ x: 'max-content' }} dataSource={fields} locale={{ emptyText: 'Chưa có dòng hàng' }} columns={[
       { title: 'Nguồn hàng', render: (_, field) => selectedLines[field.name] ? recordLabel(selectedLines[field.name]) : '—' },
-      ...(!supplier && filters.purpose === 'customer-returns' ? [{ title: 'Lô hàng', render: (_: unknown, field: { name: number }) => { const row = selectedLines[field.name]; return row?.sourceLots ? <Form.Item name={[field.name, 'lotId']} rules={required}><Select options={row.sourceLots.map(lot => ({ value: lot.lotId, label: `${lot.manufacturerLot} · còn ${quantityFromSource(row, lotAllowance(row, lot.availableQty))}` }))} onChange={lotId => { const lot = row.sourceLots?.find(option => option.lotId === lotId); if (lot) onSelect(field.name, { ...row, lotId: lot.lotId, lotCode: lot.manufacturerLot, sourceAvailableQty: row.sourceAvailableQty ?? row.availableQty ?? undefined, availableQty: lotAllowance(row, lot.availableQty) }); }} /></Form.Item> : '—'; } }] : []),
+      ...(!supplier && filters.purpose === 'customer-returns' ? [{ title: 'Lô hàng', render: (_: unknown, field: { name: number }) => { const row = selectedLines[field.name]; return row?.sourceLots ? <Form.Item name={[field.name, 'lotId']} rules={required}><Select options={row.sourceLots.map(lot => ({ value: lot.lotId, label: `${lot.manufacturerLot} · còn ${quantityFromSource(withLot(row, lot.lotId), lotAllowance(row, lot.availableQty), format)}` }))} onChange={lotId => { const lot = row.sourceLots?.find(option => option.lotId === lotId); if (lot) onSelect(field.name, withLot(row, lot.lotId)); }} /></Form.Item> : '—'; } }] : []),
       { title: 'Số lượng đề nghị', render: (_, field) => {
         const row = selectedLines[field.name];
-        return <Form.Item name={[field.name, 'qtyBase']} extra={row?.availableQty == null ? undefined : `Còn đề nghị ${quantityFromSource(row, row.availableQty)}`} rules={[...required, { validator: async (_, value: string) => {
+        return <Form.Item name={[field.name, 'qtyBase']} extra={row?.availableQty == null ? undefined : `Còn đề nghị ${quantityFromSource(row, row.availableQty, format)}`} rules={[...required, { validator: async (_, value: string) => {
           const error = quantityError(value, row?.availableQty ?? undefined, false, row?.wholeBaseUnits);
           if (error) throw new Error(error);
         } }]}><WorkflowQuantityInput label={`Số lượng phần ${field.name + 1}`} line={{ ...row, baseUnitSnapshot: row?.unit }} /></Form.Item>;
@@ -86,6 +89,7 @@ function SourceItems({ filters, disabled, supplier, selectedLines, onSelect, onR
   </div>}</Form.List>;
 }
 export function WorkflowCreatePage({ resource }: { resource: Resource }) {
+  const { format } = useReturnQuantityDisplay();
   const [params] = useSearchParams();
   const linkedOrderId = resource === 'customer-returns' ? params.get('salesOrderId') || undefined : undefined;
   const [initialIssue, setInitialIssue] = useState(resource === 'customer-returns' ? params.get('issueId') : null);
@@ -498,9 +502,9 @@ export function WorkflowCreatePage({ resource }: { resource: Resource }) {
             const stock = supplierBalances[review.values.lines?.[index]?.balanceId || ''];
             return <div key={index} className="border-b border-border-divider py-2">
               <strong>{[source.documentNo, source.manufacturerLot, source.productNameSnapshot || source.name].filter(Boolean).join(' · ')}</strong>
-              <div>Lần này {quantityFromSource(source, qty)} · Còn theo nguồn {quantityFromSource(source, source.availableQty ?? undefined)}</div>
-              {source.returnAllowance && <div>Theo nguồn {sourceLineQuantity(source, source.returnAllowance.basisQty)} · Đã dùng hạn mức {sourceLineQuantity(source, source.returnAllowance.claimedQty)}</div>}
-              {supplierReturn && stock?.quantityBase != null && <div>{stock.locationCode && `${stock.locationCode} · `}Tồn vật lý {quantityFromSource(source, stock.quantityBase)} · Tồn khả dụng {quantityFromSource(source, stock.availableQty ?? undefined)}</div>}
+              <div>Lần này {quantityFromSource(source, qty, format)} · Còn theo nguồn {quantityFromSource(source, source.availableQty ?? undefined, format)}</div>
+              {source.returnAllowance && <div>Theo nguồn {sourceLineQuantity(source, source.returnAllowance.basisQty, format)} · Đã dùng hạn mức {sourceLineQuantity(source, source.returnAllowance.claimedQty, format)}</div>}
+              {supplierReturn && stock?.quantityBase != null && <div>{stock.locationCode && `${stock.locationCode} · `}Tồn vật lý {quantityFromSource(source, stock.quantityBase, format)} · Tồn khả dụng {quantityFromSource(source, stock.availableQty ?? undefined, format)}</div>}
             </div>;
           })}
           {submitError && <Alert type="error" showIcon message={submitError} />}

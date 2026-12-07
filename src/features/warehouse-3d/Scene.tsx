@@ -1,8 +1,10 @@
-import { SLOT_COLORS } from './plan-colors';
+import { RACK_COLORS, SLOT_COLORS } from './plan-colors';
+import { BEAM, bayFrame, palletParts, type RackPart, type RackTier } from './rack-model';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import type { Layout } from './types';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import type { Layout, Point } from './types';
 import type { Location } from '../warehouse-stock/api';
 import { corners, slotCorners } from './layout-geometry';
 import { bindPalletInteraction, type PalletInteraction, type ScenePallet, type SceneSlot } from './scene-pallet-interaction';
@@ -23,6 +25,26 @@ function hasWebGL() {
     }
   }
   return webglSupport;
+}
+
+type ShellSides = { left:boolean; right:boolean; floor:boolean };
+/**
+ * Pick surface of one cell, as the outside of a unit box seen from outside only: the front and back openings, the end
+ * wall where the bay ends the rack row, and for the ground tier the floor. Tops and walls shared with the next bay are
+ * left open, so a ray that enters an empty open tier passes on to the pallet, floor or rack you see through it. Clicking
+ * the opening, shelf or pallet you see then selects that tier even when several tiers overlap in the view.
+ */
+function cellShell({ left, right, floor }:ShellSides) {
+  const faces = [
+    new THREE.PlaneGeometry(1, 1).rotateX(Math.PI / 2).translate(0, -0.5, 0),
+    new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, 0.5, 0),
+    ...(left ? [new THREE.PlaneGeometry(1, 1).rotateY(-Math.PI / 2).translate(-0.5, 0, 0)] : []),
+    ...(right ? [new THREE.PlaneGeometry(1, 1).rotateY(Math.PI / 2).translate(0.5, 0, 0)] : []),
+    ...(floor ? [new THREE.PlaneGeometry(1, 1).translate(0, 0, -0.5)] : []),
+  ];
+  const shell = mergeGeometries(faces);
+  faces.forEach(face => face.dispose());
+  return shell;
 }
 
 const WEBGL_FAILURE = 'Không mở được 3D. Hãy bật tăng tốc đồ họa trong trình duyệt.';
@@ -46,10 +68,16 @@ function useRendererFailure() {
   return [useSyncExternalStore(store.subscribe, store.get), store.fail] as const;
 }
 
-type SceneProps = { rackViewer?:boolean; selectedLocationId?:string; locations?:Location[]; layout: Layout; selected?: PalletSelection; showWalls?: boolean; selectedEdge?: number } & PalletInteraction;
+type SceneProps = { rackViewer?:boolean; selectedLocationId?:string; locations?:Location[];
+  /** Every selected rack cell when several are picked (Ctrl/Shift + click); each gets the selection outline. */
+  selectedLocationIds?:string[];
+  /** Slots (bays or floor cells) in the selection; dragging one of them moves them all through onSlotsDrag (plan metres). */
+  selectedSlotIds?:string[]; onSlotsDrag?:(delta:Point)=>void;
+  /** Map pickers: a bin this returns false for is hovered in the danger color and labelled as not selectable. */
+  isAvailable?:(locationId:string)=>boolean; layout: Layout; selected?: PalletSelection; showWalls?: boolean; selectedEdge?: number } & PalletInteraction;
 
 function SceneCanvas({
-  layout, locations, rackViewer, selectedLocationId,
+  layout, locations, rackViewer, selectedLocationId, selectedLocationIds, selectedSlotIds, onSlotsDrag, isAvailable,
   editable,
   selected,
   onSelect,
@@ -65,10 +93,22 @@ function SceneCanvas({
   const selection = useRef(selected);
   const activeLocation = useRef(selectedLocationId);
   const showSelected = useRef<((id?:string) => void) | undefined>(undefined);
+  const activeLocations = useRef(selectedLocationIds);
+  const groupSlots = useRef({ ids:new Set(selectedSlotIds ?? []), drop:onSlotsDrag, editable });
+  useEffect(() => { groupSlots.current = { ids:new Set(selectedSlotIds ?? []), drop:onSlotsDrag, editable }; }, [selectedSlotIds, onSlotsDrag, editable]);
+  const showMany = useRef<((ids?:string[]) => void) | undefined>(undefined);
+  useEffect(() => {
+    activeLocations.current = selectedLocationIds;
+    showMany.current?.(selectedLocationIds);
+  }, [selectedLocationIds]);
   const [hoveredId, setHoveredId] = useState<string>();
+  const feedback = useRef<HTMLDivElement>(null);
+  const availability = useRef(isAvailable);
+  useEffect(() => { availability.current = isAvailable; }, [isAvailable]);
   useEffect(() => {
     activeLocation.current = selectedLocationId;
     showSelected.current?.(selectedLocationId);
+    showMany.current?.(activeLocations.current);
   }, [selectedLocationId]);
   const walls = useRef<THREE.Group | null>(null);
   const wallsVisible = useRef(showWalls);
@@ -119,15 +159,25 @@ function SceneCanvas({
     controls.minDistance=1;
     controls.maxDistance=size*4;
     controls.enableDamping = true;
+    // Wheel and pinch zoom toward the pointer, so a rack hidden behind another can be reached by zooming at it.
+    controls.zoomToCursor = true;
     if (viewpoint.current?.hadFloor && points.length >= 3) {
       camera.position.copy(viewpoint.current.position);
       controls.target.copy(viewpoint.current.target);
     }
     targets.current = [];
     const slots: SceneSlot[] = [];
+    const slotPolygons = new Map<string, Point[]>();
     const rackHits = new Map<string, THREE.Mesh>();
     const hitMaterial = new THREE.MeshBasicMaterial();
-    const rackParts:{transform:THREE.Object3D;color:string;bin:SceneSlot}[]=[];
+    const shells = new Map<string, THREE.BufferGeometry>();
+    const shellFor = (sides:ShellSides) => {
+      const key = [sides.left, sides.right, sides.floor].join();
+      if (!shells.has(key)) shells.set(key, cellShell(sides));
+      return shells.get(key)!;
+    };
+    const rackParts:{transform:THREE.Object3D;color:string}[]=[];
+    const rackLabels:{code:string;position:THREE.Vector3}[]=[];
     const rackGeometry=new THREE.BoxGeometry(1,1,1);
     scene.add(new THREE.HemisphereLight(0xffffff, 0x657590, 2.5));
     const light = new THREE.DirectionalLight(0xffffff, 2);
@@ -152,85 +202,87 @@ function SceneCanvas({
         scene.add(border);
         return mesh;
       };
+      // Places a part given in bay coordinates on the floor plan.
+      const addPart = (part:RackPart, cx:number, cy:number, angle:number) => {
+        const box = new THREE.Object3D();
+        box.position.set(cx + part.x * Math.cos(angle) - part.y * Math.sin(angle), cy + part.x * Math.sin(angle) + part.y * Math.cos(angle), part.z);
+        box.scale.set(part.w, part.l, part.h);
+        box.rotation.z = angle;
+        rackParts.push({ transform:box, color:part.color });
+      };
+      const rackRows = new Map<string, { code:string; angle:number; points:{ x:number; y:number }[]; top:number }>();
       for (const zone of layout.zones ?? []) {
         drawRegion(corners(zone), zone.color, 0.025, 0.65);
+        const angle = zone.rotation * Math.PI / 180;
+        const rackOf = (slotId:string) => locations?.find(row => row.id === zone.slots.find(item => item.id === slotId)?.locationId)?.rack?.code;
+        // Another bay of the same rack right next to this one on its left (-1) or right (+1) side, in the bay's own axes.
+        const neighbour = (slot:typeof zone.slots[number], code:string, side:number) => zone.slots.some(other => {
+          if (other.id === slot.id || rackOf(other.id) !== code) return false;
+          const dx = other.x + other.width / 2 - slot.x - slot.width / 2, dy = other.y + other.length / 2 - slot.y - slot.length / 2;
+          return Math.sign(dx) === side && Math.abs(dy) < 0.3 && Math.abs(dx) <= (slot.width + other.width) / 2 + 0.3;
+        });
         for (const slot of zone.slots) {
-          const mesh = drawRegion(slotCorners(zone, slot), slot.locationId ? SLOT_COLORS.linked : SLOT_COLORS.unlinked, 0.04, 0.8);
-          slots.push({ mesh, zoneId: zone.id, slotId: slot.id });
           const anchor = locations?.find(row => row.id === slot.locationId);
-          if (!anchor?.rack) continue;
-          const rack = locations!.filter(row => row.rack?.code === anchor.rack!.code);
-          const heights = new Map(rack.map(row => [row.rack!.level, Number(row.rack!.heightMm) / 1000]));
           const polygon = slotCorners(zone, slot);
+          slotPolygons.set(slot.id, polygon);
+          if (!anchor?.rack) {
+            const mesh = drawRegion(polygon, slot.locationId ? SLOT_COLORS.linked : SLOT_COLORS.unlinked, 0.04, 0.8);
+            slots.push({ mesh, zoneId: zone.id, slotId: slot.id });
+            continue;
+          }
+          const code = anchor.rack.code, bay = anchor.rack.bay;
+          const rack = locations!.filter(row => row.rack?.code === code);
+          // Every tier keeps its configured height; tiers stack from the floor in level order.
+          const heights = new Map(rack.map(row => [row.rack!.level, Number(row.rack!.heightMm) / 1000]));
           const cx = (polygon[0].x + polygon[2].x) / 2, cy = (polygon[0].y + polygon[2].y) / 2;
-          let bottom = 0.05;
-          for (const [level, height] of [...heights].sort(([a],[b]) => a-b)) {
-            const bin = rack.find(row => row.rack!.level === level && row.rack!.bay === anchor.rack!.bay);
-            if (bin) {
-              const part = (width:number, length:number, h:number, z:number, color:string) => {
-                const box = new THREE.Object3D();
-                box.position.set(cx,cy,z);
-                box.scale.set(width,length,h);
-                box.rotation.z=zone.rotation*Math.PI/180;
-                rackParts.push({transform:box,color,bin:{mesh,zoneId:zone.id,slotId:slot.id,locationId:bin.id}});
-                return box;
-              };
-              const width = Number(bin.usableWidthMm)/1000, length = Number(bin.usableLengthMm)/1000;
-              if (rackViewer) {
-                const hit = new THREE.Mesh(rackGeometry, hitMaterial);
-                hit.position.set(cx, cy, bottom + height / 2);
-                hit.scale.set(slot.width, slot.length, height);
-                hit.rotation.z = zone.rotation * Math.PI / 180;
-                hit.updateMatrixWorld();
-                hit.visible = false;
-                rackHits.set(bin.id, hit);
-                slots.push({mesh:hit, zoneId:zone.id, slotId:slot.id, locationId:bin.id});
-              }
-              part(width,length,0.035,bottom,'#657785');
-              for (const [a,b] of [[0,1],[2,3]]) {
-                const beam=part(slot.width,0.05,0.055,bottom+height,'#dd752e');
-                beam.position.x=(polygon[a].x+polygon[b].x)/2;
-                beam.position.y=(polygon[a].y+polygon[b].y)/2;
-              }
-              for (const corner of polygon) {
-                const post = part(0.035,0.035,height,bottom+height/2,'#285877');
-                post.position.x=corner.x; post.position.y=corner.y;
-              }
-              if (bin.contents) {
-                const load = bin.contents, h=Number(load.heightMm)/1000;
-                const w=Number(load.widthMm)/1000, l=Number(load.lengthMm)/1000;
-                const rotated=w>width || l>length;
-                const loadWidth=rotated?l:w, loadLength=rotated?w:l;
-                const base=Math.min(h,Number(load.baseHeightMm??0)/1000);
-                const offset=(x:number,y:number,z:number,dx:number,dy:number,dz:number,color:string)=>{
-                  const item=part(dx,dy,dz,z,color);
-                  const angle=item.rotation.z;
-                  item.position.x+=x*Math.cos(angle)-y*Math.sin(angle);
-                  item.position.y+=x*Math.sin(angle)+y*Math.cos(angle);
-                };
-                if(base>0){
-                  for(const x of [-0.4,0,0.4]) offset(x*loadWidth,0,bottom+base*0.42,loadWidth*0.12,loadLength,base*0.75,'#976639');
-                  for(let k=0;k<6;k++) offset(0,(k-2.5)*loadLength/6,bottom+base*0.86,loadWidth,loadLength*0.14,base*0.28,'#ce9c64');
-                }
-                if(h>base){
-                  const per=load.cartonsPerLayer??0;
-                  if(per>0 && load.cartons>0 && load.cartons<=120 && per<=120){
-                    const cols=Math.ceil(Math.sqrt(per)),rows=Math.ceil(per/cols);
-                    const layers=Math.ceil(load.cartons/per), ch=(h-base)/layers;
-                    const cw=loadWidth/cols,cl=loadLength/rows;
-                    for(let k=0;k<load.cartons;k++){
-                      const n=k%per,x=(n%cols+0.5-cols/2)*cw,y=(Math.floor(n/cols)+0.5-rows/2)*cl;
-                      const z=bottom+base+(Math.floor(k/per)+0.5)*ch;
-                      offset(x,y,z,cw*0.976,cl*0.976,ch*0.92,k%2?'#b98652':'#c99b67');
-                      offset(x,y,z+ch*0.465,cw*0.065,cl*0.97,ch*0.025,'#ead1a5');
-                    }
-                  } else part(loadWidth,loadLength,h-base,bottom+(h+base)/2,'#bc905e');
-                }
-              }
-            }
+          const tiers:(RackTier & { bin?:Location })[] = [];
+          let bottom = 0;
+          for (const [level, height] of [...heights].sort(([a], [b]) => a - b)) {
+            const bin = rack.find(row => row.rack!.level === level && row.rack!.bay === bay);
+            tiers.push({ bottom, height, contents:bin?.contents, bin });
             bottom += height;
           }
+          for (const part of bayFrame(slot.width, slot.length, tiers)) addPart(part, cx, cy, angle);
+          for (const tier of tiers) {
+            if (!tier.bin) continue;
+            for (const part of palletParts(tier, slot.width, slot.length)) addPart(part, cx, cy, angle);
+            // One cell (tier × bay) runs from the beams that carry it up to the next tier's beams.
+            const ground = tier.bottom < 0.01, low = ground ? 0 : tier.bottom - BEAM;
+            const high = tier === tiers[tiers.length - 1] ? tier.bottom + tier.height : tier.bottom + tier.height - BEAM;
+            const target = (geometry:THREE.BufferGeometry, bottomZ:number, topZ:number) => {
+              const mesh = new THREE.Mesh(geometry, hitMaterial);
+              mesh.position.set(cx, cy, (bottomZ + topZ) / 2);
+              mesh.scale.set(slot.width, slot.length, topZ - bottomZ);
+              mesh.rotation.z = angle;
+              mesh.updateMatrixWorld();
+              mesh.visible = false;
+              slots.push({ mesh, zoneId:zone.id, slotId:slot.id, locationId:tier.bin!.id });
+              return mesh;
+            };
+            rackHits.set(tier.bin.id, target(shellFor({ left:!neighbour(slot, code, -1), right:!neighbour(slot, code, 1), floor:ground }), low, high));
+            // A stored pallet is a solid target, so it can be picked from above through empty tiers.
+            if (tier.contents) target(rackGeometry, tier.bottom, Math.min(high, tier.bottom + Number(tier.contents.heightMm) / 1000));
+          }
+          const key = zone.id + '|' + code;
+          const row = rackRows.get(key) ?? { code, angle, points:[], top:0 };
+          row.points.push(...polygon);
+          row.top = Math.max(row.top, bottom);
+          rackRows.set(key, row);
         }
+      }
+      // Each rack row stands on a plate with a yellow floor line, so the aisles read as the open floor between rows.
+      for (const row of rackRows.values()) {
+        const u = { x:Math.cos(row.angle), y:Math.sin(row.angle) }, v = { x:-u.y, y:u.x }, pad = 0.08;
+        const us = row.points.map(p => p.x * u.x + p.y * u.y), vs = row.points.map(p => p.x * v.x + p.y * v.y);
+        const u0 = Math.min(...us) - pad, u1 = Math.max(...us) + pad, v0 = Math.min(...vs) - pad, v1 = Math.max(...vs) + pad;
+        const mu = (u0 + u1) / 2, mv = (v0 + v1) / 2, W = u1 - u0, L = v1 - v0, line = 0.06;
+        const cx = mu * u.x + mv * v.x, cy = mu * u.y + mv * v.y;
+        addPart({ x:0, y:0, z:0.03, w:W, l:L, h:0.004, color:RACK_COLORS.rackFloor }, cx, cy, row.angle);
+        for (const side of [-1, 1]) {
+          addPart({ x:0, y:side * (L - line) / 2, z:0.034, w:W, l:line, h:0.004, color:RACK_COLORS.aisleLine }, cx, cy, row.angle);
+          addPart({ x:side * (W - line) / 2, y:0, z:0.034, w:line, l:L, h:0.004, color:RACK_COLORS.aisleLine }, cx, cy, row.angle);
+        }
+        rackLabels.push({ code:row.code, position:new THREE.Vector3(cx, cy, row.top + 0.3) });
       }
       if(rackParts.length){
         const batch=new THREE.InstancedMesh(rackGeometry,new THREE.MeshStandardMaterial({roughness:0.84}),rackParts.length);
@@ -240,7 +292,6 @@ function SceneCanvas({
           batch.setColorAt(i,new THREE.Color(item.color));
         });
         scene.add(batch);
-        if (!rackViewer) slots.push({mesh:batch,zoneId:'',slotId:'',instances:rackParts.map(item=>item.bin)});
       }else rackGeometry.dispose();
       points.forEach((a, index) => {
         const b = points[(index + 1) % points.length];
@@ -277,6 +328,19 @@ function SceneCanvas({
       });
     }
 
+    // With racks on the floor, open close to them so a single cell is large enough to hit with a finger.
+    if (rackHits.size && !viewpoint.current?.hadFloor) {
+      const box = new THREE.Box3();
+      for (const hit of rackHits.values()) box.expandByObject(hit);
+      const middle = box.getCenter(new THREE.Vector3()), extent = box.getSize(new THREE.Vector3());
+      controls.target.copy(middle);
+      controls.target.z = extent.z * 0.35;
+      // Fit every rack row in view: a front-right view about 45° from above, far enough for the bounding sphere.
+      const aspect = host.clientWidth / Math.max(host.clientHeight, 1), half = camera.fov * Math.PI / 360;
+      const fit = Math.min(half, Math.atan(Math.tan(half) * aspect));
+      const radius = Math.max(extent.length() / 2, 1.5), distance = radius / Math.sin(fit) * 1.02;
+      camera.position.copy(controls.target).add(new THREE.Vector3(0.38, -0.62, 0.78).normalize().multiplyScalar(distance));
+    }
     const grid = new THREE.GridHelper(Math.ceil(size * 2), Math.min(200, Math.ceil(size * 2)), 0xaab7c4, 0xd2dbe5);
     grid.rotation.x = Math.PI / 2;
     grid.position.set(centerX, centerY, -0.02);
@@ -285,43 +349,124 @@ function SceneCanvas({
     renderer.domElement.setAttribute('aria-label', 'Mô hình kệ kho 3D, chọn ô để xem tồn');
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     host.appendChild(renderer.domElement);
-    function makeHighlight(color: string, opacity: number) {
-      const box = new THREE.Mesh(rackGeometry, new THREE.MeshBasicMaterial({
-        color, transparent:true, opacity, depthWrite:false,
-      }));
-      const border = new THREE.LineSegments(new THREE.EdgesGeometry(rackGeometry), new THREE.LineBasicMaterial({color}));
-      box.add(border);
-      scene.add(box);
-      box.visible = false;
-      return (id?:string) => {
-        const hit = id && rackHits.get(id);
-        box.visible = Boolean(hit);
-        if (hit) {
-          box.position.copy(hit.position);
-          box.rotation.copy(hit.rotation);
-          box.scale.copy(hit.scale).multiplyScalar(0.99);
+    // Highlight colors come from the theme tokens so the 3D marks match the rest of the interface.
+    const token = (name: string) => getComputedStyle(host).getPropertyValue(name).trim() || undefined;
+    // A translucent fill plus solid bars along the twelve edges: a clear outline at any zoom (WebGL lines are 1px).
+    function makeHighlight(color: string, opacity: number, thickness: number) {
+      const group = new THREE.Group();
+      const fillMaterial = new THREE.MeshBasicMaterial({ color, transparent:true, opacity, depthWrite:false });
+      const edgeMaterial = new THREE.MeshBasicMaterial({ color });
+      const fill = new THREE.Mesh(rackGeometry, fillMaterial);
+      fill.renderOrder = 2;
+      group.add(fill);
+      const edges = Array.from({ length:12 }, () => { const edge = new THREE.Mesh(rackGeometry, edgeMaterial); group.add(edge); return edge; });
+      group.visible = false;
+      scene.add(group);
+      return (id?:string, override?:string) => {
+        const hit = id ? rackHits.get(id) : undefined;
+        group.visible = Boolean(hit);
+        fillMaterial.color.set(override ?? color); edgeMaterial.color.set(override ?? color);
+        if (!hit) return;
+        group.position.copy(hit.position);
+        group.rotation.copy(hit.rotation);
+        const w = hit.scale.x + 0.02, l = hit.scale.y + 0.02, h = hit.scale.z + 0.02, t = thickness;
+        fill.scale.set(w, l, h);
+        let index = 0;
+        const put = (x:number, y:number, z:number, sx:number, sy:number, sz:number) => { const edge = edges[index++]; edge.position.set(x, y, z); edge.scale.set(sx, sy, sz); };
+        for (const a of [-1, 1]) for (const b of [-1, 1]) {
+          put(a * w / 2, b * l / 2, 0, t, t, h + t);
+          put(0, a * l / 2, b * h / 2, w + t, t, t);
+          put(a * w / 2, 0, b * h / 2, t, l + t, t);
         }
       };
     }
     let hover: ((slot?:SceneSlot) => void) | undefined;
-    if (rackViewer) {
-      const selectedBox = makeHighlight('#1455bc', 0.21);
-      const hoverBox = makeHighlight('#008381', 0.15);
-      let hovered: string | undefined;
-      showSelected.current = id => {
-        selectedBox(id);
-        hoverBox(hovered === id ? undefined : hovered);
-      };
+    let hovered: string | undefined;
+    if (rackHits.size) {
+      const selectedBox = makeHighlight(token('--color-brand') ?? 'navy', 0.16, 0.035);
+      const hoverColor = token('--color-status-info') ?? 'steelblue';
+      const blockedColor = token('--color-status-danger') ?? 'crimson';
+      const hoverBox = makeHighlight(hoverColor, 0.12, 0.02);
+      const paintHover = () => hoverBox(hovered === activeLocation.current ? undefined : hovered,
+        hovered && availability.current && !availability.current(hovered) ? blockedColor : hoverColor);
+      showSelected.current = id => { selectedBox(id); paintHover(); };
       showSelected.current(activeLocation.current);
+      // The other cells of a multiple selection share the selected outline.
+      const extra:((id?:string) => void)[] = [];
+      showMany.current = ids => {
+        const others = (ids ?? []).filter(id => id !== activeLocation.current);
+        while (extra.length < others.length) extra.push(makeHighlight(token('--color-brand') ?? 'navy', 0.16, 0.035));
+        extra.forEach((paint, index) => paint(others[index]));
+      };
+      showMany.current(activeLocations.current);
       hover = slot => {
         if (hovered === slot?.locationId) return;
         hovered = slot?.locationId;
         setHoveredId(hovered);
-        hoverBox(hovered === activeLocation.current ? undefined : hovered);
+        paintHover();
         renderer.domElement.style.cursor = hovered ? 'pointer' : '';
       };
     }
-    const unbind = bindPalletInteraction(renderer.domElement, camera, controls, targets.current, () => options.current, slots, hover);
+    // Rack codes float above each row; the cell label follows the hovered or selected cell. Both are HTML for crisp text.
+    const labelLayer = document.createElement('div');
+    labelLayer.className = 'rack-code-layer';
+    labelLayer.setAttribute('aria-hidden', 'true');
+    const rackLabelElements = rackLabels.map(label => {
+      const element = document.createElement('span');
+      element.className = 'rack-code-label';
+      element.textContent = label.code;
+      labelLayer.appendChild(element);
+      return element;
+    });
+    host.appendChild(labelLayer);
+    const projected = new THREE.Vector3();
+    const place = (element:HTMLElement, position:THREE.Vector3) => {
+      projected.copy(position).project(camera);
+      const inside = projected.z < 1 && Math.abs(projected.x) <= 1.05 && Math.abs(projected.y) <= 1.05;
+      element.style.visibility = inside ? 'visible' : 'hidden';
+      if (!inside) return;
+      const x = (projected.x + 1) / 2 * host.clientWidth, y = (1 - projected.y) / 2 * host.clientHeight;
+      element.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -100%)`;
+    };
+    const anchor = new THREE.Vector3();
+    const placeLabels = () => {
+      rackLabels.forEach((label, index) => place(rackLabelElements[index], label.position));
+      const label = feedback.current, hit = rackHits.get(hovered ?? activeLocation.current ?? '');
+      if (label && hit) place(label, anchor.set(hit.position.x, hit.position.y, hit.position.z + hit.scale.z / 2 + 0.05));
+    };
+    // While a selection is dragged, its footprints follow the pointer; the racks move once on release.
+    const ghost = new THREE.Group();
+    ghost.visible = false;
+    scene.add(ghost);
+    const ghostColor = token('--color-brand') ?? 'navy';
+    const ghostFill = new THREE.MeshBasicMaterial({ color:ghostColor, transparent:true, opacity:0.3, depthWrite:false, side:THREE.DoubleSide });
+    const ghostEdge = new THREE.LineBasicMaterial({ color:ghostColor });
+    // Built per drag from the current selection, then thrown away.
+    const clearGhost = () => {
+      for (const child of ghost.children) (child as THREE.Mesh | THREE.LineSegments).geometry.dispose();
+      ghost.clear();
+      ghost.visible = false;
+    };
+    const unbind = bindPalletInteraction(renderer.domElement, camera, controls, targets.current, () => options.current, slots, hover, {
+      ids:() => groupSlots.current.ids,
+      // Only a multiple selection drags (as in the 2D select tool); one cell keeps drag-to-turn, arrows move it.
+      enabled:() => !!groupSlots.current.editable && !!groupSlots.current.drop && groupSlots.current.ids.size > 1,
+      preview:delta => {
+        if (!delta) { clearGhost(); return; }
+        if (!ghost.children.length) for (const id of groupSlots.current.ids) {
+          const polygon = slotPolygons.get(id);
+          if (!polygon) continue;
+          const geometry = new THREE.ShapeGeometry(new THREE.Shape(polygon.map(p => new THREE.Vector2(p.x, p.y))));
+          const fill = new THREE.Mesh(geometry, ghostFill);
+          const edge = new THREE.LineSegments(new THREE.EdgesGeometry(geometry), ghostEdge);
+          fill.position.z = 0.06; edge.position.z = 0.065;
+          ghost.add(fill, edge);
+        }
+        ghost.position.set(delta.x, delta.y, 0);
+        ghost.visible = true;
+      },
+      drop:delta => { clearGhost(); groupSlots.current.drop?.(delta); },
+    });
     const resize = new ResizeObserver(() => {
       const w = host.clientWidth;
       const h = host.clientHeight;
@@ -334,6 +479,7 @@ function SceneCanvas({
     const animate = () => {
       controls.update();
       renderer.render(scene, camera);
+      placeLabels();
       frame = requestAnimationFrame(animate);
     };
     animate();
@@ -344,8 +490,11 @@ function SceneCanvas({
         target: controls.target.clone(),
       };
       unbind();
+      labelLayer.remove();
       hitMaterial.dispose();
+      shells.forEach(shell => shell.dispose());
       showSelected.current = undefined;
+      showMany.current = undefined;
       cancelAnimationFrame(frame);
       resize.disconnect();
       controls.dispose();
@@ -364,11 +513,12 @@ function SceneCanvas({
     };
   }, [layout, locations, selectedEdge, rackViewer, reportFailure]);
 
-  const focus = rackViewer && locations?.find(bin => bin.id === (hoveredId ?? selectedLocationId));
+  const focus = locations?.find(bin => bin.rack && bin.id === (hoveredId ?? selectedLocationId));
+  const blocked = focus && focus.id === hoveredId && isAvailable && !isAvailable(focus.id);
   return (
     <div className="warehouse-scene" ref={container}>
-      {focus && <div className="rack-slot-feedback">
-        {focus.id === selectedLocationId ? 'Đã chọn' : 'Đang trỏ'} · <strong>{focus.code}</strong> · {focus.contents ? 'Có hàng' : 'Ô trống'}
+      {focus && <div ref={feedback} className={'rack-slot-feedback' + (blocked ? ' is-blocked' : '')} role="status">
+        <strong>{focus.code}</strong> · {focus.contents ? 'Có pallet' : 'Ô trống'}{blocked ? ' · Không chọn được' : ''}
       </div>}
       {failed && <p role="alert">{WEBGL_FAILURE}</p>}
     </div>

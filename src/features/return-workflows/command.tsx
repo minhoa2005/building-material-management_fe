@@ -1,8 +1,7 @@
-import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { mm3ToM3 } from '@shared/lib/units';
 import { ArrowLeftOutlined, CheckOutlined, SaveOutlined } from '@ant-design/icons';
 import { commandLimit } from './commandQuantities';
-import { WorkflowQuantityInput, quantityLabel } from './WorkflowQuantity';
+import { WorkflowQuantityInput, useReturnQuantityDisplay } from './WorkflowQuantity';
 import { useRef, useState } from 'react';
 import { useRetryableCommand } from '@shared/hooks/useRetryableCommand';
 import { Alert, Button, Card, Form, Input, Modal, Select, Table, Typography, message } from '@shared/ui';
@@ -16,7 +15,7 @@ import { inspectionPackagingOptions, inspectionPackagingState, inspectionQuality
 import { ReturnInspectionOverview } from './detail/components/ReturnInspectionOverview';
 export type Action = 'proposals' | 'decision' | 'execute' | 'inspect' | 'reassess' | 'handback' | 'receipt' | 'agreement' | 'dispatch' | 'acknowledgement' | 'close' | 'short-close';
 export function CommandForm({ resource, doc, action, o, onDone, onLockChange, onPostingBack, postingDraftId }: { resource: Resource; doc: WorkflowDocument; action: Action; o: WorkflowOptions; onDone: (savedInspectionDraft?: boolean, result?: WorkflowCommandResult) => void; onLockChange?: (locked: boolean) => void; onPostingBack?: () => void; postingDraftId?: string }) {
-  const {name: packagingName} = usePackagingUnit();
+  const { format: quantityLabel } = useReturnQuantityDisplay();
 
   const plans = resource === 'defects' ? (doc.dispositions ?? []).filter(plan => action === 'decision' ? plan.document.workflowStatus === 'SUBMITTED' : action === 'execute' && plan.document.workflowStatus === 'APPROVED' && plan.lines.some(line => (line.remainingQtyBase ?? line.qtyBase) !== '0')) : [];
   const [planId, setPlanId] = useState(plans[0]?.document._id);
@@ -168,7 +167,7 @@ export function CommandForm({ resource, doc, action, o, onDone, onLockChange, on
           return checked ? <>
             <Form.Item name={[field.name, 'lineId']} hidden><Input /></Form.Item>
             <Form.Item name={[field.name, 'qtyBase']} hidden><Input /></Form.Item>
-            <span className="tabular-nums">{quantityLabel(checkedQuantity(line._id), line, packagingName)}</span>
+            <span className="tabular-nums">{quantityLabel(checkedQuantity(line._id), line)}</span>
           </> : <>
             <Form.Item name={[field.name, 'lineId']} hidden><Input /></Form.Item>
             <Form.Item name={[field.name, 'qtyBase']} className="mb-0" rules={[...required, { validator: async (_, value: string) => {
@@ -177,7 +176,7 @@ export function CommandForm({ resource, doc, action, o, onDone, onLockChange, on
             } }]}>
               <WorkflowQuantityInput disabled={locked} allowFractionalCartons line={line} label={`Số lượng thực tế (${line.baseUnitSnapshot || 'đơn vị gốc'})`} />
             </Form.Item>
-            <span className="text-sm text-text-secondary">Còn được xuất {quantityLabel(limit(line), line, packagingName)}</span>
+            <span className="text-sm text-text-secondary">Còn được xuất {quantityLabel(limit(line), line)}</span>
           </>;
         } },
         ...(checked ? [{ title: 'Kết quả kiểm', width: 200, render: (_: unknown, field: { name: number }) => {
@@ -185,7 +184,7 @@ export function CommandForm({ resource, doc, action, o, onDone, onLockChange, on
           const result = checked.find(part => part.itemId === line._id);
           return (result?.parts?.length ? result.parts : result ? [result] : []).map((part, index) => <div key={index}>
             {[
-              result?.parts?.length && quantityLabel(part.qtyBase, line, packagingName),
+              result?.parts?.length && quantityLabel(part.qtyBase, line),
               inspectionQualityOptions.find(option => option.value === part.qualityCode)?.label,
               inspectionPackagingOptions.find(option => option.value === part.packagingCondition)?.label,
               part.condition,
@@ -211,7 +210,7 @@ export function CommandForm({ resource, doc, action, o, onDone, onLockChange, on
             const lineId = form.getFieldValue(['lines', name, 'lineId']);
             if (agreement) {
               const line = allLines.find(row => row._id === lineId);
-              return line ? quantityLabel(line.qtyBase, line, packagingName) : '—';
+              return line ? quantityLabel(line.qtyBase, line) : '—';
             }
             return <span className="break-words">{dispatchLinks.find(link => link.lines?.some(line => line._id === lineId))?.document?.documentNo || '—'}</span>;
           } },
@@ -229,7 +228,7 @@ export function CommandForm({ resource, doc, action, o, onDone, onLockChange, on
                 <WorkflowQuantityInput line={line} disabled={locked || Boolean(correction)}
                   label={`Số lượng thực tế (${line?.baseUnitSnapshot || 'đơn vị gốc'})`} />
               </Form.Item>
-              {acknowledgement && line && !correction && <span className="text-sm text-text-secondary">Còn chờ {quantityLabel(maximum, line, packagingName)}</span>}
+              {acknowledgement && line && !correction && <span className="text-sm text-text-secondary">Còn chờ {quantityLabel(maximum, line)}</span>}
             </>;
           } },
           ...(acknowledgement ? [{ title: 'Kết quả NCC', width: 175, render: (_: unknown, { name }: { name: number }) =>
@@ -246,7 +245,7 @@ export function CommandForm({ resource, doc, action, o, onDone, onLockChange, on
       <Form.ErrorList errors={errors} />
     </> : <div className="space-y-4">{fields.map(({ key, name }) => { const original = lines.find(line => line._id === form.getFieldValue(['lines', name, 'lineId'])) || lines[name]; return <Card key={key} size="small" styles={{ body: { display: 'grid', gap: 16, padding: 16 } }} title={original?.productNameSnapshot || `Dòng ${name + 1}`}>
       <Form.Item name={[name, 'lineId']} hidden><Input /></Form.Item>
-      <Typography.Paragraph>{original?.lotCode && <>Lô {original.lotCode} · </>}Còn cho lần xử lý này: {original ? quantityLabel(limit(original), original, packagingName) : '—'}</Typography.Paragraph>
+      <Typography.Paragraph>{original?.lotCode && <>Lô {original.lotCode} · </>}Còn cho lần xử lý này: {original ? quantityLabel(limit(original), original) : '—'}</Typography.Paragraph>
       {isDecisionAction && isRejectDecision ? <>
         <Form.Item name={[name, 'qtyBase']} hidden><Input /></Form.Item>
         <Typography.Text type="secondary">Số lượng chấp nhận: 0 {original?.baseUnitSnapshot || 'đơn vị gốc'}, Dòng này sẽ bị từ chối.</Typography.Text>
@@ -351,13 +350,13 @@ export function CommandForm({ resource, doc, action, o, onDone, onLockChange, on
             {item ? <ReturnProductCell line={item} /> : `Dòng ${index + 1}`}
             <div className="text-xs text-text-secondary">{[item?.lotCode, source, outcome].filter(Boolean).join(' · ')}</div>
           </div>
-          <strong className="tabular-nums">{item ? quantityLabel(actual, item, packagingName) : actual}</strong>
+          <strong className="tabular-nums">{item ? quantityLabel(actual, item) : actual}</strong>
         </li>;
       })}</ul>}
       <p className="break-words">Ghi chú: {String(review?.note || '')}</p>
       {action === 'short-close' && !supplierReturn && <ul className="m-0 space-y-2 p-0">
         {doc.lines?.filter(line => doc.arrivalLineIds?.includes(line._id)).map(line =>
-          <li key={line._id}>{line.productNameSnapshot} · {line.lotCode} · {quantityLabel(line.qtyBase, line, packagingName)}</li>)}
+          <li key={line._id}>{line.productNameSnapshot} · {line.lotCode} · {quantityLabel(line.qtyBase, line)}</li>)}
       </ul>}
     </div>
   </Modal></>;

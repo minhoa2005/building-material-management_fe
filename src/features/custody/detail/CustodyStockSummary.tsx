@@ -1,13 +1,13 @@
 import { formatQuantity } from '@shared/lib/format';
-import { formatCartons } from '@shared/components';
+import { useReturnQuantityDisplay } from '@features/return-workflows/WorkflowQuantity';
 import type { ReceivingDocumentLine } from '@shared/types/receiving/receiving.types';
 
 export function CustodyStockSummary({ line, unit, returnFlow }: { line: ReceivingDocumentLine; unit?: string | null; returnFlow?: boolean }) {
+  const { format } = useReturnQuantityDisplay();
   if (line.custodyBalanceQty == null) return null;
   const baseUnit = unit || line.baseUnitSnapshot || line.productSpec?.baseUnit;
-  const cartonSize = line.packagingSnapshot?.baseUnitsPerPackage ?? line.lotSpec?.piecesPerCarton ?? undefined;
   const quantity = (value: string | undefined) => returnFlow
-    ? formatCartons(value, cartonSize, baseUnit || 'đơn vị gốc')
+    ? format(value, { baseUnitSnapshot: baseUnit || undefined, lotSpec: line.lotSpec, packagingSnapshot: line.packagingSnapshot })
     : formatQuantity(value, baseUnit);
   return <dl aria-label="Số lượng tạm giữ" className="space-y-1 text-left text-sm tabular-nums">
     <div className="flex flex-wrap items-baseline justify-between gap-x-3">

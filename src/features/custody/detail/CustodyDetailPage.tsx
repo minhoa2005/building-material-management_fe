@@ -1,4 +1,4 @@
-import { packagingLabel } from '@shared/lib/packagingLabel';
+import { cartonLabel, useUnitName } from '@shared/lib/useUnitName';
 import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -42,7 +42,8 @@ function statusColor(workflowStatus: string) {
 
 export function CustodyDetailPage() {
   const isMobile = useIsMobile();
-  const {name: packagingName} = usePackagingUnit();
+  const { name: packagingName } = usePackagingUnit();
+  const unitName = useUnitName();
 
   const { id = '' } = useParams();
   const goBack = useNavigateBack('/custody-receipts');
@@ -175,9 +176,9 @@ export function CustodyDetailPage() {
         <div className="space-y-3">
           {lines.map((row) => {
             const spec = row.productSpec ?? (row.productId ? productLookup.get(row.productId) : undefined) ?? null;
-            const baseUnit = row.baseUnitSnapshot || spec?.baseUnit;
+            const baseUnit = unitName(row.baseUnitSnapshot || spec?.baseUnit);
             const perPackage = row.packagingSnapshot?.baseUnitsPerPackage ?? row.lotSpec?.piecesPerCarton;
-            const pkgUnit = packagingLabel(row.packagingSnapshot?.packageUnit || packagingName);
+            const pkgUnit = cartonLabel(row, unitName) ?? packagingName;
             return (
               <article key={row._id} className="rounded-lg border border-border-divider bg-bg-card p-3.5 space-y-3">
                 <ProductSpecificationCell
@@ -295,7 +296,7 @@ export function CustodyDetailPage() {
                   productSpec={spec}
                   lotSpec={row.lotSpec}
                   packagingSnapshot={row.packagingSnapshot}
-                  baseUnit={row.baseUnitSnapshot || spec?.baseUnit}
+                  baseUnit={unitName(row.baseUnitSnapshot || spec?.baseUnit)}
                   note={row.details?.handlingNote ?? row.note ?? null}
                   fallbackText={row.productId ?? '—'}
                   compact
@@ -327,10 +328,10 @@ export function CustodyDetailPage() {
             align: 'right',
             render: (_, row) => {
               const spec = row.productSpec ?? (row.productId ? productLookup.get(row.productId) : undefined);
-              const baseUnit = row.baseUnitSnapshot || spec?.baseUnit;
+              const baseUnit = unitName(row.baseUnitSnapshot || spec?.baseUnit);
               if (doc.workflowStatus === 'POSTED' && row.custodyBalanceQty != null) return <CustodyStockSummary line={row} unit={baseUnit} />;
               const perPackage = row.packagingSnapshot?.baseUnitsPerPackage ?? row.lotSpec?.piecesPerCarton;
-              const pkgUnit = row.packagingSnapshot?.packageUnit || 'Thùng';
+              const pkgUnit = cartonLabel(row, unitName) ?? packagingName;
               return (
                 <div className="text-right space-y-0.5">
                   <div className="tabular-nums font-semibold text-text-main">
