@@ -109,7 +109,6 @@ export function SalesDeliveryDetailPage() {
         { key: 'p', label: 'Điện thoại', children: order.header?.customerPhone ?? '—' },
         { key: 'a', label: 'Địa chỉ giao', children: order.header?.deliveryAddressSnapshot ?? order.header?.deliveryAddress ?? '—' },
         { key: 'n', label: 'Cần hàng ngày', children: fmtDate(order.header?.neededOn) },
-        { key: 's', label: 'Chứng từ nguồn', children: order.source ? `${order.source.sourceSystem} ${order.source.referenceNo}` : '—' },
         { key: 'd', label: 'Ngày tạo', children: fmtDateTime(order.createdAt) },
       ]} />
 
@@ -124,16 +123,25 @@ export function SalesDeliveryDetailPage() {
 
       <Typography.Title level={5}>Lịch giao hàng {order.deliverySchedule?.documentNo ? `(${order.deliverySchedule.documentNo})` : ''}</Typography.Title>
       {deliveries.length === 0 && <Alert type="info" message="Đơn này chưa có lịch giao." />}
-      {deliveries.map(d => (
-        <Card key={d.id} size="small" style={{ marginBottom: 8 }} title={<Space>Lần giao {d.seq} — {fmtDate(d.plannedOn)} — {d.warehouseName ?? ''}<StatusTag map={DELIVERY_STATUS} value={d.status} /></Space>}
-          extra={d.doId ? <Link to={`/delivery-orders/${encodeURIComponent(d.doId)}`}>Xem DO {(deliveryOrders.find(x => String(x.id ?? x._id) === String(d.doId)) ?? {}).documentNo ?? ''}</Link> : null}>
-          <Table size="small" rowKey={(r: any) => String(r.id ?? r.soLineId)} pagination={false} dataSource={d.lines ?? []} columns={[
-            { title: 'Sản phẩm', render: (_: unknown, l: any) => itemOf(l.soLineId)?.productNameSnapshot ?? '—' },
-            { title: 'Số lượng (đơn vị gốc)', dataIndex: 'qtyBase' },
-            ...(seeLocations ? [{ title: 'Vị trí lấy hàng', render: (_: unknown, l: any) => (l.allocations ?? []).map((a: any) => `${a.locationCode ?? '?'}: ${a.qtyBase}`).join(' · ') || '—' }] : []),
-          ]} />
-        </Card>
-      ))}
+      {Object.entries(deliveries.reduce((acc: Record<string, any[]>, d) => { (acc[dayOf(d.plannedOn)] ??= []).push(d); return acc; }, {}))
+        .sort(([a], [b]) => a.localeCompare(b)).map(([day, legs], gi) => (
+          <Card key={day} size="small" style={{ marginBottom: 8 }} title={`Lần giao ${gi + 1} — ${fmtDate(legs[0].plannedOn)}${legs.length > 1 ? ` — ${legs.length} kho` : ''}`}>
+            {legs.map((d: any) => (
+              <div key={d.id} style={{ marginBottom: 8 }}>
+                <Space style={{ marginBottom: 4 }}>
+                  <Typography.Text strong>{d.warehouseName ?? 'Kho'}</Typography.Text>
+                  <StatusTag map={DELIVERY_STATUS} value={d.status} />
+                  {d.doId ? <Link to={`/delivery-orders/${encodeURIComponent(d.doId)}`}>Xem DO {(deliveryOrders.find(x => String(x.id ?? x._id) === String(d.doId)) ?? {}).documentNo ?? ''}</Link> : null}
+                </Space>
+                <Table size="small" rowKey={(r: any) => String(r.id ?? r.soLineId)} pagination={false} dataSource={d.lines ?? []} columns={[
+                  { title: 'Sản phẩm', render: (_: unknown, l: any) => itemOf(l.soLineId)?.productNameSnapshot ?? '—' },
+                  { title: 'Số lượng (đơn vị gốc)', dataIndex: 'qtyBase' },
+                  ...(seeLocations ? [{ title: 'Vị trí lấy hàng', render: (_: unknown, l: any) => (l.allocations ?? []).map((a: any) => `${a.locationCode ?? '?'}: ${a.qtyBase}`).join(' · ') || '—' }] : []),
+                ]} />
+              </div>
+            ))}
+          </Card>
+        ))}
       {deliveryOrders.length > 0 && (
         <>
           <Typography.Title level={5} style={{ marginTop: 16 }}>Lệnh giao hàng (DO)</Typography.Title>
@@ -161,7 +169,7 @@ export function SalesDeliveryDetailPage() {
             <Typography.Text strong>Các lần giao còn sửa được</Typography.Text>
             <Typography.Text type="secondary">Tổng số lượng các lần giao của mỗi dòng phải bằng số lượng đặt. Tích "Bỏ lần giao" hoặc đặt mọi số lượng về 0 để hủy lần giao. Lần giao đã có DO chỉ đổi ngày hoặc số lượng, không đổi kho.</Typography.Text>
             {edit.deliveries.map((d, di) => (
-              <Card key={d.id} size="small" title={`${d.warehouseName}${d.hasDo ? ' (đã có DO tạm dừng)' : ''}`}
+              <Card key={d.id} size="small" title={`${d.day.split('-').reverse().join('/')} — ${d.warehouseName}${d.hasDo ? ' (đã có DO tạm dừng)' : ''}`}
                 extra={<label><input type="checkbox" checked={d.removed} onChange={e => setEdit({ ...edit, deliveries: edit.deliveries.map((x, i) => (i === di ? { ...x, removed: e.target.checked } : x)) })} /> Bỏ lần giao</label>}>
                 <Space wrap>
                   <span>Ngày giao <input type="date" value={d.day} onChange={e => setEdit({ ...edit, deliveries: edit.deliveries.map((x, i) => (i === di ? { ...x, day: e.target.value } : x)) })} /></span>
