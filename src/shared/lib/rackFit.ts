@@ -25,6 +25,25 @@ export function putawayFitWarning(slot:(SlotDimensions & {code:string}) | undefi
   return text || undefined;
 }
 
+/**
+ * 07/12/2026 BF04 putaway: a pallet whose footprint fits but that eats into the forklift lift clearance is a
+ * warning the user may accept ("lift"); a footprint that does not fit cannot be accepted ("base").
+ */
+export type PutawayFit = { kind:'lift'|'base'; locationId:string; code:string; deficitMm?:number; text:string };
+export function putawayFit(slot:(SlotDimensions & {id:string; code:string}) | undefined, qty:number, perCarton:number, spec?:Stacking, measured?:MeasuredLoad): PutawayFit | undefined {
+  if (!slot?.rack || !(qty > 0)) return;
+  const size = loadSize(qty, perCarton, spec, measured);
+  if (!size) return;
+  const w=Number(size.widthMm), l=Number(size.lengthMm), width=Number(slot.usableWidthMm), length=Number(slot.usableLengthMm);
+  if (!((w<=width && l<=length)||(w<=length && l<=width)))
+    return {kind:'base', locationId:slot.id, code:slot.code, text:`Đáy pallet ${l} × ${w} mm vượt kích thước ô ${slot.code} (${length} × ${width} mm). Chọn ô khác.`};
+  const height = Number(slot.rack.heightMm), lift = Number(slot.rack.liftMm), available = height - lift;
+  const deficitMm = Number((Number(size.heightMm) - available).toFixed(3));
+  if (deficitMm <= 0) return;
+  return {kind:'lift', locationId:slot.id, code:slot.code, deficitMm,
+    text:`Tầng cao ${height} mm, chừa ${lift} mm cho xe nâng, còn ${available} mm. Pallet cao ${size.heightMm} mm gồm cả đế.`};
+}
+
 export function fitsSlot(slot:SlotDimensions, qty:number, perCarton:number, spec?:Stacking, measured?:MeasuredLoad, allowSizeWarning = false) {
   if (slot.rackSetupPending || slot.rackOccupied) return false;
   if (!slot.rack || qty<=0) return true;
