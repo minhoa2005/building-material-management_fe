@@ -49,7 +49,7 @@ export function formatCartons(qtyBase: string | undefined, perCarton: number | s
   const { cartons, loose } = splitCartons(qtyBase, perCarton);
   if (cartons === '' || !cartonUnit) return `${formatViQty(qtyBase)} ${baseUnit}`;
   const parts = [] as string[];
-  if (cartons !== '0') parts.push(`${formatViQty(cartons)} ${cartonUnit}`);
+  if (cartons !== '0') parts.push(`${formatViQty(cartons)} ${packagingLabel(cartonUnit)}`);
   if (loose !== '0' || parts.length === 0) parts.push(`${formatViQty(loose)} ${baseUnit}`);
   return parts.join(' + ');
 }
@@ -94,7 +94,7 @@ export function CartonQtyField({
   allowFractionalCartons = false, size = 'small', fullWidth = false, documentQuantity, onQuantityBlur, ...aria
 }: CartonQtyFieldProps) {
   const catalogUnit = usePackagingUnit();
-  const cartonUnit = explicitCartonUnit || packagingLabel(catalogUnit.name);
+  const cartonUnit = packagingLabel(explicitCartonUnit || catalogUnit.name);
   const hasCarton = Boolean(cartonSize(perCarton));
   const [parts, setParts] = useState(() => splitCartons(value, perCarton));
   const emitted = useRef(value);

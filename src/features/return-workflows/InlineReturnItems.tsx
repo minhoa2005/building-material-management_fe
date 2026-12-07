@@ -4,17 +4,17 @@ import type { LookupFilters, LookupRow } from './api';
 import { RecordPicker } from './RecordPicker';
 import { ReturnQuantityField, ReturnUnitField } from './ReturnQuantityFields';
 import { ReturnRequestProductCell } from './ReturnProductCell';
-import { quantityLabel } from './WorkflowQuantity';
+import { quantityLabel, useReturnQuantityDisplay } from './WorkflowQuantity';
 import { quantityUnits, type customerReturnQuantityLimits } from './quantity';
 import { required } from './workflow-ui';
 
-export function quantityFromSource(row: LookupRow, quantity: string | undefined) {
-  return quantityLabel(quantity, row);
+export function quantityFromSource(row: LookupRow, quantity: string | undefined, format = quantityLabel) {
+  return format(quantity, row);
 }
 
-export function sourceLineQuantity(row: LookupRow, quantity: string | undefined) {
+export function sourceLineQuantity(row: LookupRow, quantity: string | undefined, format = quantityLabel) {
   return quantityFromSource(row.sourceLots && row.sourceLots.length > 1
-    ? { ...row, baseUnitsPerPackage: undefined, packagingSnapshot: undefined } : row, quantity);
+    ? { ...row, baseUnitsPerPackage: undefined, packagingSnapshot: undefined } : row, quantity, format);
 }
 
 export function lotAllowance(row: LookupRow, lotQty: string) {
@@ -24,12 +24,13 @@ export function lotAllowance(row: LookupRow, lotQty: string) {
   return sourceQty && source !== undefined && lot !== undefined && source < lot ? sourceQty : lotQty;
 }
 
-function withLot(row: LookupRow, lotId?: string) {
+export function withLot(row: LookupRow, lotId?: string) {
   if (!row.sourceLots) return row;
   const lot = row.sourceLots.find(option => option.lotId === lotId);
   const sourceAvailableQty = row.sourceAvailableQty ?? row.availableQty ?? undefined;
   return { ...row, lotId: lot?.lotId, lotCode: lot?.manufacturerLot, sourceAvailableQty,
     baseUnitsPerPackage: lot?.baseUnitsPerPackage ?? (row.sourceLots.length === 1 ? row.baseUnitsPerPackage : undefined),
+    packageUnit: lot?.packageUnit ?? (row.sourceLots.length === 1 ? row.packageUnit : undefined),
     packagingSnapshot: row.sourceLots.length === 1 ? row.packagingSnapshot : undefined,
     availableQty: lot ? lotAllowance(row, lot.availableQty) : sourceAvailableQty };
 }
@@ -56,6 +57,7 @@ export function InlineReturnItems({ filters, supplier, disabled, selectedLines, 
   onSelect: (index: number, row?: LookupRow) => void;
   onRemove: (index: number) => void;
 }) {
+  const { format } = useReturnQuantityDisplay();
   const form = Form.useFormInstance();
   const lines = Form.useWatch('lines', form) ?? [];
   const balanceFor = (index: number) => balances?.[lines[index]?.balanceId];
@@ -112,7 +114,7 @@ export function InlineReturnItems({ filters, supplier, disabled, selectedLines, 
               <RecordPicker key={balance?._id} kind="sources" title="Dòng nguồn" selectedRow={row} filters={supplier ? supplierFilters(balance) : documentId ? { ...filters, documentId } : filters} disabled={disabled || (supplier && !balance)} compactDocument
                 onSelect={resetSource} onChange={value => { if (!value) resetSource(); }} />
             </Form.Item>
-            {!supplier && row && allowance && <AllowanceFacts label="Hạn mức dòng chứng từ" format={quantity => sourceLineQuantity(row, quantity)} facts={[
+            {!supplier && row && allowance && <AllowanceFacts label="Hạn mức dòng chứng từ" format={quantity => sourceLineQuantity(row, quantity, format)} facts={[
               [allowanceBasisLabels[allowance.basis], allowance.basisQty],
               ['Đã dùng hạn mức', allowance.claimedQty],
               ['Còn theo dòng', row.sourceAvailableQty ?? row.availableQty ?? undefined],
@@ -126,14 +128,14 @@ export function InlineReturnItems({ filters, supplier, disabled, selectedLines, 
               <Select<string> size={supplier ? undefined : 'small'} aria-label="Lô hàng khách trả" placeholder={row.sourceLots.length ? 'Chọn lô đã xuất' : 'Không có lô đã xuất'} disabled={disabled}
                 labelRender={supplier ? undefined : ({ label }) => row.lotCode || label}
                 options={row.sourceLots.map(lot => ({
-                  value: lot.lotId, label: lot.manufacturerLot + ' · còn ' + quantityFromSource(withLot(row, lot.lotId), lotAllowance(row, lot.availableQty)),
+                  value: lot.lotId, label: lot.manufacturerLot + ' · còn ' + quantityFromSource(withLot(row, lot.lotId), lotAllowance(row, lot.availableQty), format),
                 }))}
                 onChange={lotId => {
                   form.setFieldValue(['lines', name, 'enteredQty'], undefined);
                   onSelect(name, withLot(row, lotId));
                 }} />
             </Form.Item>
-            {!supplier && lot && <AllowanceFacts label="Hạn mức lô đã chọn" format={quantity => quantityFromSource(row, quantity)} facts={[
+            {!supplier && lot && <AllowanceFacts label="Hạn mức lô đã chọn" format={quantity => quantityFromSource(row, quantity, format)} facts={[
               ['Đã xuất theo lô', lot.quantityBase],
               ['Đã dùng hạn mức', lot.claimedQty],
               ['Còn theo lô', lot.availableQty],

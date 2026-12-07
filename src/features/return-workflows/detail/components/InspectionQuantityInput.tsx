@@ -1,10 +1,9 @@
-import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { useState } from 'react';
 import { Input, Select } from '@shared/ui';
 import { baseToUnitQty, normalizeQuantity } from '@shared/lib/unitQuantity';
 import type { Line } from '../../api';
 import { quantityUnits, returnRequestUnits } from '../../quantity';
-import { quantityLabel } from '../../WorkflowQuantity';
+import { useReturnQuantityDisplay } from '../../WorkflowQuantity';
 
 export function InspectionQuantityInput({ line, label, index, limit, limitLabel, value = '', onChange, id, disabled, stacked,
   'aria-invalid': invalid, 'aria-describedby': description }: {
@@ -21,7 +20,8 @@ export function InspectionQuantityInput({ line, label, index, limit, limitLabel,
   'aria-invalid'?: boolean;
   'aria-describedby'?: string;
 }) {
-  const {name: packagingName} = usePackagingUnit();
+  const { cartonName, format: quantityLabel } = useReturnQuantityDisplay();
+  const packagingName = cartonName(line);
 
   const units = returnRequestUnits(line, packagingName).filter(option => option.code !== 'AREA');
   const [unitCode, setUnitCode] = useState('BASE');
@@ -62,7 +62,7 @@ export function InspectionQuantityInput({ line, label, index, limit, limitLabel,
     </div>
     {perCarton && <div className="text-sm text-text-secondary">1 {packagingName.toLocaleLowerCase('vi')} = {perCarton} {(line?.baseUnitSnapshot || 'đơn vị gốc').toLocaleLowerCase('vi-VN')}</div>}
     {limit !== undefined && <div className="text-sm text-text-secondary tabular-nums">
-      {quantityUnits(value) === undefined ? '—' : quantityLabel(value, line, packagingName)} / {quantityLabel(limit, line, packagingName)}
+      {quantityUnits(value) === undefined ? '—' : quantityLabel(value, line)} / {quantityLabel(limit, line)}
       {limitLabel && ` ${limitLabel}`}
     </div>}
     {switchError && <div role="status" className="text-sm text-text-secondary">{switchError}</div>}

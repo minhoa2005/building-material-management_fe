@@ -39,7 +39,7 @@ export function receiptPortions(packagingState: string | undefined, quantityBase
     : undefined;
 }
 
-export type ReturnQuantitySource = Pick<LookupRow, '_id' | 'unit' | 'baseUnitSnapshot' | 'baseUnitsPerPackage' | 'packagingSnapshot' | 'enteredUnit' | 'baseUnitsPerUnit' | 'wholeBaseUnits' | 'availableQty'>;
+export type ReturnQuantitySource = Pick<LookupRow, '_id' | 'unit' | 'packageUnit' | 'baseUnitSnapshot' | 'baseUnitsPerPackage' | 'packagingSnapshot' | 'enteredUnit' | 'baseUnitsPerUnit' | 'wholeBaseUnits' | 'availableQty'>;
 
 export function returnRequestUnits(source?: ReturnQuantitySource, packagingName = 'Hộp'): (UnitDescriptor & { code: string; name: string })[] {
   if (!source) return [];
