@@ -1,6 +1,6 @@
 import { commandConflict } from "@shared/lib/commandReceipt";
 import { cartonLabel, useUnitName } from '@shared/lib/useUnitName';
-import { formatViQty } from '@shared/lib/unitQuantity';
+import { formatViQty, isSavedCarton } from '@shared/lib/unitQuantity';
 import { ExactDecimal, exactOrZero, parseExactDecimal } from '@shared/lib/exactDecimal';
 import { useMemo, useRef, useState } from 'react';
 import { CheckOutlined, CloseOutlined, DeleteOutlined, ReloadOutlined } from '@ant-design/icons';
@@ -136,20 +136,27 @@ export function EditPurchaseOrderDraftModal({ order: initialOrder, onClose }: {
     const source = sourceFor(line);
     if (!source) return null;
     const unit = unitsFor(line).find((option) => option.code === unitCode);
-    const isSource = unitCode === (source.enteredUom?.code ?? line.enteredUomCode);
+    const isSource = unitCode === (source.enteredUnit || source.enteredUom?.code);
     // Same order as the BE: a saved line keeping its unit keeps its saved factor, the RR unit keeps the RR snapshot
     // (a lot carton may differ from the product default), any other unit reads the current catalogue factor.
     const saved = order.lines.find((item) => item.lineId === line.persistedId);
-    const factor = saved?.baseUnitsPerUnit && saved.enteredUnit === unitCode
-      ? saved.baseUnitsPerUnit
+    const draft = order.draftEdit?.lines.find((item) => item.id === line.persistedId);
+    const kept = unitCode === (draft?.enteredUomCode ?? saved?.enteredUnit);
+    const factor = kept ? draft?.baseUnitsPerUnit ?? saved?.baseUnitsPerUnit
       : isSource ? source.conversionSnapshot : unit?.basePerUnit;
     if (!factor) return null;
     const otherLinks = (rrDetailRes?.data?.purchaseLineLinks ?? [])
       .filter((link) => link.replenishmentLineId === source.id && link.purchaseOrder?.id !== order.id);
     const otherLinkedBase = otherLinks.reduce((sum, link) => sum.plus(exactOrZero(link.linkedQtyBase)), new ExactDecimal(0)).toFixed();
-    const areaMm2 = isSource ? source.enteredUom?.areaMm2 : unit?.areaMm2;
-    const isCarton = Boolean(unit ? unit.isCarton : isSource ? source.enteredUom?.isCarton : false);
-    const isBase = unitCode === source.baseUom?.code;
+    const baseUnit = kept ? draft?.baseUnitSnapshot ?? saved?.baseUom?.code : source.baseUom?.code;
+    const areaMm2 = kept ? draft?.enteredUomAreaMm2 ?? unit?.areaMm2
+      : isSource ? source.enteredUom?.areaMm2 : unit?.areaMm2;
+    const isCarton = kept
+      ? draft?.enteredUomIsCarton ?? isSavedCarton(unitCode, baseUnit, factor, saved?.packagingSnapshot, unit?.isCarton)
+      : isSource
+        ? source.enteredUom?.isCarton ?? isSavedCarton(unitCode, baseUnit, factor, source.packagingSnapshot, unit?.isCarton)
+        : Boolean(unit?.isCarton);
+    const isBase = unitCode === baseUnit;
     const wholeBaseUnits = source.product?.wholeBaseUnits !== false;
     const roundArea = Boolean(wholeBaseUnits && areaMm2 != null && !isBase);
     const allowance = rrLineAllowance(source.approvedQtyBase, otherLinks, wholeBaseUnits, saved?.orderedQtyBase);

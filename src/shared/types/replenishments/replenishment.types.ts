@@ -527,6 +527,10 @@ export interface SavedLineConversion {
   enteredUnit: string;
   lotId?: string;
   factor: string;
+  baseUnit?: string | null;
+  isCarton?: boolean;
+  areaMm2?: string | null;
+  packagingSnapshot?: { packageUnit?: string | null; baseUnitsPerPackage?: string | null } | null;
 }
 
 export interface ReplenishmentLotOption {

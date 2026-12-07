@@ -86,6 +86,10 @@ export interface PurchaseOrderDraftLine {
   approvalId: string | null;
   enteredQty: string;
   enteredUomCode: string | null;
+  baseUnitsPerUnit?: string;
+  baseUnitSnapshot?: string;
+  enteredUomIsCarton?: boolean;
+  enteredUomAreaMm2?: string | null;
   /** Omitted for roles that cannot see purchase prices. */
   priceUnit?: string | null;
   unitPurchasePrice?: string | null;

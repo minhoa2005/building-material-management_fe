@@ -1,4 +1,5 @@
 import { exactOrZero } from "@shared/lib/exactDecimal";
+import { useUnitName, type UnitName } from "@shared/lib/useUnitName";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   CheckOutlined,
@@ -48,9 +49,8 @@ import type {
 } from "@shared/types/replenishments/replenishment.types";
 import {
   formatDecimalNumber,
-  normalizeQuantity,
+  draftQuantityBreakdown,
   normalizedDraftQuantity,
-  quantityBreakdown,
   savedFactor,
   replenishmentDateInput,
 } from "./replenishmentUtils";
@@ -150,6 +150,7 @@ const checkEvaluationWarnings = (
   currentLines: DraftLine[],
   currentEvaluations: ReplenishmentEvaluation[],
   productList: ReplenishmentOptionProduct[],
+  unitName: UnitName,
 ): EvaluationWarningItem[] => {
   const warnings: EvaluationWarningItem[] = [];
 
@@ -162,24 +163,10 @@ const checkEvaluationWarnings = (
       evalItem.warningRequired ||
       (evalItem.warnings && evalItem.warnings.length > 0)
     ) {
-      const unit = product?.units?.find((u) => u.code === line.enteredUnit);
-      const isBase = unit ? unit.code === product?.baseUnit : false;
-      const saved = savedFactor(line);
-      const norm = unit
-        ? normalizeQuantity(
-            line.enteredQty,
-            { ...unit, basePerUnit: saved ?? unit.basePerUnit, isBase },
-            product?.wholeBaseUnits,
-          )
-        : null;
-      // No lot data here: a chosen lot skips carton units rather than guess their size, unless the line saved one.
+      const norm = normalizedDraftQuantity(line, product);
       const enteredQtyConversions =
-        norm && !norm.error && exactOrZero(norm.qtyBase).gt(0)
-          ? quantityBreakdown(
-              norm.qtyBase,
-              product?.units,
-              saved && unit?.isCarton ? saved : line.lotId ? null : undefined,
-            )
+        !norm.error && exactOrZero(norm.qtyBase).gt(0)
+          ? draftQuantityBreakdown(line, norm.qtyBase, product, unitName)
           : null;
       warnings.push({
         lineIndex: index,
@@ -341,6 +328,7 @@ export function ReplenishmentDraftEditor({
   onSaved,
   onCancel,
 }: Props) {
+  const unitName = useUnitName();
   const authorized = useHasPermission(
     initialData
       ? "replenishment_request:update"
@@ -768,6 +756,7 @@ export function ReplenishmentDraftEditor({
           snapshot.lines,
           activeEvaluations,
           products,
+          unitName,
         );
         if (warnings.length > 0) {
           setSubmitWarnings(warnings);

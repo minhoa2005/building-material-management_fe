@@ -19,6 +19,19 @@ export interface NormalizeQuantityResult {
 
 export const DOCUMENT_DECIMAL_LIMIT = '100000000000000';
 
+export function isSavedCarton(
+  code: string, baseUnit: string | null | undefined, basePerUnit: string,
+  packaging?: { packageUnit?: string | null; baseUnitsPerPackage?: string | number | null } | null,
+  catalogueCarton?: boolean | null,
+): boolean {
+  if (!code) return false;
+  if (catalogueCarton) return true;
+  if (code === baseUnit || code !== packaging?.packageUnit) return false;
+  const factor = parseExactDecimal(basePerUnit);
+  const size = parseExactDecimal(packaging.baseUnitsPerPackage);
+  return Boolean(factor?.gt(0) && size && factor.eq(size));
+}
+
 export function isDocumentDecimal(value: ExactDecimalValue): boolean {
   return value.gte(0) && value.lt(DOCUMENT_DECIMAL_LIMIT) && value.decimalPlaces() <= 6;
 }

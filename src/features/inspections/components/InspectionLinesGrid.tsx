@@ -37,9 +37,12 @@ import {
   piecesPerCartonLabel,
   formatQty,
   inspectionRowKey,
+  inspectionLotChange,
+  inspectionUnitOptions,
   lineQuantities,
   lineUnit,
   looseUnitError,
+  splitInspectionUnit,
   sumQuantities,
   unitFactor,
 } from "./inspectionQuantities";
@@ -129,12 +132,6 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
   // Each line is counted in one unit (carton or base); loose pieces live on their own line.
   const baseUnitOf = (poLineId: string) =>
     lineQuantities(context, { poLineId, lotId: "", enteredQty: "0" }).baseUnit;
-  const perCartonOf = (lotId: string) =>
-    context?.batches?.find((b) => b?.id === lotId)?.piecesPerCarton;
-  const isCartonLine = (line: InspectionLineItem) => {
-    const cartonUnit = cartonUnitOf(context, baseUnitOf(line.poLineId));
-    return Boolean(cartonUnit) && lineUnit(context, line) === cartonUnit;
-  };
 
   // Keep the total number of pieces on the same line, re-expressed in the chosen unit.
   const handleUnitChange = (index: number, unit: string) => {
@@ -156,33 +153,9 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
     });
   };
 
-  // A lot without carton size cannot be counted in cartons, so fall back to base units with the same total.
   const handleLotChange = (index: number, lotId: string) => {
     const current = lines[index];
-    if (!current) return;
-    const perCarton = parseExactDecimal(
-      context?.batches?.find((b) => b?.id === lotId)?.piecesPerCarton,
-    );
-    const hasCarton = Boolean(perCarton?.gt(0));
-    if (!hasCarton && isCartonLine(current)) {
-      const base = lineQuantities(context, current).base;
-      handleUpdateLine(index, {
-        lotId,
-        enteredUnit: baseUnitOf(current.poLineId),
-        ...(current.enteredQty.trim() && base !== undefined
-          ? { enteredQty: exactOrZero(base).toDecimalPlaces(6).toFixed() }
-          : {}),
-      });
-      return;
-    }
-    if (!current.lotId && hasCarton) {
-      handleUpdateLine(index, {
-        lotId,
-        enteredUnit: defaultInspectionUnit(context, current.poLineId, lotId),
-      });
-      return;
-    }
-    handleUpdateLine(index, { lotId });
+    if (current) handleUpdateLine(index, inspectionLotChange(context, current, lotId));
   };
 
   const handleUpdateLine = (
@@ -221,29 +194,15 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
     onChange(updated);
   };
 
-  // A new lot always has piecesPerCarton, so the line keeps its unit (no fallback as in handleLotChange).
   const handleLotCreated = async (key: string, poLineId: string, lot: LotListItem) => {
     await refreshContext?.();
     const current = latestLines.current;
     const ctx = latestContext.current ?? context;
     const index = current.findIndex((line, position) => inspectionRowKey(line, position) === key && line.poLineId === poLineId);
     if (index >= 0) {
-      onChange(current.map((line, position) => {
-        if (position !== index) return line;
-        if (!line.lotId) {
-          const piecesPerCarton =
-            lot.piecesPerCarton ??
-            ctx?.batches?.find((b) => b?.id === lot.id)?.piecesPerCarton;
-          const baseUnit = baseUnitOf(line.poLineId);
-          const cartonUnit = cartonUnitOf(ctx, baseUnit);
-          const enteredUnit =
-            cartonUnit && parseExactDecimal(piecesPerCarton)?.gt(0)
-              ? cartonUnit
-              : baseUnit;
-          return { ...line, lotId: lot.id, enteredUnit };
-        }
-        return { ...line, lotId: lot.id };
-      }));
+      onChange(current.map((line, position) => position === index
+        ? { ...line, ...inspectionLotChange(ctx, line, lot.id, lot.piecesPerCarton) }
+        : line));
       message.success(`Đã tạo lô ${lot.manufacturerLot} và chọn cho dòng ${index + 1}.`);
     }
     setLotDialogKey(null);
@@ -265,6 +224,8 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
       _id: undefined,
       uiKey: crypto.randomUUID(),
       enteredQty: "",
+      enteredUnit: splitInspectionUnit(context, current),
+      savedConversion: undefined,
       quantityTouched: undefined,
     });
 
@@ -447,7 +408,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
           <div className="space-y-1 text-right">
             {readOnly ? (
               <span className="font-semibold tabular-nums text-text-main text-(length:--font-size-md)">
-                {formatQty(line.enteredQty, 6)} {lineUnit(context, line)}
+                {formatQty(line.enteredQty, 6)} {unitName(lineUnit(context, line))}
               </span>
             ) : (
               <FieldError error={quantityError} compact>{(aria) => <Input
@@ -485,14 +446,8 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
         const unit = lineUnit(context, line);
         if (readOnly)
           return <span className="text-(length:--font-size-sm) text-text-main">{unitName(unit) || "—"}</span>;
-        const baseUnit = baseUnitOf(line.poLineId);
-        const cartonUnit = cartonUnitOf(context, baseUnit);
         const unitError = looseUnitError(context, line) ?? errors[inspectionRowKey(line, idx)]?.enteredUnit;
         const hasLot = Boolean(line.lotId);
-        const options = [
-          ...(cartonUnit && (!hasLot || parseExactDecimal(perCartonOf(line.lotId))?.gt(0)) ? [cartonUnit] : []),
-          baseUnit,
-        ].map((value) => ({ value, label: unitName(value) }));
         return (
           <FieldError error={unitError} compact>{(aria) => <Select
               {...aria}
@@ -503,7 +458,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
               value={unit}
               onChange={(val) => handleUnitChange(idx, val as string)}
               className="w-full text-(length:--font-size-md)"
-              options={options}
+              options={inspectionUnitOptions(context, line, unitName)}
             />}</FieldError>
         );
       },

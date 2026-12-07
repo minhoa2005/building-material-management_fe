@@ -417,13 +417,16 @@ const InspectionFormContent: React.FC = () => {
             enteredQty: parseExactDecimal(storedQty)?.toFixed() ?? storedQty,
             enteredUnit:
               line.enteredUnit ??
-              line.baseUnitSnapshot ??
-              line.enteredUomCodeSnapshot,
+              line.enteredUomCodeSnapshot ??
+              line.baseUnitSnapshot,
             savedConversion: !correctionActive && line.baseUnitsPerUnit ? {
+              poLineId: line.details?.poLineId,
               lotId: line.lotId,
               enteredUnit: line.enteredUnit ?? line.enteredUomCodeSnapshot ?? line.baseUnitSnapshot,
+              baseUnit: line.baseUnitSnapshot,
               baseUnitsPerUnit: line.baseUnitsPerUnit,
               piecesPerCarton: line.packagingSnapshot?.baseUnitsPerPackage,
+              packageUnit: line.packagingSnapshot?.packageUnit,
             } : undefined,
             qualityCode: line.details?.qualityCode ?? "GOOD",
             ownershipDecision,
@@ -652,8 +655,11 @@ const InspectionFormContent: React.FC = () => {
             return {
               ...row, id: item?._id,
               savedConversion: item?.baseUnitsPerUnit ? {
+                poLineId: row.poLineId,
                 lotId: item.lotId, enteredUnit: item.enteredUnit, baseUnitsPerUnit: item.baseUnitsPerUnit,
+                baseUnit: item.baseUnitSnapshot,
                 piecesPerCarton: item.packagingSnapshot?.baseUnitsPerPackage,
+                packageUnit: item.packagingSnapshot?.packageUnit,
               } : row.savedConversion,
             };
           });

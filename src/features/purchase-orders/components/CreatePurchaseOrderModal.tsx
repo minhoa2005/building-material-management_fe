@@ -1,6 +1,6 @@
 import { commandConflict } from "@shared/lib/commandReceipt";
 import { cartonLabel, useUnitName } from '@shared/lib/useUnitName';
-import { formatViQty } from '@shared/lib/unitQuantity';
+import { formatViQty, isSavedCarton } from '@shared/lib/unitQuantity';
 import { ExactDecimal, exactOrZero } from '@shared/lib/exactDecimal';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useIsMobile, useRetryableCommand } from '@shared/hooks';
@@ -213,7 +213,8 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
         const factor = line.conversionSnapshot || '1';
         const isBase = uomCode === line.baseUom?.code;
         const roundArea = Boolean(line.product?.wholeBaseUnits !== false && line.enteredUom?.areaMm2 != null && !isBase);
-        const isCarton = Boolean(line.enteredUom?.isCarton);
+        const isCarton = line.enteredUom?.isCarton ??
+          isSavedCarton(uomCode, line.baseUom?.code, factor, line.packagingSnapshot);
         const sourceUnitDesc = { code: uomCode, basePerUnit: factor, areaMm2: roundArea ? '1' : null, isCarton, isBase };
         const approvedSourceQty = baseToUnitQty(
           approvedBase,
@@ -308,9 +309,7 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
   };
 
   const limitsFor = (row: LineRowState) => {
-    const unit = unitsFor(row).find((option) => option.code === row.uomCode);
-    const isCarton = Boolean(unit ? unit.isCarton : row.isCarton);
-    return maxEnteredQtyInGroup(row.allowance, row.factor, row.roundArea, isCarton);
+    return maxEnteredQtyInGroup(row.allowance, row.factor, row.roundArea, row.isCarton);
   };
 
   const handleUnitChange = (row: LineRowState, uomCode: string) => {
@@ -319,7 +318,7 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
     // The RR unit keeps its snapshot factor, matching the BE (a lot carton may differ from the product default).
     const factor = isSource ? row.sourceFactor : unit?.basePerUnit;
     if (!factor) return;
-    const isCarton = Boolean(unit ? unit.isCarton : isSource ? row.sourceIsCarton : false);
+    const isCarton = isSource ? row.sourceIsCarton : Boolean(unit?.isCarton);
     const roundArea = isSource ? row.sourceRoundArea : Boolean(row.wholeBaseUnits !== false && unit?.areaMm2 != null && uomCode !== row.baseUomCode);
     const { exact, packaged } = maxEnteredQty(row.remainingQtyBase, factor, roundArea, isCarton);
     const enteredQty = (isCarton ? packaged : exact).replace(/^0$/, '');
@@ -331,7 +330,6 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
 
   const quantityFor = (row: LineRowState) => normalizePurchaseQuantity(row.enteredQty, {
     ...row,
-    isCarton: unitsFor(row).find((unit) => unit.code === row.uomCode)?.isCarton ?? row.isCarton,
     isBase: row.uomCode === row.baseUomCode,
     wholeBaseUnits: row.wholeBaseUnits !== false,
   });
@@ -350,9 +348,8 @@ const PurchaseOrderSession: React.FC<CreatePurchaseOrderModalProps> = ({
     const showPrice = row.touchedPrice || submit;
     const normalized = quantityFor(row);
     const limit = limitsFor(row);
-    const isCarton = unitsFor(row).find((unit) => unit.code === row.uomCode)?.isCarton ?? row.isCarton;
     const aboveLimit = exceedsPurchaseBaseAllowance(
-      normalized.qtyBase, row.allowance.remaining, [], row.factor, isCarton,
+      normalized.qtyBase, row.allowance.remaining, [], row.factor, row.isCarton,
     );
     const quantityError = normalized.error ?? (aboveLimit ? quantityLimitText(limit, row.uomName) : undefined);
     const unitPriceError = validateUnitPrice(row.unitPurchasePrice);

@@ -1,6 +1,6 @@
 import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { exactOrZero } from "@shared/lib/exactDecimal";
-import { unitSelectOptions } from "@shared/lib/useUnitName";
+import { unitSelectOptions, useUnitName } from "@shared/lib/useUnitName";
 import { useState } from "react";
 import {
   AppstoreOutlined,
@@ -20,10 +20,8 @@ import type {
 import { ReplenishmentLotSelect } from "./ReplenishmentLotSelect";
 import {
   formatDecimalNumber,
-  normalizeQuantity,
+  draftQuantityBreakdown,
   normalizedDraftQuantity,
-  quantityBreakdown,
-  savedFactor,
 } from "./replenishmentUtils";
 import { useGetReplenishmentLotOptionsInfiniteQuery } from "../api/replenishmentsApi";
 import { ReplenishmentSourceSelectModal } from "./ReplenishmentSourceSelectModal";
@@ -148,6 +146,7 @@ export function QuantityConversionHint({
   requestId?: string;
   allowed: boolean;
 }) {
+  const unitName = useUnitName();
   const lots = useGetReplenishmentLotOptionsInfiniteQuery(
     {
       productId: line?.productId ?? "",
@@ -162,38 +161,15 @@ export function QuantityConversionHint({
         .find((item) => item.id === line.lotId)
     : undefined;
 
-  const unit = units?.find((u) => u.code === line?.enteredUnit);
-  if (!unit || !line?.enteredQty?.trim()) return null;
-
-  const saved = savedFactor(line);
-  const lotPerCarton =
-    saved && unit.isCarton
-      ? saved
-      : line?.lotId
-        ? (lot?.piecesPerCarton ?? null)
-        : undefined;
-  const effectiveFactor =
-    saved ??
-    (unit.isCarton && line?.lotId
-      ? lot?.piecesPerCarton
-        ? String(lot.piecesPerCarton)
-        : ""
-      : unit.basePerUnit);
-  if (!effectiveFactor) return null;
-
-  const isBase = baseUnit
-    ? unit.code === baseUnit
-    : !unit.isCarton &&
-      unit.areaMm2 == null &&
-      exactOrZero(unit.basePerUnit).eq(1);
-  const norm = normalizeQuantity(
-    line.enteredQty,
-    { ...unit, basePerUnit: effectiveFactor, isBase },
-    wholeBaseUnits,
-  );
+  if (!line?.enteredQty?.trim()) return null;
+  const current = lot?.piecesPerCarton != null && line.selectedLotPiecesPerCarton === undefined
+    ? { ...line, selectedLotPiecesPerCarton: String(lot.piecesPerCarton) }
+    : line;
+  const product = { baseUnit, units, wholeBaseUnits };
+  const norm = normalizedDraftQuantity(current, product);
   if (norm.error || !exactOrZero(norm.qtyBase).gt(0)) return null;
 
-  const breakdown = quantityBreakdown(norm.qtyBase, units, lotPerCarton);
+  const breakdown = draftQuantityBreakdown(current, norm.qtyBase, product, unitName);
   if (!breakdown) return null;
 
   return (

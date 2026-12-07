@@ -1,4 +1,5 @@
-import { formatViQty } from '@shared/lib/unitQuantity';
+import { formatViQty, isSavedCarton } from '@shared/lib/unitQuantity';
+import type { UnitName } from '@shared/lib/useUnitName';
 import { exactOrZero } from '@shared/lib/exactDecimal';
 import {
   baseToUnitQty,
@@ -153,18 +154,18 @@ export function replenishmentDateInput(value: string): string {
  * A saved line keeps its stored factor until product, lot or unit changes (same rule as the BE),
  * so the form must not recompute it from the current catalogue.
  */
-export function savedFactor(line?: {
+function savedDraftConversion(line?: {
   productId?: string;
   enteredUnit?: string;
   lotId?: string;
   savedConversion?: SavedLineConversion;
-}): string | undefined {
+}): SavedLineConversion | undefined {
   const saved = line?.savedConversion;
   return saved &&
     saved.productId === line.productId &&
     saved.enteredUnit === line.enteredUnit &&
     (saved.lotId || '') === (line.lotId || '')
-    ? saved.factor
+    ? saved
     : undefined;
 }
 
@@ -209,27 +210,57 @@ export function roundsUpToWhole(line: { enteredUom?: { areaMm2?: string | null; 
 }
 
 
-export function normalizedDraftQuantity(
+export const savedFactor = (line?: Parameters<typeof savedDraftConversion>[0]) =>
+  savedDraftConversion(line)?.factor;
+
+type DraftQuantityProduct = Partial<Pick<ReplenishmentOptionProduct, 'units' | 'baseUnit' | 'wholeBaseUnits'>>;
+
+function draftQuantityUnit(
   line: DraftLine,
-  product?: ReplenishmentOptionProduct,
+  product?: DraftQuantityProduct,
 ) {
   const unit = product?.units?.find((item) => item.code === line.enteredUnit);
-  const storedFactor = savedFactor(line);
-  const isBase = product?.baseUnit ? line.enteredUnit === product.baseUnit : !unit;
-  const basePerUnit = storedFactor ??
-    (unit?.isCarton ? line.selectedLotPiecesPerCarton : undefined) ??
-    unit?.basePerUnit;
+  const saved = savedDraftConversion(line);
+  const baseUnit = saved?.baseUnit ?? product?.baseUnit;
+  const isCarton = saved
+    ? saved.isCarton ?? isSavedCarton(line.enteredUnit, baseUnit, saved.factor, saved.packagingSnapshot, unit?.isCarton)
+    : Boolean(unit?.isCarton);
+  const isBase = baseUnit ? line.enteredUnit === baseUnit : !unit && !isCarton;
+  const basePerUnit = saved?.factor ?? (isCarton ? line.selectedLotPiecesPerCarton : undefined) ?? unit?.basePerUnit;
+  return { ...unit, code: line.enteredUnit, baseUnit, basePerUnit, isBase, isCarton,
+    areaMm2: saved?.areaMm2 ?? unit?.areaMm2 };
+}
+
+export function normalizedDraftQuantity(
+  line: DraftLine,
+  product?: DraftQuantityProduct,
+) {
+  const unit = draftQuantityUnit(line, product);
+  const { isBase, basePerUnit } = unit;
   if (product && line.enteredUnit && !isBase && basePerUnit == null) {
     return { enteredQty: line.enteredQty, qtyBase: '0', error: 'Thiếu hệ số quy đổi.' };
   }
   return normalizeQuantity(
     line.enteredQty,
-    {
-      ...unit,
-      code: line.enteredUnit,
-      basePerUnit: basePerUnit ?? '1',
-      isBase,
-    },
+    { ...unit, basePerUnit: basePerUnit ?? '1' },
     product?.wholeBaseUnits,
   );
+}
+
+export function draftQuantityBreakdown(
+  line: DraftLine,
+  qtyBase: string,
+  product: DraftQuantityProduct | undefined,
+  unitName: UnitName,
+) {
+  const saved = savedDraftConversion(line);
+  const unit = draftQuantityUnit(line, product);
+  if (!saved) return quantityBreakdown(qtyBase, product?.units, line.lotId ? line.selectedLotPiecesPerCarton ?? null : undefined);
+  const cartonCode = unit.isCarton ? unit.code : saved.packagingSnapshot?.packageUnit;
+  const cartonSize = unit.isCarton ? saved.factor : saved.packagingSnapshot?.baseUnitsPerPackage;
+  const units = [
+    { code: unit.baseUnit, name: unitName(unit.baseUnit), isBase: true },
+    ...(cartonCode ? [{ code: cartonCode, name: unitName(cartonCode), isCarton: true }] : []),
+  ];
+  return quantityBreakdown(qtyBase, units, cartonCode ? cartonSize ?? null : null);
 }

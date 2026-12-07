@@ -125,6 +125,7 @@ export interface ReceivingContext {
     enteredUnit?: string;
     enteredUomCodeSnapshot?: string;
     baseUnitSnapshot?: string;
+    inactiveInspectionUom?: { code: string; isCarton: boolean };
     productSkuSnapshot?: string;
     productSpec?: ProductSpecInfo | null;
     note?: string | null;
@@ -154,12 +155,14 @@ export interface ReceivingContext {
     color?: string | null;
     description?: string | null;
     baseUnit: string;
+    baseUnitAvailable?: boolean;
     wholeBaseUnits?: boolean;
     lengthMm: string | null;
     widthMm: string | null;
     heightMm?: string | null;
   }>;
   cartonUnits?: string[];
+  inactiveCartonUnits?: string[];
   quantities: Array<{
     lineId: string;
     orderedQtyBase?: string | null;

@@ -18,6 +18,7 @@ import {
   packagingLabels,
   formatQty,
   inspectionRowKey,
+  inspectionUnitOptions,
   lineQuantities,
   lineUnit,
   looseUnitError,
@@ -90,12 +91,11 @@ export const InspectionLinesMobileCards: React.FC<InspectionLinesMobileCardsProp
 }) => {
   const unitName = useUnitName();
   // shortcut: one carton unit per catalogue (plan decision 6); name labels per line once a second carton unit exists.
-  const PACKAGING_LABELS = packagingLabelsFor(unitName(cartonUnitOf(context, "")) || "Bao bì");
+  const packagingName = unitName(cartonUnitOf(context, "")) || "Bao bì";
+  const PACKAGING_LABELS = packagingLabelsFor(packagingName);
   const PACKAGING_OPTIONS = packagingOptionsFor(PACKAGING_LABELS);
   const baseUnitOf = (poLineId: string) =>
     lineQuantities(context, { poLineId, lotId: "", enteredQty: "0" }).baseUnit;
-  const perCartonOf = (lotId: string) =>
-    context?.batches?.find((b) => b?.id === lotId)?.piecesPerCarton;
 
   if (lines.length === 0) {
     return (
@@ -136,13 +136,9 @@ export const InspectionLinesMobileCards: React.FC<InspectionLinesMobileCardsProp
         const q = lineQuantities(context, line);
         const unit = lineUnit(context, line);
         const baseUnit = baseUnitOf(line.poLineId);
-        const cartonUnit = cartonUnitOf(context, baseUnit);
         const unitErr = looseUnitError(context, line) ?? rowErr?.enteredUnit;
         const hasLot = Boolean(line.lotId);
-        const unitOptions = [
-          ...(cartonUnit && (!hasLot || parseExactDecimal(perCartonOf(line.lotId))?.gt(0)) ? [cartonUnit] : []),
-          baseUnit,
-        ].map((value) => ({ value, label: unitName(value) }));
+        const unitOptions = inspectionUnitOptions(context, line, unitName);
 
         const isAccept = line.ownershipDecision === "ACCEPT";
         const isCustody = line.ownershipDecision === "CUSTODY";
@@ -205,7 +201,7 @@ export const InspectionLinesMobileCards: React.FC<InspectionLinesMobileCardsProp
                   #{idx + 1}
                 </span>
                 {poComparisonText && (
-                  <span className="truncate text-(length:--font-size-sm) text-text-secondary tabular-nums">
+                  <span className="min-w-0 break-words text-(length:--font-size-sm) text-text-secondary tabular-nums">
                     Nhận/Đặt: <strong className="font-semibold text-text-main">{poComparisonText}</strong>
                   </span>
                 )}
@@ -321,7 +317,7 @@ export const InspectionLinesMobileCards: React.FC<InspectionLinesMobileCardsProp
                     >
                       <span className="truncate">
                         {batch
-                          ? `${batch.manufacturerLot} (${batch.piecesPerCarton}/thùng)`
+                          ? `${batch.manufacturerLot} (${batch.piecesPerCarton}/${packagingName.toLocaleLowerCase('vi')})`
                           : (line.lotId && line.lotLabelSnapshot) || "Chọn số lô..."}
                       </span>
                     </Button>
