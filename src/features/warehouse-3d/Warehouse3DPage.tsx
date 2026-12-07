@@ -1,13 +1,16 @@
-import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeftOutlined, CheckCircleOutlined, CloseOutlined, SaveOutlined, UndoOutlined } from '@ant-design/icons';
 import { Alert, Button, message as toast } from '@shared/ui';
 import { moveSlotGroup } from './slot-resize';
 import { useHasPermission } from '@shared/hooks';
-import { useWarehouseDetailQuery, type Location, type Warehouse } from '../warehouse-stock/api';
+import { useDeleteRackCellsMutation, useWarehouseDetailQuery, type Location, type Warehouse } from '../warehouse-stock/api';
+import { cellsToDelete, wholeRacks } from './rack-cells';
 import { useSaveWarehouseLayoutMutation } from './api';
 import { RackViewer } from './RackViewer';
+import { RackPanel } from './RackPanel';
+import { RackCellsDelete, SlotsDelete } from './RackCellsDelete';
+import { CreateRack } from './CreateRack';
 import { Scene } from './Scene';
 import { PlanCanvas } from './PlanCanvas';
 import { PalletPlacement } from './PalletPlacement';
@@ -23,7 +26,6 @@ import { LocationLinks } from './LocationLinks';
 import './warehouse3d.css';
 
 const round3 = (value: number) => Math.round(value * 1000) / 1000;
-const STEPS = ['Vẽ đường bao', 'Cửa và kích thước', 'Khu vực và ô', 'Kiểm tra và áp dụng'];
 
 function normalizeLayout(next: Layout): Layout {
   if (!next.points.length) return next;
@@ -55,7 +57,6 @@ function Editor({
   warehouse: Warehouse & { locations: Location[]; layout3d?: Layout; layout3dApplied?: Layout; layout3dAppliedAt?: string };
   refreshWarehouse: () => Promise<unknown>;
 }) {
-  const {name: packagingName} = usePackagingUnit();
 
   const navigate = useNavigate();
   const editable = useHasPermission('warehouse_location:update');
@@ -72,7 +73,16 @@ function Editor({
   const requestedView = params.get('view');
   const [rackLocationId,setRackLocationId] = useState<string>();
   const rackLocation=warehouse.locations.find(row=>row.id===rackLocationId);
-  const [mode, setMode] = useState<DesignMode>(requestedView === '3d' || requestedView === 'split' ? requestedView : '2d');
+  /** True once a single cell (tier × bay) is chosen in 3D or from the tier list; a 2D column only selects the rack. */
+  const [rackCell,setRackCell] = useState(false);
+  /** Every rack cell picked in 3D; Ctrl/Shift + click adds or removes one. The Delete key removes them with the cells above. */
+  const [rackCellIds,setRackCellIds] = useState<string[]>([]);
+  const canDeleteCells = useHasPermission('warehouse_location:update');
+  const [deleteCells, deleting] = useDeleteRackCellsMutation();
+  const hasRacks = warehouse.locations.some(location=>location.rack);
+  // Racks are picked by tier in 3D, so a warehouse with racks opens there unless a view was asked for.
+  const [mode, setMode] = useState<DesignMode>(requestedView === '3d' || requestedView === 'split' || requestedView === '2d' ? requestedView
+    : hasRacks && warehouse.layout3d ? '3d' : '2d');
   const [showWalls, setShowWalls] = useState(!warehouse.locations.some(location=>location.rack));
   const [canvasTool, setCanvasTool] = useState<'select' | 'edit' | 'pan'>('select');
   /** Every selected slot; one entry for a normal selection, several after Shift/Ctrl + click or a selection box. */
@@ -136,6 +146,8 @@ function Editor({
   };
 
   const clearSelection = () => {
+    setRackLocationId(undefined);
+    setRackCellIds([]);
     setFloorSelected(false);
     setSelectedZone('');
     setSelectedSlot('new');
@@ -196,9 +208,22 @@ function Editor({
     }
     return true;
   };
-  const selectSlot = (zoneId: string, slotId = 'new', locationId?:string) => {
+  const selectSlot = (zoneId: string, slotId = 'new', locationId?:string, additive = false) => {
     const linkedId=layout.zones?.find(zone=>zone.id===zoneId)?.slots.find(slot=>slot.id===slotId)?.locationId;
+    if (locationId && additive && rackCell) {
+      // Ctrl/Shift + click toggles one cell in the selection; the last one added is the cell shown in the panel.
+      const next = rackCellIds.includes(locationId) ? rackCellIds.filter(id => id !== locationId) : [...rackCellIds, locationId];
+      if (next.length) { setRackCellIds(next); setRackLocationId(next.at(-1)); setSelectedSlots(baysOf(next)); return; }
+    }
+    if (!locationId && additive && !rackCell && slotId !== 'new') {
+      // Ctrl/Shift + click on a floor cell in 3D toggles it, as in the 2D plan.
+      const base = selectedSlots.length ? selectedSlots : selectedSlot !== 'new' ? [selectedSlot] : [];
+      const next = base.includes(slotId) ? base.filter(id => id !== slotId) : [...base, slotId];
+      if (next.length) { selectSlots(next); return; }
+    }
+    setRackCellIds(locationId ? [locationId] : []);
     setRackLocationId(locationId??linkedId);
+    setRackCell(!!locationId);
     setFloorSelected(false);
     setSelectedZone(zoneId);
     setSelectedSlot(slotId);
@@ -206,6 +231,14 @@ function Editor({
     setSelectedPallet(undefined);
     setEdge(-1);
     stopDrawing();
+  };
+  /** The drawing cells (bays) that carry the given rack cells: what moves when the selection is dragged. */
+  const baysOf = (cellIds: string[]) => {
+    const cells = warehouse.locations.filter(row => row.rack && cellIds.includes(row.id));
+    return (layout.zones ?? []).flatMap(zone => zone.slots).filter(slot => {
+      const anchor = warehouse.locations.find(row => row.id === slot.locationId)?.rack;
+      return anchor && cells.some(cell => cell.rack!.code === anchor.code && cell.rack!.bay === anchor.bay);
+    }).map(slot => slot.id);
   };
   /** Several slots at once; the last one is the slot shown in the details. */
   const selectSlots = (ids: string[], from: Layout = layout) => {
@@ -278,14 +311,91 @@ function Editor({
     }
     return editZones({ ...layout, zones: layout.zones?.map(item => (item.id === zone.id ? { ...item, x: fix(item.x + dx), y: fix(item.y + dy) } : item)) });
   };
+  // Delete key: remove the selected rack cells and every cell above them in the same bay. A cell with stock keeps them all.
+  const removeCells = async () => {
+    if (!canDeleteCells || deleting.isLoading || !rackCell || !rackCellIds.length) return false;
+    const { cells, full } = cellsToDelete(warehouse.locations, rackCellIds);
+    if (full.length) {
+      toast.error(`Không xóa được: ô ${full.map(cell => cell.code).join(', ')} đang có hàng. Xóa một ô sẽ xóa cả các ô phía trên cùng khoang.`);
+      return true;
+    }
+    try {
+      await deleteCells({ warehouseId: warehouse.id, locationIds: rackCellIds, idempotencyKey: crypto.randomUUID() }).unwrap();
+    } catch {
+      // The shared error handler already shows the server's reason.
+      return true;
+    }
+    const gone = new Set(cells.map(cell => cell.id));
+    const unlink = (from: Layout): Layout => ({ ...from, zones: from.zones?.map(zone => ({ ...zone, slots: zone.slots.map(slot => {
+      if (!slot.locationId || !gone.has(slot.locationId)) return slot;
+      const copy = { ...slot }; delete copy.locationId; return copy;
+    }) })) });
+    // The server unlinked the same slots in the draft and the applied design; keep local edits and the save stamp in step.
+    setLayout(current => unlink(current));
+    setApplied(current => current ? JSON.stringify(unlink(JSON.parse(current) as Layout)) : current);
+    const fresh = await refreshWarehouse() as { data?: { updatedAt?: string } };
+    if (fresh.data?.updatedAt) setStamp(fresh.data.updatedAt);
+    clearSelection();
+    toast.success(`Đã xóa ${cells.length} ô: ${cells.map(cell => cell.code).join(', ')}.`);
+    return true;
+  };
+  // Delete key on cells of the drawing (2D or 3D): they leave the draft. A cell linked to a rack deletes the whole rack
+  // (every bay and tier of that rack code, on the server) and all its drawing cells; one cell with stock keeps the whole selection.
+  const removeSlots = async (chosen?: string[], zoneId?: string) => {
+    if (!editable || isLoading || deleting.isLoading || !closed) return false;
+    const ids = new Set(chosen ?? (selectedSlots.length ? selectedSlots : selectedSlot !== 'new' ? [selectedSlot] : []));
+    const picked = (layout.zones ?? []).flatMap(zone => zone.slots.filter(slot => ids.has(slot.id)));
+    if (!picked.length && !zoneId) return false;
+    const anchors = picked.map(slot => warehouse.locations.find(row => row.id === slot.locationId)).filter((row): row is Location => !!row?.rack);
+    const { codes, cells, full, starts } = wholeRacks(warehouse.locations, anchors.map(row => row.id));
+    const rackIds = new Set(cells.map(cell => cell.id));
+    for (const zone of layout.zones ?? []) for (const slot of zone.slots) if (slot.locationId && rackIds.has(slot.locationId)) ids.add(slot.id);
+    if (full.length) {
+      toast.error(`Không xóa được kệ ${codes.join(', ')}: ô ${full.map(cell => cell.code).join(', ')} đang có hàng.`);
+      return true;
+    }
+    if (anchors.length) {
+      if (!canDeleteCells) { toast.error('Bạn không có quyền xóa ô kệ.'); return true; }
+      try {
+        await deleteCells({ warehouseId: warehouse.id, locationIds: starts.map(row => row.id), idempotencyKey: crypto.randomUUID() }).unwrap();
+      } catch {
+        return true;
+      }
+      const fresh = await refreshWarehouse() as { data?: { updatedAt?: string } };
+      if (fresh.data?.updatedAt) setStamp(fresh.data.updatedAt);
+      const gone = new Set(cells.map(cell => cell.id));
+      setApplied(current => current ? JSON.stringify({ ...JSON.parse(current) as Layout, zones: (JSON.parse(current) as Layout).zones?.map(zone => ({ ...zone,
+        slots: zone.slots.map(slot => { if (!slot.locationId || !gone.has(slot.locationId)) return slot; const copy = { ...slot }; delete copy.locationId; return copy; }) })) }) : current);
+    }
+    editZones({ ...layout, zones: layout.zones?.filter(zone => zone.id !== zoneId).map(zone => ({ ...zone, slots: zone.slots.filter(slot => !ids.has(slot.id)) })) });
+    clearSelection();
+    toast.success(`Đã xóa ${ids.size} ô khỏi bản vẽ${codes.length ? ` và kệ ${codes.join(', ')} (${cells.length} ô kệ)` : ''}. Bấm Lưu bản nháp để lưu bản vẽ.`);
+    return true;
+  };
+  // After "Tạo kệ" the server renamed the locations and their slots (draft and applied); mirror it and take the new save stamp.
+  const afterRackCreated = async (codes: Map<string, string>) => {
+    const rename = (from: Layout): Layout => ({ ...from, zones: from.zones?.map(zone => ({ ...zone, slots: zone.slots.map(slot =>
+      slot.locationId && codes.has(slot.locationId) ? { ...slot, name: codes.get(slot.locationId)! } : slot) })) });
+    setLayout(current => rename(current));
+    setApplied(current => current ? JSON.stringify(rename(JSON.parse(current) as Layout)) : current);
+    const fresh = await refreshWarehouse() as { data?: { updatedAt?: string } };
+    if (fresh.data?.updatedAt) setStamp(fresh.data.updatedAt);
+  };
+  const removeSlotsRef = useRef(removeSlots);
+  const removeCellsRef = useRef(removeCells);
   const nudgeRef = useRef(nudge);
   const duplicateRef = useRef(duplicateSelected);
-  useEffect(() => { nudgeRef.current = nudge; duplicateRef.current = duplicateSelected; });
+  useEffect(() => { nudgeRef.current = nudge; duplicateRef.current = duplicateSelected; removeCellsRef.current = removeCells; removeSlotsRef.current = removeSlots; });
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const direction = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[event.key];
       const target = event.target as HTMLElement | null;
       const typing = !!target?.closest('input, select, textarea, [contenteditable="true"], [role="combobox"], [role="listbox"]');
+      if (event.key === 'Delete' && !typing && !event.repeat) {
+        event.preventDefault();
+        void removeCellsRef.current().then(done => { if (!done) void removeSlotsRef.current(); });
+        return;
+      }
       if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.code === 'KeyD' && !typing) {
         event.preventDefault();
         duplicateRef.current();
@@ -311,7 +421,6 @@ function Editor({
     setMessage('');
     setError('');
   };
-  const step = !closed ? 0 : problem ? 1 : mode === '3d' ? 3 : layout.zones?.length ? 2 : 1;
 
   // Tools. Each one ends any other drawing mode first so only one thing follows the pointer.
   // Chọn only picks things (dragging moves the view); Chỉnh sửa also drags, moves and resizes them.
@@ -424,7 +533,9 @@ function Editor({
     setPlacingDoor(false);
   };
 
+  const saveError = useRef('');
   const persist = async (next: Layout, apply = false, createLocationForSlots?: string[]) => {
+    saveError.current = '';
     try {
       const result = await save({ id: warehouse.id, layout: next, expectedUpdatedAt: stamp, ...(apply && { apply: true }), ...(createLocationForSlots && { createLocationForSlots }) }).unwrap();
       setStamp(result.data.updatedAt);
@@ -447,12 +558,21 @@ function Editor({
       if (synced.length || created.length) void refreshWarehouse();
       return { layout: stored, created };
     } catch (cause) {
-      setError((cause as { data?: { message?: string } })?.data?.message ?? 'Không lưu được thiết kế. Dữ liệu đang vẽ vẫn được giữ lại.');
+      saveError.current = (cause as { data?: { message?: string } })?.data?.message ?? 'Không lưu được thiết kế. Dữ liệu đang vẽ vẫn được giữ lại.';
+      setError(saveError.current);
       return null;
     }
   };
   const submit = (apply = false) => {
     if (apply ? canApply : canSave) void persist(layout, apply);
+  };
+  // "Tạo kệ" on cells with no location yet: save the draft and create their locations first (same as "Tạo vị trí mới và gán").
+  const prepareRack = async (slotIds: string[]): Promise<Layout | string> => {
+    if (!validateZones(layout)) return 'Bản vẽ đang có lỗi nên chưa lưu được. Sửa lỗi khu vực hoặc ô rồi thử lại.';
+    const saved = await persist(normalizeLayout(layout), false, slotIds);
+    if (!saved) return saveError.current || 'Không lưu được bản nháp.';
+    setLayout(saved.layout);
+    return saved.layout;
   };
   const createLocation = async (next: Layout, slotId: string) => {
     if (!canCreateLocation || !editable || isLoading || !validateZones(next)) return;
@@ -500,8 +620,10 @@ function Editor({
           : drawingSlot ? `Kéo bên trong ${activeZone?.name ?? 'khu vực'} để vẽ ô thuộc khu vực này.`
             : drawn || drawnSlot ? 'Kiểm tra thông tin ở cột Chi tiết rồi bấm Thêm để xác nhận.'
               : canvasTool === 'pan' ? 'Kéo để di chuyển khung nhìn. Dùng Chọn hoặc Chỉnh sửa để quay lại bản vẽ.'
-                : canvasTool === 'edit' ? 'Chỉnh sửa: kéo khu vực, ô, pallet, đỉnh hoặc tường để di chuyển; kéo ô vuông nhỏ ở mép ô để đổi kích thước; phím mũi tên dịch mục đang chọn.'
-                  : 'Chọn: bấm khu vực, ô kệ hoặc tường để xem chi tiết; kéo để di chuyển khung nhìn. Phím mũi tên dịch mục đang chọn; dùng Chỉnh sửa để kéo, đổi kích thước.';
+                : canvasTool === 'edit' ? 'Kéo để di chuyển. Kéo mép ô để đổi kích thước.'
+                  : rackLocation?.rack ? 'Bấm ô khác trên sơ đồ để đổi lựa chọn.'
+                  : mode === '3d' ? 'Bấm vào một ô kệ để chọn kệ, tầng và ô.'
+                    : 'Chọn kệ, khu vực hoặc tường trên sơ đồ.';
   const saveState = !editable ? 'Chỉ xem' : isLoading ? 'Đang lưu…' : dirty ? (problem ? 'Chưa lưu được' : 'Có thay đổi chưa lưu')
     : warehouse.layout3d || message ? 'Đã lưu' : 'Chưa có thiết kế';
   const applyHint = !closed || problem ? problem ?? undefined
@@ -540,6 +662,7 @@ function Editor({
       selectedSlots={selectedSlots}
       onSlotsSelect={ids => selectSlots(ids)}
       onSlotsMove={moveSlots}
+      groupMovable={editable && !isLoading && closed}
       onZoneSelect={selectSlot}
       onZoneMove={(id, x, y) => editZones({ ...layout, zones: layout.zones?.map((zone) => (zone.id === id ? { ...zone, x, y } : zone)) })}
       layout={layout}
@@ -571,7 +694,9 @@ function Editor({
     />
   );
   const renderScene = () => (
-    <Scene locations={warehouse.locations} layout={layout} showWalls={showWalls} selectedEdge={edge} editable={editable && !isLoading}
+    <Scene locations={warehouse.locations} layout={layout} showWalls={showWalls} selectedEdge={edge} editable={editable && !isLoading} selectedLocationId={rackLocationId} selectedLocationIds={rackCell ? rackCellIds : undefined}
+      selectedSlotIds={closed ? selectedSlots : undefined}
+      onSlotsDrag={delta => { if (editable && !isLoading && closed) moveSlots(moveSlotGroup(layout.zones ?? [], new Set(selectedSlots), delta)); }}
       selected={selectedPallet} onSelect={selectPallet} onSelectSlot={selectSlot} onMove={movePallet} />
   );
 
@@ -587,33 +712,29 @@ function Editor({
             <h1>{warehouse.name}</h1>
           </div>
         </div>
-        <ol className="design-steps" aria-label="Các bước thiết kế">
-          {STEPS.map((label, index) => (
-            <li key={label} aria-current={index === step ? 'step' : undefined} className={index < step ? 'complete' : ''}>
-              <strong>{index < step ? <CheckCircleOutlined aria-label="Đã xong" /> : index + 1}</strong>
-              <span>{label}</span>
-            </li>
-          ))}
-        </ol>
         <div className="design-topbar-actions">
           {warehouse.locations.some(row=>row.rack) && <Button onClick={()=>navigate('/warehouses/'+warehouse.id+'/design?view=rack')}>Xem kệ và pallet</Button>}
-          <span className="design-save-state" role="status">{saveState}{closed ? ` · ${area(layout.points).toFixed(2)} m²` : ''}</span>
+          <span className="design-save-state" role="status">{saveState}</span>
           {editable && <Button variant="outline" leftIcon={<UndoOutlined aria-hidden />} disabled={!history.length || isLoading} onClick={undo}>Hoàn tác</Button>}
           {editable && <Button className="warehouse3d-save" leftIcon={<SaveOutlined aria-hidden />} loading={isLoading} disabled={!canSave} onClick={() => void submit()}>Lưu bản nháp</Button>}
           {editable && <Button variant="outline" leftIcon={<CheckCircleOutlined aria-hidden />} disabled={!canApply} title={applyHint} onClick={() => void submit(true)}>Áp dụng thiết kế</Button>}
         </div>
       </header>
 
-      <div className="design-body">
-        <DesignTools mode={mode} onMode={setMode} can3d={closed && !problem} showWalls={showWalls} onToggleWalls={() => setShowWalls(!showWalls)}
+      <div className={editable ? 'design-body' : 'design-body design-body-view'}>
+        {editable && <DesignTools mode={mode} onMode={setMode} can3d={closed && !problem} showWalls={showWalls} onToggleWalls={() => setShowWalls(!showWalls)}
           active={activeTool} closed={closed} editable={editable && !isLoading} hasZone={!!activeZone}
           onSelect={chooseSelectTool} onEdit={chooseEditTool} onPan={choosePanTool} onRectangle={rectangle} onRedraw={redraw} onDoor={startDoor}
           onDrawZone={startZone} onTypeZone={typeZone} onDrawSlot={() => activeZone && startSlot(activeZone.id)}
-          zones={layout.zones ?? []} layer={activeZone?.id ?? ''} onLayer={zoneId => (zoneId ? selectSlot(zoneId) : clearSelection())} />
+          zones={layout.zones ?? []} layer={activeZone?.id ?? ''} onLayer={zoneId => (zoneId ? selectSlot(zoneId) : clearSelection())} />}
 
         <section className="design-canvas" aria-label="Sơ đồ kho">
           <div className="design-hint" role="status">
             <span>{hint}</span>
+            {!editable && closed && !problem && <div className="design-view-switch" role="group" aria-label="Chế độ xem">
+              {([['2d', 'Mặt bằng 2D'], ['3d', 'Mô hình 3D']] as const).map(([value, label]) =>
+                <Button key={value} size="sm" variant={mode === value ? 'primary' : 'outline'} aria-pressed={mode === value} onClick={() => setMode(value)}>{label}</Button>)}
+            </div>}
             {(drawingZone || drawingSlot || placingDoor || drawn || drawnSlot) && <Button size="sm" variant="ghost" leftIcon={<CloseOutlined aria-hidden />} onClick={stopDrawing}>Hủy thao tác</Button>}
           </div>
           {target && (
@@ -629,8 +750,7 @@ function Editor({
           )}
           {error && <Alert type="error" className="design-banner" message={error} closable onClose={() => setError('')} />}
           {message && <Alert type="success" className="design-banner" message={message} closable onClose={() => setMessage('')} />}
-          {!editable && <Alert type="info" className="design-banner" message="Bạn đang xem thiết kế. Cần quyền cập nhật kho để chỉnh sửa." />}
-          {closed && !!layout.zones?.length && <PlanLegend />}
+          {closed && mode !== '3d' && !!layout.zones?.length && <PlanLegend />}
           <div className={`design-stage design-stage-${mode === '3d' && !closed ? '2d' : mode}`}>
             {mode === '3d' && closed ? renderScene()
               : mode === 'split' && closed ? <><div className="design-pane">{renderPlanCanvas()}</div><div className="design-pane">{renderScene()}</div></>
@@ -640,34 +760,34 @@ function Editor({
 
         <aside className="design-inspector" aria-label="Chi tiết thiết kế">
           <div className="design-inspector-head">
-            <div><span className="design-eyebrow">Chi tiết</span><h2>{inspectorTitle}</h2></div>
+            {!rackLocation?.rack && <h2>{inspectorTitle}</h2>}
             {backToOverview && <Button size="sm" variant="ghost" onClick={() => { clearSelection(); setEdge(-1); stopDrawing(); }}>Tổng quan</Button>}
           </div>
-          <dl className="design-stats">
+          {!backToOverview && !rackLocation?.rack && <dl className="design-stats">
             <div><dt>Diện tích</dt><dd>{closed ? `${area(layout.points).toFixed(2)} m²` : '—'}</dd></div>
             <div><dt>Tường cao</dt><dd>{layout.height} m</dd></div>
             <div><dt>Khu / ô</dt><dd>{layout.zones?.length ?? 0} / {slots.length}</dd></div>
             <div><dt>Vị trí gán ô</dt><dd>{byLocation.size} / {warehouse.locations.length}</dd></div>
-          </dl>
+          </dl>}
 
           <div className="design-inspector-body">
-            {rackLocation?.rack && <section><h3>{rackLocation.code}</h3>
-              <label>Tầng kệ<select value={rackLocation.id} onChange={e=>setRackLocationId(e.target.value)}>
-                {warehouse.locations.filter(row=>row.rack?.code===rackLocation.rack?.code && row.rack?.bay===rackLocation.rack?.bay)
-                  .sort((a,b)=>a.rack!.level-b.rack!.level).map(row=><option key={row.id} value={row.id}>Tầng {row.rack!.level} · {row.code}</option>)}
-              </select></label>
-              <p>Kệ {rackLocation.rack.code} · Tầng {rackLocation.rack.level} · Ô {rackLocation.rack.bay}</p>
-              <p>{rackLocation.usableLengthMm} × {rackLocation.usableWidthMm} × {rackLocation.rack.heightMm} mm</p>
-              <p>{rackLocation.contents ? `Lô ${rackLocation.contents.lot} · ${rackLocation.contents.cartons} ${packagingName.toLocaleLowerCase('vi')} nguyên` : 'Ô trống'}</p>
-            </section>}
+            {rackLocation?.rack && <RackPanel warehouse={warehouse} location={rackLocation} cellSelected={rackCell}
+              onSelect={id => { setRackLocationId(id); setRackCell(true); setRackCellIds([id]); }} />}
+            {!rackCell && canDeleteCells && editable && closed && <div className="rack-create">
+              <CreateRack warehouse={warehouse} layout={layout} disabled={isLoading} onCreated={codes => void afterRackCreated(codes)}
+                prepare={canCreateLocation ? prepareRack : undefined}
+                slotIds={selectedSlots.length ? selectedSlots : selectedSlot !== 'new' ? [selectedSlot] : []} />
+            </div>}
+            {rackCell && canDeleteCells && rackCellIds.length > 0 && <RackCellsDelete warehouse={warehouse} ids={rackCellIds} busy={deleting.isLoading} onDelete={() => void removeCells()} />}
             {selectedSlots.length > 1 && (
               <section className="design-multi" aria-label="Các ô đang chọn">
                 <p><strong>Đã chọn {selectedSlots.length} ô:</strong> {slots.filter(slot => selectedSlots.includes(slot.id)).map(slot => slot.name).join(', ')}</p>
+                {editable && !rackCell && <SlotsDelete layout={layout} locations={warehouse.locations} ids={selectedSlots} busy={deleting.isLoading || isLoading} onDelete={() => void removeSlots()} />}
                 <div className="warehouse3d-actions">
                   {editable && <Button size="sm" onClick={duplicateSelected} disabled={isLoading}>Nhân bản {selectedSlots.length} ô</Button>}
                   <Button size="sm" variant="outline" onClick={() => selectSlot(selectedZone, selectedSlot)}>Chỉ giữ {currentSlot?.name ?? 'ô cuối'}</Button>
                 </div>
-                <p className="design-note">Ở công cụ Chỉnh sửa, kéo một ô trong nhóm hoặc dùng phím mũi tên để dịch cả nhóm. Ctrl+Shift+D nhân bản các ô đang chọn.</p>
+                <p className="design-note">Kéo một ô đã chọn hoặc dùng phím mũi tên (Shift: 1 m, Alt: 1 cm) để dịch cả nhóm. Ctrl+Shift+D nhân bản các ô đang chọn.</p>
               </section>
             )}
             {!closed ? (
@@ -684,12 +804,16 @@ function Editor({
                 <Button variant="outline" onClick={() => setSelectedPallet(undefined)}>Về ô {palletInFocus.slot.name}</Button>
               </>
             ) : activeZone ? (
+              <details className="design-disclosure" key={rackLocation?.rack?.code ?? activeZone.id} open={!rackLocation?.rack}>
+                <summary>Chỉnh khu vực và ô</summary>
               <ZoneDetails layout={layout} zone={activeZone} locations={warehouse.locations} editable={editable && !isLoading}
                 selectedSlot={selectedSlot} onSelectSlot={setSelectedSlot} onChange={editZones}
+                onDeleteSlots={(ids, zoneId) => void removeSlots(ids, zoneId)}
                 onClose={clearSelection} onDeleted={clearSelection}
                 onCreateLocation={canCreateLocation && editable ? (next, slotId) => void createLocation(next, slotId) : undefined}
                 drawnSlot={drawnSlot} onConsumeSlot={() => { setDrawnSlot(null); setDrawingSlot(''); }}
                 presetLocationId={target && !targetLinked && target.isActive ? target.id : undefined} />
+              </details>
             ) : placingDoor || hasSelectedEdge ? (
               <>
                 {hasSelectedEdge && currentEdgeLength !== null && (
@@ -704,7 +828,7 @@ function Editor({
                 onEdge={selectEdge} onZone={zoneId => selectSlot(zoneId)} onDeleteDoor={index => commit({ ...layout, doors: layout.doors.filter((_, i) => i !== index) })} />
             )}
 
-            {closed && (
+            {closed && !rackLocation?.rack && (
               <LocationLinks locations={warehouse.locations} zones={layout.zones ?? []} byLocation={byLocation} unlinked={slots.filter(slot => !slot.locationId)}
                 current={currentSlot} target={targetLocation} canAssign={editable && !isLoading} busy={isLoading} open={!!targetLocation}
                 onSlot={slot => selectSlot(slot.zoneId, slot.id)}
@@ -713,7 +837,7 @@ function Editor({
             )}
 
             {(!!spatialIssues.length || !!warnings.length) && (
-              <details className="design-disclosure" open>
+              <details className="design-disclosure" open={!rackLocation?.rack}>
                 <summary>Kiểm tra thiết kế ({spatialIssues.length + warnings.length})</summary>
                 {!!spatialIssues.length && <Alert type="warning" message={'Lưu bản nháp được, chưa thể áp dụng: ' + spatialIssues.join(' ')} />}
                 {!!warnings.length && <Alert type="warning" message="Cảnh báo chiều cao, vẫn có thể lưu và áp dụng"

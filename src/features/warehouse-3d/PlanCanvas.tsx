@@ -81,6 +81,7 @@ export function PlanCanvas({
   selectedSlots = [],
   onSlotsSelect,
   onSlotsMove,
+  groupMovable = false,
   drawingSlot = '',
   onSlotRectangle,
   pendingZone,
@@ -124,6 +125,8 @@ export function PlanCanvas({
   onSlotsSelect?: (ids: string[]) => void;
   /** New local positions of a group of slots dragged together. */
   onSlotsMove?: (positions: Map<string, Point>) => void;
+  /** 07/12/2026: with the select tool too, dragging a cell of a multiple selection moves every selected cell. */
+  groupMovable?: boolean;
   onZoneMove?: (id: string, x: number, y: number) => void;
   selectedZone?: string;
   drawingSlot?: string;
@@ -448,7 +451,10 @@ export function PlanCanvas({
           const floor = !!targetEl.closest('[data-floor]');
           // Shift + press starts a selection box (a click without moving toggles the slot under the pointer).
           const box = event.button === 0 && event.shiftKey && closed && tool !== 'pan' && !drawingZone && !drawingSlot && !placingDoor && !handle && !zoneHandle;
-          const pan = !box && (
+          // A drag that starts on a cell of a multiple selection moves the whole group, in the select tool as well.
+          const group = !box && event.button === 0 && !event.ctrlKey && !event.metaKey && tool !== 'pan' && (editable || groupMovable) && closed &&
+            !!slot && !handle && !pallet && multi && selectedSlots.includes(slot) && !placingDoor && !drawingZone && !drawingSlot;
+          const pan = !box && !group && (
             (tool === 'pan' && !placingDoor && !drawingZone && !drawingSlot) ||
             (closed && index < 0 && wall < 0 && !zone && !slot && !pallet && !drawingZone && !drawingSlot && !placingDoor) ||
             event.button === 1 ||
@@ -475,7 +481,7 @@ export function PlanCanvas({
             pan,
             box,
             toggle: event.button === 0 && (event.ctrlKey || event.metaKey) && tool !== 'pan',
-            group: !box && !pan && !!slot && !handle && multi && selectedSlots.includes(slot),
+            group,
           };
           if (!pan && drawOutline && layout.points.length === 0) {
             setDragDrawStart({ x: roundCoord(start.x), y: roundCoord(extentY - start.y) });

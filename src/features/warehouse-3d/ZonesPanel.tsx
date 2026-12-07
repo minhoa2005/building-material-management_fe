@@ -32,9 +32,10 @@ export function NewZoneForm({layout,drawn,onSave,onCancel,onChange}:{layout:Layo
     onAddFunction={fn=>onChange({...layout,functions:[...(layout.functions??[]),fn]})}/>;
 }
 
-type ZoneDetailsProps={layout:Layout;zone:Zone;locations:LocationChoice[];editable:boolean;selectedSlot:string;onSelectSlot:(id:string)=>void;onChange:(layout:Layout)=>boolean;onClose:()=>void;onDeleted:()=>void;onCreateLocation?:(layout:Layout,slotId:string)=>void;drawnSlot:DrawnSlot|null;onConsumeSlot:()=>void;presetLocationId?:string};
+/** onDeleteSlots: removes slots and the rack bays linked to them (stock-checked); used by the zone and slot delete buttons. */
+type ZoneDetailsProps={onDeleteSlots?:(slotIds:string[],zoneId?:string)=>void;layout:Layout;zone:Zone;locations:LocationChoice[];editable:boolean;selectedSlot:string;onSelectSlot:(id:string)=>void;onChange:(layout:Layout)=>boolean;onClose:()=>void;onDeleted:()=>void;onCreateLocation?:(layout:Layout,slotId:string)=>void;drawnSlot:DrawnSlot|null;onConsumeSlot:()=>void;presetLocationId?:string};
 /** Inspector body for one zone: its properties, its slots and the selected slot's pallets. */
-export function ZoneDetails({layout,zone,locations,editable,selectedSlot,onSelectSlot,onChange,onClose,onDeleted,onCreateLocation,drawnSlot,onConsumeSlot,presetLocationId}:ZoneDetailsProps){
+export function ZoneDetails({onDeleteSlots,layout,zone,locations,editable,selectedSlot,onSelectSlot,onChange,onClose,onDeleted,onCreateLocation,drawnSlot,onConsumeSlot,presetLocationId}:ZoneDetailsProps){
   const withZone=(next:Zone)=>({...layout,zones:layout.zones?.map(item=>item.id===next.id?next:item)});
   const slotView=!!drawnSlot&&drawnSlot.zoneId===zone.id||zone.slots.some(slot=>slot.id===selectedSlot);
   return <>
@@ -44,9 +45,9 @@ export function ZoneDetails({layout,zone,locations,editable,selectedSlot,onSelec
         onFunction={functionId=>onChange(withZone({...zone,functionId}))}
         onAddFunction={fn=>onChange({...withZone({...zone,functionId:fn.id}),functions:[...(layout.functions??[]),fn]})}/>
       <p className="design-note">Giới hạn chiều cao hiệu lực: <strong>{zone.maxHeight??layout.maxStackHeight??layout.height} m</strong></p>
-      {editable&&<Button variant="danger-outline" leftIcon={<DeleteOutlined aria-hidden/>} onClick={()=>{if(window.confirm(`Xóa khu vực ${zone.name} và ${zone.slots.length} ô trong bản thiết kế?`)){if(onChange({...layout,zones:layout.zones?.filter(z=>z.id!==zone.id)}))onDeleted();}}}>Xóa khu vực</Button>}
+      {editable&&<Button variant="danger-outline" leftIcon={<DeleteOutlined aria-hidden/>} onClick={()=>{if(!window.confirm(`Xóa khu vực ${zone.name} và ${zone.slots.length} ô trong bản thiết kế? Các kệ gắn với ô bị xóa toàn bộ.`))return;if(onDeleteSlots){onDeleteSlots(zone.slots.map(slot=>slot.id),zone.id);return;}if(onChange({...layout,zones:layout.zones?.filter(z=>z.id!==zone.id)}))onDeleted();}}>Xóa khu vực</Button>}
     </details>
-    <SlotsEditor taken={takenSlotNames(layout,locations.map(location=>location.code))} presetLocationId={presetLocationId} selected={selectedSlot} setSelected={onSelectSlot} warehouseLimit={layout.maxStackHeight??layout.height} key={zone.id} zone={zone} locations={locations} editable={editable} drawn={drawnSlot?.zoneId===zone.id?drawnSlot.rect:null} onConsume={onConsumeSlot} onSave={value=>onChange(withZone(value))}
+    <SlotsEditor onDeleteSlot={onDeleteSlots&&(id=>onDeleteSlots([id]))} taken={takenSlotNames(layout,locations.map(location=>location.code))} presetLocationId={presetLocationId} selected={selectedSlot} setSelected={onSelectSlot} warehouseLimit={layout.maxStackHeight??layout.height} key={zone.id} zone={zone} locations={locations} editable={editable} drawn={drawnSlot?.zoneId===zone.id?drawnSlot.rect:null} onConsume={onConsumeSlot} onSave={value=>onChange(withZone(value))}
       onCreateLocation={onCreateLocation&&((value,slotId)=>onCreateLocation(withZone(value),slotId))}/>
   </>;
 }
@@ -83,7 +84,7 @@ function ZoneForm({layout,initial,drawn,onSave,onCancel,onFunction,onAddFunction
     </fieldset>
   </form>;
 }
-function SlotsEditor({selected,setSelected,zone,locations,editable,onSave,onCreateLocation,drawn,onConsume,presetLocationId,taken}:{taken:ReadonlySet<string>;selected:string;setSelected:(id:string)=>void;warehouseLimit:number;zone:Zone;locations:LocationChoice[];editable:boolean;drawn:DrawnRect|null;onConsume:()=>void;onSave:(zone:Zone)=>boolean;onCreateLocation?:(zone:Zone,slotId:string)=>void;presetLocationId?:string}){
+function SlotsEditor({onDeleteSlot,selected,setSelected,zone,locations,editable,onSave,onCreateLocation,drawn,onConsume,presetLocationId,taken}:{onDeleteSlot?:(id:string)=>void;taken:ReadonlySet<string>;selected:string;setSelected:(id:string)=>void;warehouseLimit:number;zone:Zone;locations:LocationChoice[];editable:boolean;drawn:DrawnRect|null;onConsume:()=>void;onSave:(zone:Zone)=>boolean;onCreateLocation?:(zone:Zone,slotId:string)=>void;presetLocationId?:string}){
   // A copy of the selected slot's size, waiting in the new-slot form for its own name.
   const [copy,setCopy]=useState<{from:Slot;rect:DrawnRect;fits:boolean}|null>(null);
   const initial=drawn||copy?undefined:zone.slots.find(slot=>slot.id===selected);
@@ -111,7 +112,7 @@ function SlotsEditor({selected,setSelected,zone,locations,editable,onSave,onCrea
     <SlotForm key={drawn?JSON.stringify(drawn):copy?'copy:'+JSON.stringify(copy):JSON.stringify(initial)??'new'} defaultName={nextSlotName(zone,taken)} presetLocationId={presetLocationId} initial={initial} drawn={drawn??copy?.rect??null} plan={copy?.from.palletPlan} zone={zone} locations={locations} readOnly={!editable}
       onSave={slot=>{if(onSave(withSlot(slot)))pick(slot.id);}}
       onCreateLocation={onCreateLocation&&(slot=>onCreateLocation(withSlot(slot),slot.id))}/>
-    {editable&&initial&&<Button variant="danger-outline" leftIcon={<DeleteOutlined aria-hidden/>} onClick={()=>{if(window.confirm(`Xóa ô ${initial.name} khỏi bản thiết kế?`)&&onSave({...zone,slots:zone.slots.filter(s=>s.id!==initial.id)}))setSelected('new');}}>Xóa ô</Button>}
+    {editable&&initial&&<Button variant="danger-outline" leftIcon={<DeleteOutlined aria-hidden/>} onClick={()=>{if(onDeleteSlot){onDeleteSlot(initial.id);return;}if(window.confirm(`Xóa ô ${initial.name} khỏi bản thiết kế?`)&&onSave({...zone,slots:zone.slots.filter(s=>s.id!==initial.id)}))setSelected('new');}}>Xóa ô (Delete)</Button>}
   </section>;
 }
 const SLOT_FIELDS={x:'X trong khu (m)',y:'Y trong khu (m)',width:'Rộng ô (m)',length:'Dài ô (m)'} as const;
