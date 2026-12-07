@@ -21,6 +21,8 @@ export type MovementRow = {
   destination?: string;
   createdAt?: string;
   lineCount?: number;
+  products?: string[];
+  actions?: ReactNode;
 };
 
 export const movementStatuses: Record<string, string> = {
@@ -145,6 +147,12 @@ export function MovementList({
     ...(mode === 'transfer'
       ? [
           {
+            title: 'Sản phẩm chuyển đi',
+            key: 'products',
+            render: (_: unknown, row: MovementRow) => row.products?.length
+              ? <ul className="m-0 list-none space-y-1 p-0">{row.products.map(name => <li key={name}>{name}</li>)}</ul> : '—',
+          },
+          {
             title: 'Kho đích',
             dataIndex: 'destination',
             key: 'destination',
@@ -174,7 +182,7 @@ export function MovementList({
       key: 'actions',
       align: 'right',
       render: (_value, record) => (
-        <Button
+        <div className="flex flex-wrap justify-end gap-2"><Button
           variant="outline"
           size="sm"
           aria-label={'Xem đơn ' + record.documentNo}
@@ -182,8 +190,8 @@ export function MovementList({
           rightIcon={<ArrowRightOutlined aria-hidden="true" />}
           onClick={() => navigate((mode === 'move' ? '/location-moves/' : '/transfers/') + record.id)}
         >
-          Chi tiết
-        </Button>
+          {mode === 'transfer' ? 'Xem' : 'Chi tiết'}
+        </Button>{record.actions}</div>
       ),
     },
   ];
