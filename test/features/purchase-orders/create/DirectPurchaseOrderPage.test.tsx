@@ -100,7 +100,7 @@ describe('Tạo PO không tham chiếu (5.C, D24)', { timeout: 30000 }, () => {
 
   it('thiếu purchase_order:direct hoặc supplier:read: không vào được trang tạo', async () => {
     for (const permissions of [['purchase_order:read', 'supplier:read'], ['purchase_order:read', 'purchase_order:direct']]) {
-      loginAs(permissions, 'custom_buyer');
+      loginAs(permissions, 'owner');
       server.use(...directOptionHandlers());
       const view = renderPage(routes, '/purchase-orders/create');
       expect(await screen.findByText(/không có quyền/i)).toBeInTheDocument();

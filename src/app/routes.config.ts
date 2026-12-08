@@ -1062,22 +1062,7 @@ export const routesConfig: AppRouteItem[] = [
       allowedRoles: ['admin'],
     },
   },
-  {
-    path: '/accounts/roles',
-    lazyComponent: lazy(() =>
-      import('@features/accounts').then((m) => ({ default: m.RolePermissionsPage })),
-    ),
-    meta: {
-      title: 'Phân quyền & vai trò',
-      requiresAuth: true,
-      allowedRoles: ['admin'],
-      sidebar: {
-        label: 'Phân quyền & vai trò',
-        key: '/accounts/roles',
-        order: 21,
-      },
-    },
-  },
+  { path: '/accounts/roles', redirect: '/accounts' },
   // System administration (23/11/2026). Access follows the permission, not only the role.
   {
     path: '/system/audit-logs',
@@ -1087,16 +1072,6 @@ export const routesConfig: AppRouteItem[] = [
       requiresAuth: true,
       requiredPermission: 'audit_log:read',
       sidebar: { label: 'Nhật ký hệ thống', sectionTitle: 'HỆ THỐNG & TÀI KHOẢN', key: '/system/audit-logs', order: 22 },
-    },
-  },
-  {
-    path: '/system/api-endpoints',
-    lazyComponent: lazy(() => import('@features/system-admin').then((m) => ({ default: m.ApiCataloguePage }))),
-    meta: {
-      title: 'Danh mục API',
-      requiresAuth: true,
-      requiredPermission: 'api_catalogue:read',
-      sidebar: { label: 'Danh mục API', key: '/system/api-endpoints', order: 23 },
     },
   },
   {

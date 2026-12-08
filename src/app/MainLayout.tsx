@@ -88,16 +88,7 @@ export const MainLayout: FC<MainLayoutProps> = ({
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
 
-  const savedUser = useMemo(() => {
-    try {
-      const raw = localStorage.getItem('tile_erp_user');
-      return raw
-        ? (JSON.parse(raw) as { name?: string; email?: string; role?: string })
-        : null;
-    } catch {
-      return null;
-    }
-  }, []);
+  const savedUser = getCurrentUser();
 
   const activeRole = useCurrentRole();
   const permissions = useSessionPermissions();
@@ -181,8 +172,6 @@ export const MainLayout: FC<MainLayoutProps> = ({
           return <TeamOutlined />;
         case '/accounts/create':
           return <UserAddOutlined />;
-        case '/accounts/roles':
-          return <SafetyCertificateOutlined />;
         case '/accountant':
           return <AccountBookOutlined />;
         case '/warehouse':

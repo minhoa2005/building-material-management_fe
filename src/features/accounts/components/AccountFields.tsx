@@ -11,8 +11,8 @@ export function AccountFields({ editing = false, currentRole, currentWarehouseId
   const { data, error, isLoading, refetch } = useUserOptionsQuery();
   const roles = data?.data.roles ?? [];
   const warehouses = data?.data.warehouses ?? [];
-  const roleOptions = roles.map(role => ({ value: role.code, label: role.name || role.code }));
-  if (currentRole && !roles.some(role => role.code === currentRole)) roleOptions.push({ value: currentRole, label: `${currentRole} (vai trò hiện tại)` });
+  const roleOptions: { value: string; label: string; disabled?: boolean }[] = roles.map(role => ({ value: role.code, label: role.name || role.code }));
+  if (currentRole && !roles.some(role => role.code === currentRole)) roleOptions.push({ disabled: true, value: currentRole, label: `${currentRole} (vai trò hiện tại)` });
   const warehouseOptions = warehouses.map(w => ({ value: w.id, label: `${w.code}, ${w.name}` }));
   const inactiveIds = data ? currentWarehouseIds.filter(id => !warehouses.some(w => w.id === id)) : [];
   inactiveIds.forEach(id => warehouseOptions.push({ value: id, label: 'Kho đã ngừng hoạt động (nên bỏ khỏi phân công)' }));

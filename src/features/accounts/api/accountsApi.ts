@@ -1,6 +1,6 @@
 import type { EmailOtpChallenge } from '@shared/ui';
 import { baseApi } from '@shared/lib';
-import type { StaffAccount, StaffRole } from '../types';
+import type { StaffAccount } from '../types';
 
 export interface UsersListResponse {
   items: StaffAccount[];
@@ -35,15 +35,6 @@ export interface UpdateUserPayload {
   isActive?: boolean;
 }
 
-export interface RolePermissionItem {
-  id: string;
-  code: string;
-  roleKey: StaffRole;
-  userCount: number;
-  name:string; description?:string; isSystemRole:boolean; isActive:boolean;
-  permissions: string[];
-}
-
 export interface ApiResponse<T> {
   success: boolean;
   message: string;
@@ -53,8 +44,6 @@ export interface ApiResponse<T> {
 export const accountsApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     userOptions:builder.query<ApiResponse<{roles:Array<{id:string;code:string;name:string}>;warehouses:Array<{id:string;code:string;name:string}>}>,void>({query:()=>'/users/options',providesTags:['Roles']}),
-    permissions:builder.query<ApiResponse<Array<{id:string;code:string;name:string;description?:string}>>,void>({query:()=>'/roles/permissions'}),
-    createRole:builder.mutation<ApiResponse<{id:string;code:string}>,{code:string;name:string;description?:string;permissionCodes:string[]}>({query:body=>({url:'/roles',method:'POST',body}),invalidatesTags:['Roles']}),
     getUsers: builder.query<ApiResponse<UsersListResponse>, ListUsersParams | void>({
       query: (params) => ({
         url: '/users',
@@ -117,27 +106,11 @@ export const accountsApi = baseApi.injectEndpoints({
       ],
     }),
 
-    getRoles: builder.query<ApiResponse<RolePermissionItem[]>, void>({
-      query: () => '/roles',
-      providesTags: [{ type: 'Roles' as const, id: 'LIST' }],
-    }),
-
-    updateRolePermissions: builder.mutation<
-      ApiResponse<RolePermissionItem>,
-      { roleCode: string; permissionCodes: string[] }
-    >({
-      query: ({ roleCode, permissionCodes }) => ({
-        url: `/roles/${roleCode}/permissions`,
-        method: 'PUT',
-        body: { permissionCodes },
-      }),
-      invalidatesTags: [{ type: 'Roles' as const, id: 'LIST' }, 'Users'],
-    }),
   }),
   overrideExisting: false,
 });
 
-export const { useUserOptionsQuery,usePermissionsQuery,useCreateRoleMutation,
+export const { useUserOptionsQuery,
   useGetUsersQuery,
   useGetUserByIdQuery,
   useCreateUserMutation,
@@ -145,6 +118,4 @@ export const { useUserOptionsQuery,usePermissionsQuery,useCreateRoleMutation,
   useToggleUserStatusMutation,
   useRequestUserEmailOtpMutation,
   useConfirmUserEmailMutation,
-  useGetRolesQuery,
-  useUpdateRolePermissionsMutation,
 } = accountsApi;

@@ -126,8 +126,8 @@ describe('Xem giá trên bảng tiến độ theo quyền (5.B.1, P05-08)', () =
     expect((await screen.findAllByText(price)).length).toBeGreaterThan(0);
   });
 
-  it('role tùy biến có purchase_order:direct thấy đơn giá', async () => {
-    await openPage(order({ workflowStatus: 'OPEN' }), PERMS_DIRECT, 'custom_buyer');
+  it('Chủ cửa hàng có purchase_order:direct thấy đơn giá', async () => {
+    await openPage(order({ workflowStatus: 'OPEN' }), PERMS_DIRECT, 'owner');
     expect((await screen.findAllByText(price)).length).toBeGreaterThan(0);
   });
 

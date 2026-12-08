@@ -94,7 +94,7 @@ export const AppSidebar: FC<AppSidebarProps> = ({
     return initials || 'QT';
   }, [displayName, userName]);
 
-  const roleLabel = ({ admin: 'Quản trị viên', owner: 'Chủ cửa hàng', warehouse: 'Nhân viên kho', accountant: 'Kế toán', sales: 'Nhân viên bán hàng', '': 'Chưa đăng nhập' } as Record<string, string>)[role] ?? 'Vai trò tùy chỉnh';
+  const roleLabel = ({ admin: 'Quản trị viên', owner: 'Chủ cửa hàng', warehouse: 'Nhân viên kho', accountant: 'Kế toán', sales: 'Nhân viên bán hàng', '': 'Chưa đăng nhập' } as Record<string, string>)[role] ?? 'Chưa xác định';
 
   const menuItems: MenuProps['items'] = useMemo(
     () => [

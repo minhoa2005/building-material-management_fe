@@ -1,4 +1,10 @@
-export const warehouseTransfersVisible = false;
+/**
+ * 08/12/2026: the user asked to hide the warehouse transfer (BF04 request) screens for now ("Tạm ẩn chức năng Chuyển kho").
+ * 09/12/2026: the switch is configuration, still off by default; VITE_WAREHOUSE_TRANSFERS_VISIBLE=true shows them again.
+ * Showing them does not grant access: /transfers routes still need stock_transfer:read (routeAccess.ts),
+ * and the API checks permission and warehouse scope. Putaway (/putaways, /transfer-tasks/:id) is not affected.
+ */
+export const warehouseTransfersVisible = import.meta.env.VITE_WAREHOUSE_TRANSFERS_VISIBLE === 'true';
 
 const salesPaths = [
   '/sales', '/sales-orders', '/outbound-deliveries', '/picking-tasks', '/issue-requests',

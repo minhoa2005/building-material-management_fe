@@ -18,10 +18,9 @@ export function groupRoleNavigation(entries: MenuGroup[], role: string): MenuGro
     { key: 'counting', label: 'Kiểm kê & điều chỉnh', icon: <AuditOutlined />, paths: ['/stocktake-plans', '/stocktakes'], prefixes: [] },
     { key: 'returns', label: role === 'accountant' ? 'Trả hàng & đối chiếu' : 'Hàng lỗi & trả hàng', icon: <WarningOutlined />, paths: ['/defective-goods', '/supplier-returns', '/returns', '/return-inspections'], prefixes: [] },
     { key: 'reports', label: role === 'accountant' ? 'Báo cáo & chứng từ' : 'Báo cáo & tra cứu', icon: <BarChartOutlined />, paths: ['/external-references'], prefixes: ['/reports/'] },
-    { key: 'administration', label: 'Tài khoản & phân quyền', icon: <SafetyCertificateOutlined />, paths: ['/accounts', '/roles'], prefixes: ['/accounts/', '/roles/'] },
+    { key: 'administration', label: 'Quản lý tài khoản', icon: <SafetyCertificateOutlined />, paths: ['/accounts'], prefixes: ['/accounts/'] },
     { key: 'settings', label: 'Cài đặt & danh mục', icon: <SettingOutlined />, paths: [], prefixes: ['/settings/'] },
-    // Audit log, API catalogue and server monitoring (23/11/2026).
-    { key: 'system', label: 'Quản trị hệ thống', icon: <CloudServerOutlined />, paths: ['/system/settings', '/system/audit-logs', '/system/api-endpoints', '/system/monitor'], prefixes: ['/system/'] },
+    { key: 'system', label: 'Quản trị hệ thống', icon: <CloudServerOutlined />, paths: ['/system/settings', '/system/audit-logs', '/system/monitor'], prefixes: ['/system/'] },
   ];
   const priorities: Record<string, string[]> = {
     owner: ['stock', 'receiving', 'outbound', 'movement', 'counting', 'returns', 'reports', 'settings', 'system', 'administration'],

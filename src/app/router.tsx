@@ -1,4 +1,3 @@
-import { getCurrentUser } from '@shared/hooks/useCurrentRole';
 import React, { Suspense } from 'react';
 import {
   createBrowserRouter,
@@ -57,10 +56,9 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
 
   const role = getSessionRole();
   if (requiresAuth && !role) return <Navigate to="/login" replace />;
-  const grants = [...permissions, ...(getCurrentUser()?.permissions ?? [])];
-  if (!canAccessAppRoute(path, meta, role ?? undefined, grants)) {
+  if (!canAccessAppRoute(path, meta, role ?? undefined, permissions)) {
     const target = origin === 'history' && role
-      ? getFirstSidebarRouteForRole(role, [role], grants)
+      ? getFirstSidebarRouteForRole(role, [role], permissions)
       : '/forbidden';
     return <Navigate to={target} replace />;
   }

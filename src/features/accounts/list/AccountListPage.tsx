@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { EyeOutlined, LockOutlined, UnlockOutlined, UserAddOutlined, SafetyCertificateOutlined, ReloadOutlined, ClearOutlined } from '@ant-design/icons';
+import { EyeOutlined, LockOutlined, UnlockOutlined, UserAddOutlined, ReloadOutlined, ClearOutlined } from '@ant-design/icons';
 import { Alert, Button, Input, Select, Table, Tag, Pagination } from '@shared/ui';
 import { getCurrentUser, useHasPermission } from '@shared/hooks/useCurrentRole';
 import { useDebounce } from '@shared/hooks/useDebounce';
@@ -13,7 +13,6 @@ export function AccountListPage() {
   const navigate = useNavigate();
   const canCreate = useHasPermission('user:create');
   const canUpdate = useHasPermission('user:update');
-  const canReadRoles = useHasPermission('access_control:read');
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search.trim(), 300);
   const effectiveSearch = search.trim() ? debouncedSearch : '';
@@ -43,7 +42,7 @@ export function AccountListPage() {
   </div>;
   return <div className="admin-page">
     <header className="admin-heading"><div><h1>Tài khoản nhân viên</h1><p>Quản lý thông tin, vai trò và kho được phân công.</p></div>
-      <div className="admin-actions">{canReadRoles && <Button variant="outline" icon={<SafetyCertificateOutlined />} onClick={() => navigate('/accounts/roles')}>Vai trò và phân quyền</Button>}{canCreate && <Button icon={<UserAddOutlined />} onClick={() => navigate('/accounts/create')}>Tạo tài khoản</Button>}</div>
+      <div className="admin-actions">{canCreate && <Button icon={<UserAddOutlined />} onClick={() => navigate('/accounts/create')}>Tạo tài khoản</Button>}</div>
     </header>
     <section className="admin-panel"><div className="admin-toolbar">
       <Input aria-label="Tìm tài khoản" value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} placeholder="Tìm theo tên đăng nhập, họ tên, điện thoại" />

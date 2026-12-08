@@ -1,6 +1,6 @@
 /** Vietnamese labels for permission modules (`<module>:<action>` codes). */
 export const PERMISSION_GROUP_NAMES: Record<string, string> = {
-  user: 'Tài khoản', access_control: 'Vai trò và phân quyền', product: 'Sản phẩm',
+  user: 'Tài khoản', product: 'Sản phẩm',
   product_lot: 'Lô hàng', warehouse_location: 'Kho và vị trí', inventory: 'Tồn kho',
   stock_movement: 'Lịch sử tồn kho', stock_transfer: 'Chuyển kho', stock_relocation: 'Chuyển vị trí',
   supplier: 'Nhà cung cấp', customer: 'Khách hàng', purchase_order: 'Đơn mua hàng',
@@ -13,5 +13,5 @@ export const PERMISSION_GROUP_NAMES: Record<string, string> = {
   external_reference: 'Chứng từ ngoài', fulfilment_option: 'Phương án giao hàng',
   purchase_custody: 'Hàng giữ hộ', uom: 'Đơn vị tính', conversion: 'Quy đổi', warehouse_layout_function: 'Chức năng khu vực Kho 3D',
   dashboard: 'Bảng điều hành', audit_log: 'Nhật ký hệ thống',
-  api_catalogue: 'Danh mục API', system_monitor: 'Giám sát máy chủ', system_setting: 'Cấu hình hệ thống', notification: 'Thông báo', opening_stock: 'Tồn đầu kỳ',
+  system_monitor: 'Giám sát máy chủ', system_setting: 'Cấu hình hệ thống', notification: 'Thông báo', opening_stock: 'Tồn đầu kỳ',
 };

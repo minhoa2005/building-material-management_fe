@@ -1,3 +1,4 @@
+import { SESSION_PROFILE_KEY } from '@shared/lib/authSession';
 import { configureStore } from '@reduxjs/toolkit';
 import { render } from '@testing-library/react';
 import type React from 'react';
@@ -5,8 +6,8 @@ import { Provider } from 'react-redux';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { baseApi } from '@shared/lib/apiClient';
 
-export function loginAs(permissions: string[], role = 'warehouse_staff') {
-  localStorage.setItem('tile_erp_user', JSON.stringify({ id: 'u1', name: 'Tester', role, roles: [role], permissions, warehouseIds: ['wh1'] }));
+export function loginAs(permissions: string[], role = 'warehouse') {
+  localStorage.setItem(SESSION_PROFILE_KEY, JSON.stringify({ id: 'u1', name: 'Tester', role, roles: [role], permissions, warehouseIds: ['wh1'] }));
 }
 
 function LocationProbe() {
