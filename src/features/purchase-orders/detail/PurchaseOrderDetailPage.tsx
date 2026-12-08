@@ -1,7 +1,7 @@
 import { ExactDecimal, exactOrZero } from '@shared/lib/exactDecimal';
 import React, { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeftOutlined, CalendarOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, CalendarOutlined, MailOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
 import { useHasPermission, useNavigateBack } from '@shared/hooks';
 import {
   Alert,
@@ -19,6 +19,7 @@ import {
   useGetPurchaseOrderQuery,
   useGetPurchaseOrderReceivingSummaryQuery,
 } from '../api/purchaseOrdersApi';
+import { SupplierEmailDialog } from './components/SupplierEmailDialog';
 import { PurchaseOrderDraftActions } from './components/PurchaseOrderDraftActions';
 import { PurchaseOrderProgressTable } from './components/PurchaseOrderProgressTable';
 import { PurchaseOrderDocumentsTable } from './components/PurchaseOrderDocumentsTable';
@@ -38,6 +39,7 @@ export const PurchaseOrderDetailPage: React.FC = () => {
   const goBack = useNavigateBack('/purchase-orders');
   const [activeTab, setActiveTab] = useState<string>('progress');
   const [isRescheduleOpen, setIsRescheduleOpen] = useState(false);
+  const [emailOpen, setEmailOpen] = useState(false);
   const canReadOrder = useHasPermission('purchase_order:read');
   const canCreateInspection = useHasPermission('goods_receipt_inspection:create');
   const canRead = canReadOrder;
@@ -141,6 +143,10 @@ export const PurchaseOrderDetailPage: React.FC = () => {
         </Button>
         <div className="flex flex-wrap items-center gap-2 max-[768px]:w-full">
           <PurchaseOrderDraftActions key={order.id} order={order} />
+          {order.canManage && ['DRAFT', 'OPEN', 'PARTIAL'].includes(order.workflowStatus) && (
+            <Button variant="outline" leftIcon={<MailOutlined />} onClick={() => setEmailOpen(true)}>Gửi email cho NCC</Button>
+          )}
+          {emailOpen && <SupplierEmailDialog key={'email-' + order.id} id={order.id} onClose={() => setEmailOpen(false)} />}
           {canReceive && (
             <Button
               type="primary"

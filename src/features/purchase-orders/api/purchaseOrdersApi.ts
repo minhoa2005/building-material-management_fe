@@ -142,6 +142,13 @@ export const purchaseOrdersApi = baseApi.injectEndpoints({
       },
       invalidatesTags: (_result, error) => error ? [] : ['PurchaseOrders', 'Replenishments'],
     }),
+    previewSupplierEmail: builder.query<ApiResponse<{ to: string; subject: string; html: string; fingerprint: string }>, string>({
+      query: id => `/purchase-orders/${encodeURIComponent(id)}/supplier-email`,
+      keepUnusedDataFor: 0,
+    }),
+    sendSupplierEmail: builder.mutation<ApiResponse<{ to: string }>, { id: string; fingerprint: string; operationKey: string }>({
+      query: ({ id, ...body }) => ({ url: `/purchase-orders/${encodeURIComponent(id)}/supplier-email`, method: 'POST', body }),
+    }),
     confirmPurchaseOrder: builder.mutation<ApiResponse<CreatePurchaseOrderResult>, PurchaseOrderCommandInput>({
       query: ({ id, ...body }) => ({ url: `/purchase-orders/${encodeURIComponent(id)}/confirm`, method: 'POST', body }),
       invalidatesTags: (_result, error) => error ? [] : ['PurchaseOrders', 'Replenishments'],
@@ -309,6 +316,8 @@ export const {
   useGetPurchaseOrderReceivingSummaryQuery,
   useCreatePurchaseOrderMutation,
   useUpdatePurchaseOrderMutation,
+  usePreviewSupplierEmailQuery,
+  useSendSupplierEmailMutation,
   useConfirmPurchaseOrderMutation,
   useCancelPurchaseOrderMutation,
   useReturnPurchaseOrderToDraftMutation,
