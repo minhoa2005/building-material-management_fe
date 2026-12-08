@@ -1,3 +1,4 @@
+import { warehouseTransfersVisible } from '@config/salesVisibility';
 import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { type MeasuredLoad } from '@shared/components/MeasuredLoadFields';
 import { ExcelDocumentExportButton, ExcelExportButton } from '@shared/components/ExcelExportButton';
@@ -268,11 +269,12 @@ export function NativeMovementPage(){const {id=''}=useParams(),query=useNativeMo
 /** Warehouse overview (25/11/2026): a to-do list first, then scope figures; every card shows that it opens a page. */
 export function NativeWarehouseOverview(){
   const query=useWarehouseOverviewQuery(),r=query.data;
-  const todo:[string,number|undefined,string,string][]=[
+  const tasks:[string,number|undefined,string,string][]=[
     ['Nhiệm vụ cất hàng chưa xong',r?.openPutaways,'/receipts','Hàng đã nhận, cần cất lên vị trí'],
     ['Đơn chuyển vị trí đang mở',r?.openRelocations,'/location-moves','Chuyển hàng giữa các vị trí trong kho'],
     ['Đơn chuyển kho chưa xong',r?.pendingTransfers,'/transfers','Chờ duyệt, xuất hoặc nhận hàng'],
   ];
+  const todo=tasks.filter(([, , path]) => path !== '/transfers' || warehouseTransfersVisible);
   const pending=todo.filter(([,v])=>(v??0)>0);
   const scope:[string,number|undefined,string][]=[['Kho được giao',r?.warehouseCount,'/warehouses'],['Vị trí lưu trữ',r?.locationCount,'/warehouses'],['Số dư có hàng',r?.balanceCount,'/inventory']];
   return <main className="operations-page native-stock space-y-5"><Header title="Tổng quan kho" subtitle="Việc cần làm và số liệu thực tế theo phạm vi kho được giao." actions={<Button variant="outline" loading={query.isFetching} onClick={()=>void query.refetch()}>Làm mới</Button>}/>

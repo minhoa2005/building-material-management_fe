@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeftOutlined, CheckCircleOutlined, CloseOutlined, SaveOutlined, UndoOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, CheckCircleOutlined, CloseOutlined, RotateLeftOutlined, SaveOutlined, UndoOutlined } from '@ant-design/icons';
 import { Alert, Button, message as toast } from '@shared/ui';
-import { moveSlotGroup } from './slot-resize';
+import { moveSlotGroup, rotateSlotGroup } from './slot-resize';
 import { useHasPermission } from '@shared/hooks';
 import { useDeleteRackCellsMutation, useWarehouseDetailQuery, type Location, type Warehouse } from '../warehouse-stock/api';
 import { cellsToDelete, wholeRacks } from './rack-cells';
 import { useSaveWarehouseLayoutMutation } from './api';
+import { BinInventory } from './BinInventory';
 import { RackViewer } from './RackViewer';
 import { RackPanel } from './RackPanel';
 import { RackCellsDelete, SlotsDelete } from './RackCellsDelete';
@@ -87,6 +88,7 @@ function Editor({
   const [canvasTool, setCanvasTool] = useState<'select' | 'edit' | 'pan'>('select');
   /** Every selected slot; one entry for a normal selection, several after Shift/Ctrl + click or a selection box. */
   const [selectedSlots, setSelectedSlots] = useState<string[]>([]);
+  const [focus, setFocus] = useState<{ slotIds: string[]; key: number }>();
   const [length, setLength] = useState(5);
   const [angle, setAngle] = useState(0);
   const [edge, setEdge] = useState(-1);
@@ -252,6 +254,25 @@ function Editor({
     ...layout,
     zones: layout.zones?.map(zone => ({ ...zone, slots: zone.slots.map(slot => (positions.has(slot.id) ? { ...slot, ...positions.get(slot.id) } : slot)) })),
   });
+  /** Selected drawing cells, widened to every bay of each rack one of them belongs to. */
+  const wholeRackSlots = () => {
+    // The cell open in the panel wins over an older group selection that no longer contains it.
+    const ids = selectedSlot !== 'new' && !selectedSlots.includes(selectedSlot) ? [selectedSlot] : selectedSlots.length ? selectedSlots : selectedSlot !== 'new' ? [selectedSlot] : [];
+    const rackOf = (locationId?: string) => warehouse.locations.find(row => row.id === locationId)?.rack?.code;
+    const all = (layout.zones ?? []).flatMap(zone => zone.slots);
+    const codes = new Set(all.filter(slot => ids.includes(slot.id)).map(slot => rackOf(slot.locationId)).filter(Boolean));
+    return all.filter(slot => ids.includes(slot.id) || codes.has(rackOf(slot.locationId))).map(slot => slot.id);
+  };
+  // 08/12/2026: R or "Xoay 90°" turns the selected racks (all their bays) or cells a quarter turn in the plan.
+  const rotateSelected = () => {
+    if (!editable || isLoading || !closed) return false;
+    const ids = wholeRackSlots();
+    if (!ids.length) return false;
+    const result = rotateSlotGroup(layout.zones ?? [], new Set(ids));
+    if (result.tooLarge.length) toast.error(`Khu ${result.tooLarge.join(', ')} không đủ chỗ để xoay các ô đã chọn.`);
+    if (result.changed && editZones({ ...layout, zones: result.zones })) selectSlots(ids, { ...layout, zones: result.zones });
+    return true;
+  };
   // Ctrl+Shift+D: copy the selected slots (one or many) beside themselves and select the copies.
   const duplicateSelected = () => {
     if (!editable || isLoading || !closed) return false;
@@ -373,7 +394,9 @@ function Editor({
     return true;
   };
   // After "Tạo kệ" the server renamed the locations and their slots (draft and applied); mirror it and take the new save stamp.
-  const afterRackCreated = async (codes: Map<string, string>) => {
+  const afterRackCreated = async (codes: Map<string, string>, slotIds: string[]) => {
+    // 08/12/2026: bring the new rack into view in 2D and 3D.
+    setFocus({ slotIds, key: Date.now() });
     const rename = (from: Layout): Layout => ({ ...from, zones: from.zones?.map(zone => ({ ...zone, slots: zone.slots.map(slot =>
       slot.locationId && codes.has(slot.locationId) ? { ...slot, name: codes.get(slot.locationId)! } : slot) })) });
     setLayout(current => rename(current));
@@ -385,7 +408,8 @@ function Editor({
   const removeCellsRef = useRef(removeCells);
   const nudgeRef = useRef(nudge);
   const duplicateRef = useRef(duplicateSelected);
-  useEffect(() => { nudgeRef.current = nudge; duplicateRef.current = duplicateSelected; removeCellsRef.current = removeCells; removeSlotsRef.current = removeSlots; });
+  const rotateRef = useRef(rotateSelected);
+  useEffect(() => { nudgeRef.current = nudge; duplicateRef.current = duplicateSelected; rotateRef.current = rotateSelected; removeCellsRef.current = removeCells; removeSlotsRef.current = removeSlots; });
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const direction = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[event.key];
@@ -394,6 +418,10 @@ function Editor({
       if (event.key === 'Delete' && !typing && !event.repeat) {
         event.preventDefault();
         void removeCellsRef.current().then(done => { if (!done) void removeSlotsRef.current(); });
+        return;
+      }
+      if (event.code === 'KeyR' && !event.ctrlKey && !event.metaKey && !event.altKey && !typing && !event.repeat) {
+        if (rotateRef.current()) event.preventDefault();
         return;
       }
       if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.code === 'KeyD' && !typing) {
@@ -643,6 +671,7 @@ function Editor({
   const renderPlanCanvas = () => (
     <PlanCanvas
       controls="zoom"
+      focus={focus}
       tool={canvasTool === 'pan' ? 'pan' : 'draw'}
       onToolChange={next => setCanvasTool(next === 'pan' ? 'pan' : 'select')}
       onDeselect={() => { clearSelection(); setEdge(-1); }}
@@ -695,7 +724,7 @@ function Editor({
   );
   const renderScene = () => (
     <Scene locations={warehouse.locations} layout={layout} showWalls={showWalls} selectedEdge={edge} editable={editable && !isLoading} selectedLocationId={rackLocationId} selectedLocationIds={rackCell ? rackCellIds : undefined}
-      selectedSlotIds={closed ? selectedSlots : undefined}
+      selectedSlotIds={closed ? selectedSlots : undefined} focusSlots={focus}
       onSlotsDrag={delta => { if (editable && !isLoading && closed) moveSlots(moveSlotGroup(layout.zones ?? [], new Set(selectedSlots), delta)); }}
       selected={selectedPallet} onSelect={selectPallet} onSelectSlot={selectSlot} onMove={movePallet} />
   );
@@ -771,14 +800,21 @@ function Editor({
           </dl>}
 
           <div className="design-inspector-body">
+            {mode !== '2d' && currentSlot?.locationId && !rackLocation?.rack && rackLocation?.id === currentSlot.locationId &&
+              <BinInventory key={rackLocation.id} warehouseId={warehouse.id} location={rackLocation} />}
+            {mode !== '2d' && currentSlot && !currentSlot.locationId && <p>Ô này chưa gắn vị trí kho.</p>}
             {rackLocation?.rack && <RackPanel warehouse={warehouse} location={rackLocation} cellSelected={rackCell}
               onSelect={id => { setRackLocationId(id); setRackCell(true); setRackCellIds([id]); }} />}
             {!rackCell && canDeleteCells && editable && closed && <div className="rack-create">
-              <CreateRack warehouse={warehouse} layout={layout} disabled={isLoading} onCreated={codes => void afterRackCreated(codes)}
+              <CreateRack warehouse={warehouse} layout={layout} disabled={isLoading} onCreated={(codes, slotIds) => void afterRackCreated(codes, slotIds)}
                 prepare={canCreateLocation ? prepareRack : undefined}
                 slotIds={selectedSlots.length ? selectedSlots : selectedSlot !== 'new' ? [selectedSlot] : []} />
             </div>}
             {rackCell && canDeleteCells && rackCellIds.length > 0 && <RackCellsDelete warehouse={warehouse} ids={rackCellIds} busy={deleting.isLoading} onDelete={() => void removeCells()} />}
+            {editable && closed && (selectedSlots.length > 0 || selectedSlot !== 'new') && <div className="warehouse3d-actions">
+              <Button size="sm" variant="outline" leftIcon={<RotateLeftOutlined aria-hidden />} onClick={rotateSelected} disabled={isLoading}
+                title="Xoay cả kệ của ô đã chọn 90° trên mặt bằng (phím R)">Xoay 90° (R)</Button>
+            </div>}
             {selectedSlots.length > 1 && (
               <section className="design-multi" aria-label="Các ô đang chọn">
                 <p><strong>Đã chọn {selectedSlots.length} ô:</strong> {slots.filter(slot => selectedSlots.includes(slot.id)).map(slot => slot.name).join(', ')}</p>

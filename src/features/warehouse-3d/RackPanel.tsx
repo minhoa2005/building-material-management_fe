@@ -3,6 +3,7 @@ import { Select, Tag } from '@shared/ui';
 import { useHasPermission } from '@shared/hooks';
 import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import type { Location, Warehouse } from '../warehouse-stock/api';
+import { BinInventory } from './BinInventory';
 import { AddRackTier } from './AddRackTier';
 
 type Props = {
@@ -39,6 +40,7 @@ export function RackPanel({ warehouse, location, cellSelected, onSelect, hideAdd
     </label>
     {cellSelected && <div className="rack-cell" aria-live="polite">
       <div className="rack-cell-head"><strong>{location.code}</strong><Tag>{load ? 'Có hàng' : 'Ô trống'}</Tag></div>
+      <BinInventory key={location.id} warehouseId={warehouse.id} location={location} />
       <dl>
         {load ? <>
           <dt>Lô</dt><dd>{load.lot}</dd>
