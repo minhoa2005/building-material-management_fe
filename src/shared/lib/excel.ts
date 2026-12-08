@@ -12,6 +12,7 @@ export const exportLabels: Record<string, string> = {
   workflowStatus: 'Trạng thái', status: 'Trạng thái', qualityStatus: 'Chất lượng', quality: 'Chất lượng', ownerType: 'Chủ hàng', owner: 'Chủ hàng',
   baseUnit: 'Đơn vị gốc', baseUnitSnapshot: 'Đơn vị gốc', uomName: 'Đơn vị', uomCode: 'Mã đơn vị', unit: 'Đơn vị', enteredUnit: 'Đơn vị nhập', enteredQty: 'Số lượng nhập',
   qtyBase: 'Số lượng gốc', quantityBase: 'Số lượng gốc', baseUnitsPerUnit: 'Hệ số quy đổi', piecesPerCarton: 'SL gốc / đơn vị đóng gói',
+  openingQtyBase: 'Tồn đầu kỳ', incomingQtyBase: 'Nhập trong kỳ', outgoingQtyBase: 'Xuất trong kỳ', closingQtyBase: 'Tồn cuối kỳ',
   physicalQtyBase: 'Tồn vật lý', ownedQtyBase: 'Tồn cửa hàng', availableQtyBase: 'Khả dụng', reservedQtyBase: 'Đã giữ',
   heldQtyBase: 'Bị chặn', pendingQtyBase: 'Lệnh đang chờ', custodyQtyBase: 'Giữ hộ', transitQtyBase: 'Đang chuyển',
   usableQtyBase: 'Có thể sử dụng', frozen: 'Đang kiểm kê', receivedQtyBase: 'Đã nhận', outstandingQtyBase: 'Còn chờ',

@@ -147,7 +147,7 @@ export const OwnerDashboardPage: FC = () => {
       />
 
       <section aria-label="Chỉ số chính" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Kpi icon={<AuditOutlined />} label="Việc chờ phê duyệt" value={approvals.reduce((total, queue) => total + queue.count, 0)} hint="Đề nghị nhập, chuyển kho, kiểm kê, hàng lỗi" />
+        <Kpi icon={<AuditOutlined />} label="Việc chờ phê duyệt" value={approvals.reduce((total, queue) => total + queue.count, 0)} hint={approvals.map(queue => queue.label).join(', ')} />
         <Kpi icon={<AlertOutlined />} label="Mặt hàng dưới ngưỡng" value={kpis.lowStockItems} hint={`${kpis.nearThresholdItems ? `${kpis.nearThresholdItems} mặt hàng sắp hết, ` : ''}trên ${kpis.thresholdsConfigured} ngưỡng`} to="/inventory/stock-alerts" />
         <Kpi icon={<SafetyCertificateOutlined />} label="Dòng tồn chưa đạt chất lượng" value={kpis.qualityHoldLines} hint="Chờ kiểm, hư hỏng, phong toả" to="/defective-goods" />
         <Kpi icon={<InboxOutlined />} label="Lô tồn lâu" value={kpis.agingLots} hint={`${kpis.activeProducts} sản phẩm, ${kpis.activeWarehouses} kho đang hoạt động`} to="/lots" />
