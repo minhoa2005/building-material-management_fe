@@ -1,5 +1,44 @@
 import type { ProductSpecInfo } from '@shared/components';
 
+export type PurchaseOrderSourceMode = 'RR' | 'DIRECT';
+
+export interface DirectPurchaseOrderOptionWarehouse {
+  id: string;
+  code: string;
+  name: string;
+}
+
+export interface DirectPurchaseOrderOptionUnit {
+  id?: string;
+  code: string;
+  name: string;
+  isCarton?: boolean;
+  areaMm2?: string | null;
+  /** Real BE returns basePerUnit; test fixtures may supply baseUnitsPerUnit. */
+  basePerUnit?: string;
+  baseUnitsPerUnit?: string;
+}
+
+export interface DirectPurchaseOrderPriceUnit {
+  code: string;
+  name: string;
+  priceUnitsPerBase: string;
+}
+
+export interface DirectPurchaseOrderOptionProduct {
+  id: string;
+  sku: string;
+  name: string;
+  baseUnit?: string;
+  wholeBaseUnits?: boolean;
+  lengthMm?: string;
+  widthMm?: string;
+  imageUrls?: string[];
+  units?: DirectPurchaseOrderOptionUnit[];
+  priceUnits?: DirectPurchaseOrderPriceUnit[];
+  defaultPriceUnit?: string | null;
+}
+
 export interface PurchaseOrderLinePreview {
   lineId: string;
   lineNo: number;
@@ -46,6 +85,8 @@ export interface PurchaseOrderListItem {
   createdAt: string | null;
   expectedOn: string | null;
   workflowStatus: string;
+  sourceMode?: PurchaseOrderSourceMode;
+  canManage?: boolean;
   supplier?: {
     id: string;
     code: string;
@@ -67,7 +108,11 @@ export interface PurchaseOrderDetail extends Omit<PurchaseOrderListItem, 'lineCo
   totalAmount?: string | null;
   currency?: string | null;
   lines: PurchaseOrderLinePreview[];
-  draftEdit?: { lines: PurchaseOrderDraftLine[] } | null;
+  draftEdit?: {
+    sourceMode?: PurchaseOrderSourceMode;
+    products?: DirectPurchaseOrderOptionProduct[];
+    lines: PurchaseOrderDraftLine[];
+  } | null;
   /** DRAFT, or OPEN with no arrival/receipt/closure yet (server-computed). */
   cancellable?: boolean;
   /** OPEN with no live arrival, receipt or closure, and an approved source request (server-computed). */
@@ -82,10 +127,15 @@ export interface PurchaseOrderDetail extends Omit<PurchaseOrderListItem, 'lineCo
 
 export interface PurchaseOrderDraftLine {
   id: string;
-  rrLineId: string | null;
-  approvalId: string | null;
+  rrLineId?: string | null;
+  approvalId?: string | null;
+  productId?: string | null;
   enteredQty: string;
   enteredUomCode: string | null;
+  baseUnitsPerUnit?: string;
+  baseUnitSnapshot?: string;
+  enteredUomIsCarton?: boolean;
+  enteredUomAreaMm2?: string | null;
   /** Omitted for roles that cannot see purchase prices. */
   priceUnit?: string | null;
   unitPurchasePrice?: string | null;
@@ -113,8 +163,9 @@ export interface ListPurchaseOrdersResponse {
 
 export interface CreatePurchaseOrderLineInput {
   id?: string;
-  rrLineId: string;
-  approvalId: string;
+  rrLineId?: string;
+  approvalId?: string;
+  productId?: string;
   enteredQty: string;
   uomCode?: string;
   priceUnit: string;

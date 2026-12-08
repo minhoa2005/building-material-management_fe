@@ -152,7 +152,6 @@ export const ReplenishmentLinesTab: React.FC<ReplenishmentLinesTabProps> = ({
                   <span>{name}</span>
                 )}
               </div>
-              {line.lot?.manufacturerLot && <div>Lô {line.lot.manufacturerLot}</div>}
               {specParts.length > 0 && (
                 <div className="text-(length:--font-size-sm) text-text-secondary break-words">
                   {specParts.join(", ")}

@@ -65,6 +65,17 @@ export interface ReplenishmentApprovalDTO {
   }>;
 }
 
+export interface ReplenishmentApprovalEditDTO {
+  id: string;
+  editedAt: string | null;
+  editedBy: {
+    id: string | null;
+    fullName: string | null;
+  } | null;
+  versionBefore: number;
+  versionAfter: number;
+}
+
 export interface ReplenishmentLinePreviewDTO {
   id: string;
   lineNo: number;
@@ -219,6 +230,7 @@ export interface ReplenishmentDetail {
   lines: ReplenishmentLineDetail[];
   latestDecision: ReplenishmentApprovalDTO | null;
   approvalHistory: ReplenishmentApprovalDTO[];
+  approvalEdits?: ReplenishmentApprovalEditDTO[];
   reservations: Array<{
     id: string;
     demandLineId: string;
@@ -527,6 +539,10 @@ export interface SavedLineConversion {
   enteredUnit: string;
   lotId?: string;
   factor: string;
+  baseUnit?: string | null;
+  isCarton?: boolean;
+  areaMm2?: string | null;
+  packagingSnapshot?: { packageUnit?: string | null; baseUnitsPerPackage?: string | null } | null;
 }
 
 export interface ReplenishmentLotOption {
@@ -535,48 +551,11 @@ export interface ReplenishmentLotOption {
   piecesPerCarton: number;
 }
 
-export interface GetReplenishmentSourceOptionsParams {
-  type: 'stocktakes' | 'saleorders';
-  productId?: string;
-  warehouseId?: string;
-  requestId?: string;
-  page?: number;
-  limit?: number;
-}
-
-export interface ReplenishmentSourceDocItem {
-  id?: string;
-  productId: string;
-  label: string;
-}
-
-export interface ReplenishmentSourceDocument {
-  id: string;
-  documentNo: string;
-  documentType: 'stocktakes' | 'sales_orders';
-  version: number;
-  warehouseId?: string;
-  items: ReplenishmentSourceDocItem[];
-}
-
-export interface ReplenishmentSourceOptionsResponse {
-  items: ReplenishmentSourceDocument[];
-  total: number;
-  page: number;
-  limit: number;
-}
-
 export interface DraftLine extends CreateReplenishmentLineInput {
   id?: string;
   _rowKey?: string;
-  sourceChoice?: string;
   savedConversion?: SavedLineConversion;
   selectedLotPiecesPerCarton?: string | null;
-  sourceDocInfo?: {
-    documentNo: string;
-    documentType: "stocktakes" | "sales_orders";
-    itemLabel?: string;
-  };
 }
 
 export interface DraftValues {
@@ -595,17 +574,7 @@ export type DraftHeaderField =
 
 export type DraftLineField =
   | "productId"
-  | "source"
   | "enteredUnit"
   | "enteredQty"
   | "lotId"
   | "reasonNote";
-
-export interface SourceSelectionResult {
-  source: ReplenishmentSourceInput;
-  docInfo: {
-    documentNo: string;
-    documentType: "stocktakes" | "sales_orders";
-    itemLabel?: string;
-  };
-}

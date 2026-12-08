@@ -1,6 +1,6 @@
 import { triggerDownload } from './download';
-import { packagingLabel } from './packagingLabel';
 import { mm2ToM2, mm3ToM3, mmToM } from './units';
+import type { UnitName } from './useUnitName';
 
 export type ExportRow = Record<string, unknown>;
 export const exportLabels: Record<string, string> = {
@@ -11,7 +11,7 @@ export const exportLabels: Record<string, string> = {
   supplierName: 'Nhà cung cấp', customerName: 'Khách hàng', phone: 'Điện thoại', email: 'Email', address: 'Địa chỉ',
   workflowStatus: 'Trạng thái', status: 'Trạng thái', qualityStatus: 'Chất lượng', quality: 'Chất lượng', ownerType: 'Chủ hàng', owner: 'Chủ hàng',
   baseUnit: 'Đơn vị gốc', baseUnitSnapshot: 'Đơn vị gốc', uomName: 'Đơn vị', uomCode: 'Mã đơn vị', unit: 'Đơn vị', enteredUnit: 'Đơn vị nhập', enteredQty: 'Số lượng nhập',
-  qtyBase: 'Số lượng gốc', quantityBase: 'Số lượng gốc', baseUnitsPerUnit: 'Hệ số quy đổi', piecesPerCarton: 'Số viên/hộp',
+  qtyBase: 'Số lượng gốc', quantityBase: 'Số lượng gốc', baseUnitsPerUnit: 'Hệ số quy đổi', piecesPerCarton: 'SL gốc / đơn vị đóng gói',
   physicalQtyBase: 'Tồn vật lý', ownedQtyBase: 'Tồn cửa hàng', availableQtyBase: 'Khả dụng', reservedQtyBase: 'Đã giữ',
   heldQtyBase: 'Bị chặn', pendingQtyBase: 'Lệnh đang chờ', custodyQtyBase: 'Giữ hộ', transitQtyBase: 'Đang chuyển',
   usableQtyBase: 'Có thể sử dụng', frozen: 'Đang kiểm kê', receivedQtyBase: 'Đã nhận', outstandingQtyBase: 'Còn chờ',
@@ -21,12 +21,12 @@ export const exportLabels: Record<string, string> = {
   origin: 'Nguồn mốc',
   isActive: 'Đang hoạt động', isPickable: 'Cho phép lấy hàng', identificationStatus: 'Xác minh lô',
   lengthMm: 'Dài (m)', widthMm: 'Rộng (m)', heightMm: 'Cao (m)', nominalSize: 'Kích thước',
-  cartonLengthMm: 'Dài hộp (m)', cartonWidthMm: 'Rộng hộp (m)', cartonHeightMm: 'Cao hộp (m)',
+  cartonLengthMm: 'Dài đóng gói (m)', cartonWidthMm: 'Rộng đóng gói (m)', cartonHeightMm: 'Cao đóng gói (m)',
   locationCount: 'Số vị trí', activeLocationCount: 'Vị trí hoạt động', lineCount: 'Số dòng',
   bookQtyBase: 'Tồn sổ', countedQtyBase: 'Thực đếm', differenceBase: 'Chênh lệch', attemptCount: 'Số lần đếm', deltaQty: 'Chênh lệch', cutoverKey: 'Đợt khởi tạo', openingAt: 'Mốc tồn đầu',
   productName: 'Sản phẩm', productSku: 'SKU', lotLabelSnapshot: 'Lô', lotNumber: 'Lô', counterpartyName: 'Đối tác',
   customerPhone: 'Điện thoại khách', deliveryAddress: 'Địa chỉ giao', deliveryDate: 'Ngày giao',
-  totalBoxes: 'Tổng hộp', totalSqm: 'Tổng m²', totalWeightKg: 'Tổng khối lượng (kg)',
+  totalBoxes: 'Tổng đơn vị đóng gói', totalSqm: 'Tổng m²', totalWeightKg: 'Tổng khối lượng (kg)',
   bookQty: 'Tồn sổ', actualQty: 'Thực đếm', diffQty: 'Chênh lệch', notes: 'Ghi chú',
   sourceDoc: 'Chứng từ nguồn', plannedQtyBase: 'Lượng dự kiến', actualQtyBase: 'Lượng thực hiện', remainingQtyBase: 'Lượng còn lại',
   packagingState: 'Bao bì', measuredVolumeMm3: 'Thể tích thực đo (m³)',
@@ -73,7 +73,12 @@ function metricValue(key: string, value: unknown): unknown {
   const converted = key.endsWith('Mm') ? mmToM(value) : key.endsWith('Mm2') ? mm2ToM2(value) : key.endsWith('Mm3') ? mm3ToM3(value) : undefined;
   return converted === undefined ? value : converted ?? value;
 }
-export async function makeWorkbook(title: string, rows: ExportRow[], filters: Record<string, unknown> = {}) {
+export async function makeWorkbook(
+  title: string,
+  rows: ExportRow[],
+  filters: Record<string, unknown> = {},
+  options?: { unitName?: UnitName },
+) {
   const { default: ExcelJS } = await import('exceljs');
   const workbook = new ExcelJS.Workbook();
   workbook.creator = 'WMSD';
@@ -86,8 +91,8 @@ export async function makeWorkbook(title: string, rows: ExportRow[], filters: Re
     // Explicit strings remain literal Excel text, including formula-like product names and long IDs.
     sheet.addRow(Object.fromEntries(keys.map(key => {
       const raw = row[key];
-      const value = typeof raw === 'string' && raw.trim() && ['baseUnit', 'baseUnitSnapshot', 'uomName', 'unit', 'enteredUnit'].includes(key)
-        ? packagingLabel(raw)
+      const value = typeof raw === 'string' && raw.trim() && ['baseUnit', 'baseUnitSnapshot', 'uomCode', 'uomName', 'unit', 'enteredUnit'].includes(key)
+        ? (options?.unitName ? options.unitName(raw) : raw)
         : metricValue(key, raw);
       if (typeof value === 'boolean') return [key, value ? 'Có' : 'Không'];
       const numeric = /Qty|qty|quantity|differenceBase|deltaQty|Mm[23]?$|Per|Count$/.test(key) && typeof value === 'string' && /^-?\d+(\.\d+)?$/.test(value) && value.replace(/[^0-9]/g, '').replace(/^0+/, '').length <= 15;
@@ -101,8 +106,13 @@ export async function makeWorkbook(title: string, rows: ExportRow[], filters: Re
   info.columns = [{ width: 28 }, { width: 70 }];
   return workbook;
 }
-export async function downloadWorkbook(title: string, rows: ExportRow[], filters?: Record<string, unknown>) {
-  const workbook = await makeWorkbook(title, rows, filters);
+export async function downloadWorkbook(
+  title: string,
+  rows: ExportRow[],
+  filters?: Record<string, unknown>,
+  options?: { unitName?: UnitName },
+) {
+  const workbook = await makeWorkbook(title, rows, filters, options);
   await saveWorkbook(workbook, title);
 }
 async function saveWorkbook(workbook: import('exceljs').Workbook, title: string) {

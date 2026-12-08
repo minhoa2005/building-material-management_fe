@@ -3,6 +3,7 @@ import { DownloadOutlined } from '@ant-design/icons';
 import { baseApi } from '@shared/lib';
 import { Button, Tooltip, message } from '@shared/ui';
 import { downloadWorkbook, type ExportRow } from '@shared/lib/excel';
+import { useUnitName } from '@shared/lib/useUnitName';
 
 type Args = { url: string; params?: Record<string, unknown> };
 export function exportPayload(response: unknown): { rows: ExportRow[]; total?: number } {
@@ -36,6 +37,7 @@ const api = baseApi.injectEndpoints({ endpoints: b => ({
 // A disabled export always says why (25/11/2026: the button was greyed out on many pages without explanation).
 const DEFAULT_DISABLED_REASON = 'Chưa xuất được: danh sách đang tải, tải bị lỗi hoặc bộ lọc chưa hợp lệ.';
 export function ExcelExportButton({ url, params, title, rows, disabled, filterRows, disabledReason = DEFAULT_DISABLED_REASON }: Args & { title: string; rows?: ExportRow[]; disabled?: boolean; filterRows?: (rows: ExportRow[]) => ExportRow[]; disabledReason?: string }) {
+  const unitName = useUnitName();
   const [load] = api.useExcelExportRowsMutation();
   const [busy, setBusy] = useState(false);
   const run = async () => {
@@ -44,7 +46,7 @@ export function ExcelExportButton({ url, params, title, rows, disabled, filterRo
       const fetched = rows ?? await load({ url, params }).unwrap();
       const data = filterRows ? filterRows(fetched) : fetched;
       if (!data.length) { message.warning('Không có dữ liệu phù hợp để xuất.'); return; }
-      await downloadWorkbook(title, data, params);
+      await downloadWorkbook(title, data, params, { unitName });
     } catch (error) {
       // Rejected RTK Query payloads (`status` present) are already toasted by the global errorMiddleware.
       const failure = error as { status?: unknown; message?: string };

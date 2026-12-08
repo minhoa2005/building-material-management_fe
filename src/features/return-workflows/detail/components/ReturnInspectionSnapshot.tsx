@@ -2,23 +2,26 @@ import { downloadEvidenceFile } from '../../downloadEvidenceFile';
 import type { ReactNode } from 'react';
 import { ArrowLeftOutlined, FileAddOutlined } from '@ant-design/icons';
 import { Alert, Button, Card, PageContainer, PageHeader, Table, message } from '@shared/ui';
+import { useIsMobile } from '@shared/hooks';
+import { SupplierLineMobileCards, type SupplierLineColumn } from '../../SupplierLineMobileCards';
 import { formatDateTimeVi } from '@shared/lib/format';
 import { useLazyWorkflowEvidenceQuery, type WorkflowDocument } from '../../api';
 import { inspectionPath } from '../../inspectionLabels';
 import { ReturnProductCell } from '../../ReturnProductCell';
 import { useReturnQuantityDisplay } from '../../WorkflowQuantity';
-import { errorText, status } from '../../workflow-ui';
+import { errorText } from '../../workflow-ui';
 import { issuePath } from '@features/goods-issues/presentation';
 import { customerInspectionReceipts, supplierInspectionIssues } from './inspectionDocuments';
 import { ReturnInspectionOverview } from './ReturnInspectionOverview';
 
 import { inspectionPackagingOptions, inspectionQualityOptions } from './returnInspectionFields';
 
-type CheckedLine = { key: string; lineId: string; quantity: string; result?: string; note?: string; qualityCode?: string; packagingCondition?: string };
+type CheckedLine = { key: string; lineId: string; quantity: string; note?: string; qualityCode?: string; packagingCondition?: string };
 
 export function ReturnInspectionSnapshot({ doc, inspectionId, parentPath, warehouse, customer, canOpenSupplierEditor, correctionAction }: {
   doc: WorkflowDocument; inspectionId: string; parentPath: string; warehouse: string; customer: boolean; canOpenSupplierEditor: boolean; correctionAction?: ReactNode;
 }) {
+  const isMobile = useIsMobile();
   const { format: quantityLabel } = useReturnQuantityDisplay();
 
   const [getEvidence, { isFetching }] = useLazyWorkflowEvidenceQuery();
@@ -34,10 +37,9 @@ export function ReturnInspectionSnapshot({ doc, inspectionId, parentPath, wareho
         qualityCode: portion.qualityCode ?? (portion.damageCause === 'NONE' ? 'GOOD'
           : portion.damageCause && portion.damageCause !== 'UNKNOWN' ? 'DAMAGED' : undefined),
         packagingCondition: portion.packagingCondition,
-        result: portion.qualityCode === 'GOOD' ? 'Nhập hàng' : portion.qualityCode === 'DAMAGED' ? 'Trả lại khách' : status(portion.eligibilityStatus),
         note: portion.reason,
       }))
-    : [{ key: record._id, lineId: record.returnLineId, quantity: '0', result: 'Không nhận hàng' }]);
+    : [{ key: record._id, lineId: record.returnLineId, quantity: '0' }]);
   const evidenceIds = new Set(supplierRecord?.evidenceIds ?? batch.flatMap(record => record.portions.flatMap(portion => portion.evidenceIds ?? [])));
   const evidence = doc.evidence?.filter(file => evidenceIds.has(file._id ?? file.id ?? '')) ?? [];
   const correction = doc.inspectionCorrections?.find(row => row.returnVersion === customerRecord?.returnVersion);
@@ -47,6 +49,30 @@ export function ReturnInspectionSnapshot({ doc, inspectionId, parentPath, wareho
   const items = new Map([...(doc.lines ?? []), ...(doc.retiredInspectionLines ?? [])].map(line => [line._id, line]));
   const issues = supplierRecord ? supplierInspectionIssues(doc, supplierRecord) : [];
   const receipts = customerInspectionReceipts(doc, batch);
+
+  const columns: SupplierLineColumn<CheckedLine>[] = [
+    { title: 'STT', width: 42, render: (_, _row, index) => index + 1 },
+    { title: 'Mặt hàng', width: customer ? undefined : 175, render: (_, row) => {
+      const item = items.get(row.lineId);
+      return item ? <ReturnProductCell line={item} /> : '—';
+    } },
+    { title: 'Số lô', width: customer ? undefined : 115, render: (_, row) => items.get(row.lineId)?.lotCode || '—' },
+    ...(!customer ? [
+      { title: 'Nguồn / Vị trí', width: 102, render: (_: unknown, row: CheckedLine) => items.get(row.lineId)?.sourceBinCode || '—' },
+      { title: 'NCC đồng ý hiện tại', width: 94, render: (_: unknown, row: CheckedLine) => {
+        const item = items.get(row.lineId);
+        return item ? quantityLabel(item.progress?.agreed, item) : '—';
+      } },
+      { title: 'Lý do trả', width: 130, render: (_: unknown, row: CheckedLine) => items.get(row.lineId)?.details?.reason || doc.note || '—' },
+    ] : []),
+    { title: 'Thực kiểm', align: 'right', width: customer ? undefined : 84, render: (_, row) => {
+      const item = items.get(row.lineId);
+      return <span className="tabular-nums">{item ? quantityLabel(row.quantity, item) : row.quantity}</span>;
+    } },
+    { title: 'Chất lượng', width: customer ? undefined : 86, render: (_, row) => inspectionQualityOptions.find(option => option.value === row.qualityCode)?.label || '—' },
+    { title: 'Bao bì', width: customer ? undefined : 86, render: (_, row) => inspectionPackagingOptions.find(option => option.value === row.packagingCondition)?.label || '—' },
+    { title: 'Ghi chú', render: (_, row) => row.note || '—' },
+  ];
 
   return <PageContainer>
     <PageHeader title={customer ? 'Phiếu kiểm hàng khách trả' : 'Phiếu kiểm trước khi trả NCC'} subtitle={doc.documentNo}
@@ -75,32 +101,10 @@ export function ReturnInspectionSnapshot({ doc, inspectionId, parentPath, wareho
           <div className="space-y-4">
             {correction && <Alert type="info" showIcon message="Kết quả kiểm đã được mở lại" description={correction.reason} />}
             {replaced && <Button variant="outline" to={parentPath + '?inspectionRecord=' + encodeURIComponent(replaced._id)}>Xem kết quả kiểm trước đó</Button>}
-            <Table<CheckedLine> rowKey="key" dataSource={lines} pagination={false} bordered size="small"
+            {!customer && isMobile ? <SupplierLineMobileCards rows={lines} columns={columns} numbered emptyText="Chưa có dòng hàng kiểm nào." />
+              : <Table<CheckedLine> rowKey="key" dataSource={lines} pagination={false} bordered size="small"
               tableLayout={customer ? undefined : 'fixed'} scroll={{ x: customer ? 'max-content' : 1010 }}
-              className={customer ? undefined : '[&_tbody>tr>td.ant-table-cell]:align-top! [&_tbody>tr>td]:[overflow-wrap:anywhere]'} columns={[
-              { title: 'STT', width: 42, render: (_, _row, index) => index + 1 },
-              { title: 'Mặt hàng', width: customer ? undefined : 175, render: (_, row) => {
-                const item = items.get(row.lineId);
-                return item ? <ReturnProductCell line={item} /> : '—';
-              } },
-              { title: 'Số lô', width: customer ? undefined : 115, render: (_, row) => items.get(row.lineId)?.lotCode || '—' },
-              ...(!customer ? [
-                { title: 'Nguồn / Vị trí', width: 102, render: (_: unknown, row: CheckedLine) => items.get(row.lineId)?.sourceBinCode || '—' },
-                { title: 'NCC đồng ý hiện tại', width: 94, render: (_: unknown, row: CheckedLine) => {
-                  const item = items.get(row.lineId);
-                  return item ? quantityLabel(item.progress?.agreed, item) : '—';
-                } },
-                { title: 'Lý do trả', width: 130, render: (_: unknown, row: CheckedLine) => items.get(row.lineId)?.details?.reason || doc.note || '—' },
-              ] : []),
-              { title: 'Thực kiểm', align: 'right', width: customer ? undefined : 84, render: (_, row) => {
-                const item = items.get(row.lineId);
-                return <span className="tabular-nums">{item ? quantityLabel(row.quantity, item) : row.quantity}</span>;
-              } },
-              { title: 'Chất lượng', width: customer ? undefined : 86, render: (_, row) => inspectionQualityOptions.find(option => option.value === row.qualityCode)?.label || '—' },
-              { title: 'Bao bì', width: customer ? undefined : 86, render: (_, row) => inspectionPackagingOptions.find(option => option.value === row.packagingCondition)?.label || '—' },
-              ...(customer ? [{ title: 'Quyết định', render: (_: unknown, row: CheckedLine) => row.result || '—' }] : []),
-              { title: 'Ghi chú', render: (_, row) => row.note || '—' },
-            ]} />
+              className={customer ? undefined : '[&_tbody>tr>td.ant-table-cell]:align-top! [&_tbody>tr>td]:[overflow-wrap:anywhere]'} columns={columns} />}
             {supplierRecord?.note && <p><strong>Ghi chú</strong> · {supplierRecord.note}</p>}
             {evidence.length > 0 && <section aria-label="Chứng cứ kiểm hàng" className="flex flex-wrap gap-2">
               {evidence.map((file, index) => {

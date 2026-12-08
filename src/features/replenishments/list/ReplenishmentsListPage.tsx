@@ -14,6 +14,7 @@ import {
   Alert,
   Button,
   CollapsibleFilters,
+  DatePicker,
   EmptyState,
   Input,
   PageContainer,
@@ -25,7 +26,7 @@ import {
   Tag,
 } from "@shared/ui";
 import type { ColumnsType } from "@shared/ui/Table";
-import { useCurrentRole, useIsMobile, useStatusTabParam, type StatusTabDefinition } from "@shared/hooks";
+import { useCurrentRole, useHasPermission, useIsMobile, useStatusTabParam, type StatusTabDefinition } from "@shared/hooks";
 import { useDebounce } from "@shared/hooks/useDebounce";
 import {
   workflowStatusMeta,
@@ -52,6 +53,7 @@ export const ReplenishmentsListPage: React.FC = () => {
   const isMobile = useIsMobile();
   const navigate = useNavigate();
   const role = useCurrentRole();
+  const canCreate = useHasPermission("replenishment_request:create");
   const unitName = useUnitName();
 
   // Default tab based on role
@@ -281,7 +283,7 @@ export const ReplenishmentsListPage: React.FC = () => {
       {/* Top Row: Search/Filter date on left, Action buttons on right */}
       <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
         <CollapsibleFilters
-          activeCount={[searchTerm, createdFrom, createdTo].filter(Boolean).length}
+          activeCount={[searchTerm, createdFrom || createdTo].filter(Boolean).length}
           className="grid grid-cols-1 gap-3 md:flex md:flex-wrap md:items-end md:gap-3 flex-1"
         >
           <div className="w-full md:w-64">
@@ -297,31 +299,18 @@ export const ReplenishmentsListPage: React.FC = () => {
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:flex md:items-center md:gap-2">
-            <label className="w-full space-y-1 md:w-auto md:space-y-0 md:flex md:items-center md:gap-2">
-              <span className="block text-(length:--font-size-sm) text-text-secondary md:whitespace-nowrap">Từ ngày:</span>
-              <Input
-                type="date"
-                value={createdFrom}
-                onChange={(e) => {
-                  setCreatedFrom(e.target.value);
-                  setPage(1);
-                }}
-                className="w-full md:w-36"
-              />
-            </label>
-            <label className="w-full space-y-1 md:w-auto md:space-y-0 md:flex md:items-center md:gap-2">
-              <span className="block text-(length:--font-size-sm) text-text-secondary md:whitespace-nowrap">Đến:</span>
-              <Input
-                type="date"
-                value={createdTo}
-                onChange={(e) => {
-                  setCreatedTo(e.target.value);
-                  setPage(1);
-                }}
-                className="w-full md:w-36"
-              />
-            </label>
+          <div className="w-full space-y-1 md:w-auto md:space-y-0 md:flex md:items-center md:gap-2">
+            <span id="rr-created-range-label" className="block text-(length:--font-size-sm) text-text-secondary md:whitespace-nowrap">Ngày tạo:</span>
+            <DatePicker.RangePicker
+              aria-labelledby="rr-created-range-label"
+              value={[createdFrom, createdTo]}
+              onValueChange={([from, to]) => {
+                setCreatedFrom(from);
+                setCreatedTo(to);
+                setPage(1);
+              }}
+              className="w-full md:w-72"
+            />
           </div>
 
           {(searchTerm ||
@@ -351,7 +340,7 @@ export const ReplenishmentsListPage: React.FC = () => {
           >
             Làm mới
           </Button>
-          {(role === 'warehouse' || role === 'sales') && (
+          {canCreate && (
             <Button
               type="primary"
               icon={<PlusOutlined />}

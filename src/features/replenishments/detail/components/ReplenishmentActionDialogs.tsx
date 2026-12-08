@@ -4,6 +4,7 @@ import {
   CheckCircleOutlined,
   CloseCircleOutlined,
   CloseOutlined,
+  EditOutlined,
   ExclamationCircleOutlined,
   LockOutlined,
   SendOutlined,
@@ -82,6 +83,10 @@ export interface ReplenishmentActionDialogsProps {
   onClearCloseError: () => void;
   onCloseReplenishment: () => void;
 
+  editApprovedOpen: boolean;
+  onCloseEditApproved: () => void;
+  onConfirmEditApproved: () => void;
+
   onReloadOrder: () => void;
 }
 
@@ -139,6 +144,9 @@ export const ReplenishmentActionDialogs: React.FC<ReplenishmentActionDialogsProp
   closeError,
   onClearCloseError,
   onCloseReplenishment,
+  editApprovedOpen,
+  onCloseEditApproved,
+  onConfirmEditApproved,
   onReloadOrder,
 }) => {
   return (
@@ -447,6 +455,42 @@ export const ReplenishmentActionDialogs: React.FC<ReplenishmentActionDialogsProp
               placeholder="Ví dụ: Đã đặt đủ nhu cầu thực tế, không cần mua thêm phần còn lại..."
               className="text-(length:--font-size-md)"
             />}</FieldError>
+          </div>
+        </div>
+      </Dialog>
+
+      <Dialog
+        open={editApprovedOpen}
+        onClose={onCloseEditApproved}
+        title={`Xác nhận sửa đề nghị ${documentNo}`}
+        footer={
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
+            <Button
+              variant="outline"
+              leftIcon={<CloseOutlined />}
+              onClick={onCloseEditApproved}
+              className="w-full sm:w-auto"
+            >
+              Hủy
+            </Button>
+            <Button
+              type="primary"
+              leftIcon={<EditOutlined />}
+              onClick={onConfirmEditApproved}
+              className="w-full sm:w-auto"
+            >
+              Tiếp tục sửa
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-4 py-2">
+          <div className="rounded-md bg-status-warning-light border border-status-warning-border p-3 text-text-main text-(length:--font-size-sm) flex items-start gap-2 leading-relaxed">
+            <ExclamationCircleOutlined className="shrink-0 text-base text-status-warning mt-0.5" />
+            <span>
+              Đề nghị đã được duyệt. Sau khi lưu, đề nghị sẽ chờ duyệt lại và Kế toán chưa lập đơn
+              được cho tới khi Owner duyệt. Tiếp tục?
+            </span>
           </div>
         </div>
       </Dialog>

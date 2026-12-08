@@ -1,6 +1,4 @@
-import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
-import { exactOrZero } from '@shared/lib/exactDecimal';
-import { cartonLabel, useUnitName } from '@shared/lib/useUnitName';
+import { resolveCartonSpec, useUnitName } from '@shared/lib/useUnitName';
 import { Table, Tag } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
 import { useIsMobile } from '@shared/hooks';
@@ -11,7 +9,6 @@ import { getQualityTag } from './utils';
 
 export function ReceiptLinesTable({ lines, customerReturn }: { lines: ReceiptLineItem[]; customerReturn?: boolean }) {
   const isMobile = useIsMobile();
-  const {name: packagingName} = usePackagingUnit();
   const productLookup = useProductSpecLookup(lines);
   const getProductSpec = (row: ReceiptLineItem) => row.productSpec ?? productLookup.get(row.productId);
   const unitName = useUnitName();
@@ -20,7 +17,6 @@ export function ReceiptLinesTable({ lines, customerReturn }: { lines: ReceiptLin
   const getEnteredUnit = (row: ReceiptLineItem) => (
     unitName(row.enteredUnit?.trim() || row.enteredUomCodeSnapshot?.trim() || row.packagingSnapshot?.packageUnit?.trim()) || getBaseUnit(row)
   );
-  const cartonName = (row: ReceiptLineItem) => cartonLabel(row, unitName) ?? (customerReturn ? packagingName : '');
   const getQuantity = (row: ReceiptLineItem) => row.qtyBase != null
     ? { qty: row.qtyBase, unit: getBaseUnit(row) }
     : { qty: row.enteredQty, unit: getEnteredUnit(row) };
@@ -103,14 +99,13 @@ export function ReceiptLinesTable({ lines, customerReturn }: { lines: ReceiptLin
       render: (_, row) => {
         const baseUnit = getBaseUnit(row);
         const enteredUnit = customerReturn ? baseUnit : getEnteredUnit(row);
-        const perPackage = row.packagingSnapshot?.baseUnitsPerPackage ?? row.lotSpec?.piecesPerCarton;
-        const pkgUnit = cartonName(row);
+        const spec = resolveCartonSpec(row, unitName);
         return (
           <div className="space-y-0.5">
             <div className="font-medium text-text-main text-(length:--font-size-md)">{enteredUnit || '(thiếu ĐVT)'}</div>
-            {baseUnit && pkgUnit && perPackage != null && exactOrZero(perPackage).gt(0) && (
+            {baseUnit && spec && (
               <div className="text-(length:--font-size-sm) text-text-secondary tabular-nums">
-                ({formatQuantity(perPackage, baseUnit)}/{pkgUnit})
+                ({formatQuantity(spec.perPackage, baseUnit)}/{spec.cartonUnit})
               </div>
             )}
           </div>
@@ -126,18 +121,17 @@ export function ReceiptLinesTable({ lines, customerReturn }: { lines: ReceiptLin
         const { qty, unit } = getQuantity(row);
         const baseUnit = getBaseUnit(row);
         const enteredUnit = getEnteredUnit(row);
-        const perPackage = row.packagingSnapshot?.baseUnitsPerPackage ?? row.lotSpec?.piecesPerCarton;
-        const pkgUnit = cartonName(row);
+        const spec = resolveCartonSpec(row, unitName);
         return (
           <div className="text-right space-y-0.5">
             <div className="tabular-nums font-semibold text-text-main text-(length:--font-size-md)">
               {customerReturn && row.qtyBase != null
-                ? formatCartons(row.qtyBase, perPackage ?? undefined, baseUnit || 'đơn vị gốc', pkgUnit)
+                ? formatCartons(row.qtyBase, spec?.perPackage, baseUnit || 'đơn vị gốc', spec?.cartonUnit ?? '')
                 : formatQuantity(qty, unit)}
             </div>
-            {!customerReturn && baseUnit && pkgUnit && perPackage != null && exactOrZero(perPackage).gt(0) && row.qtyBase != null && (
+            {!customerReturn && baseUnit && spec && row.qtyBase != null && (
               <div className="text-(length:--font-size-sm) text-text-secondary tabular-nums">
-                {formatCartons(row.qtyBase, perPackage, baseUnit, pkgUnit)}
+                {formatCartons(row.qtyBase, spec.perPackage, baseUnit, spec.cartonUnit)}
               </div>
             )}
             {!customerReturn && row.enteredQty !== undefined && (row.enteredQty !== qty || enteredUnit !== unit) && (
@@ -175,8 +169,7 @@ export function ReceiptLinesTable({ lines, customerReturn }: { lines: ReceiptLin
           const { qty, unit } = getQuantity(row);
           const baseUnit = getBaseUnit(row);
           const enteredUnit = getEnteredUnit(row);
-          const perPackage = row.packagingSnapshot?.baseUnitsPerPackage ?? row.lotSpec?.piecesPerCarton;
-          const pkgUnit = cartonName(row);
+          const cartonSpec = resolveCartonSpec(row, unitName);
           const quality = getQualityTag(row.qualityCode ?? row.details?.qualityCode);
           const code = row.destinationLocationCode ?? row.destinationLocationId ?? row.details?.receivingLocationId;
           const lotDetails = [
@@ -239,12 +232,12 @@ export function ReceiptLinesTable({ lines, customerReturn }: { lines: ReceiptLin
                   <dd className="m-0 text-right space-y-0.5">
                     <div className="tabular-nums font-semibold text-text-main text-(length:--font-size-md)">
                       {customerReturn && row.qtyBase != null
-                        ? formatCartons(row.qtyBase, perPackage ?? undefined, baseUnit || 'đơn vị gốc', pkgUnit)
+                        ? formatCartons(row.qtyBase, cartonSpec?.perPackage, baseUnit || 'đơn vị gốc', cartonSpec?.cartonUnit ?? '')
                         : formatQuantity(qty, unit)}
                     </div>
-                    {!customerReturn && baseUnit && pkgUnit && perPackage != null && exactOrZero(perPackage).gt(0) && row.qtyBase != null && (
+                    {!customerReturn && baseUnit && cartonSpec && row.qtyBase != null && (
                       <div className="text-text-secondary tabular-nums">
-                        {formatCartons(row.qtyBase, perPackage, baseUnit, pkgUnit)}
+                        {formatCartons(row.qtyBase, cartonSpec.perPackage, baseUnit, cartonSpec.cartonUnit)}
                       </div>
                     )}
                     {!customerReturn && row.enteredQty !== undefined && (row.enteredQty !== qty || enteredUnit !== unit) && (

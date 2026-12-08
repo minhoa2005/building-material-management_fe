@@ -2,24 +2,24 @@ import { readDocumentDecimal } from "@shared/lib/unitQuantity";
 import { useUnitName } from "@shared/lib/useUnitName";
 import { exactOrZero, parseExactDecimal } from "@shared/lib/exactDecimal";
 import React, { useRef, useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   ArrowLeftOutlined,
   CheckCircleOutlined,
   CloseOutlined,
-  EditOutlined,
   FileAddOutlined,
   SaveOutlined,
   SafetyCertificateOutlined,
-  UnlockOutlined,
 } from "@ant-design/icons";
 import {
   Alert,
   Button,
   Card,
+  DatePicker,
   DetailPageSkeleton,
   InlineValueSkeleton,
   Input,
+  Modal,
   PageContainer,
   PageHeader,
   Select,
@@ -40,16 +40,9 @@ import {
 import { ExcelDocumentExportButton } from "@shared/components/ExcelExportButton";
 import { useHasPermission, useNavigateBack } from "@shared/hooks";
 import { CancelDraftModal } from "../components/CancelDraftModal";
-import {
-  CorrectionBlockersModal,
-  CorrectionSubmitModal,
-} from "../components/InspectionCorrectionModals";
 import type {
-  CorrectionFormSnapshot,
-  CorrectionBlocker,
   InspectionCommandLinePayload,
   InspectionContextResponse,
-  InspectionLineItem,
   InspectionRowErrors,
   InspectionDraftLine,
 } from "@shared/types/inspections/inspection.types";
@@ -59,15 +52,14 @@ import {
 } from "@features/purchase-orders/api/purchaseOrdersApi";
 import {
   useCancelInspectionMutation,
-  useReopenInspectionMutation,
-  useConfirmInspectionMutation,
   useCreateInspectionMutation,
   useGetInspectionContextQuery,
   useGetInspectionDetailQuery,
-  useLazyGetCorrectionPreflightQuery,
   useLazyGetInspectionDetailQuery,
+  useReceiveInspectionMutation,
   useUpdateInspectionMutation,
 } from "../api/inspectionsApi";
+import { getInspectionDisplayStatus } from "../inspectionStatus";
 import {
   InspectionLinesGrid,
   MAX_INSPECTION_LINES,
@@ -79,7 +71,6 @@ import {
   inspectionRowKey,
   lineUnit,
   unitFactor,
-  looseUnitError,
   sumQuantities,
 } from "../components/inspectionQuantities";
 
@@ -130,8 +121,6 @@ function validateInspectionHeader(
 function validateInspectionLines(
   context: InspectionContextResponse,
   lines: InspectionDraftLine[],
-  confirm: boolean,
-  correction: boolean,
 ) {
   const rows: InspectionRowErrors = {};
   lines.forEach((row, index) => {
@@ -147,46 +136,21 @@ function validateInspectionLines(
         ? "Lô không thuộc mặt hàng đã chọn."
         : undefined;
     const enteredUnit =
-      looseUnitError(context, row) ??
-      (poLine &&
+      poLine &&
       row.lotId &&
       !lotId &&
       !unitFactor(context, row, lineUnit(context, row))
         ? "Đơn vị thiếu quy đổi hợp lệ."
-        : undefined);
-    const ownershipDecision =
-      row.qualityCode !== "GOOD" && row.ownershipDecision !== "CUSTODY"
-        ? "Hàng chưa đạt phải chọn Tạm giữ."
-        : (confirm || correction) && row.ownershipDecision === "REJECT"
-          ? "Chọn lại quyết định xử lý cho dòng Từ chối."
-          : undefined;
-    const destinationLocationId =
-      row.ownershipDecision === "ACCEPT" &&
-      (confirm || row.destinationLocationId) &&
-      !context.locations?.some(
-        (loc) =>
-          loc?.kind === "RECEIVING" && loc._id === row.destinationLocationId,
-      )
-        ? "Chưa chọn bãi nhận hàng"
         : undefined;
     const handlingNote =
       (row.handlingNote?.trim().length ?? 0) > 2000
         ? "Ghi chú tối đa 2.000 ký tự."
         : undefined;
-    if (
-      po ||
-      lotId ||
-      enteredUnit ||
-      destinationLocationId ||
-      ownershipDecision ||
-      handlingNote
-    )
+    if (po || lotId || enteredUnit || handlingNote)
       rows[inspectionRowKey(row, index)] = {
         poLineId: po,
         lotId,
         enteredUnit,
-        destinationLocationId,
-        ownershipDecision,
         handlingNote,
       };
   });
@@ -198,8 +162,9 @@ function quantityErrorsByKey(
   lines: InspectionDraftLine[],
   includeUntouched: boolean,
   confirm: boolean,
+  unitName?: ReturnType<typeof useUnitName>,
 ) {
-  const errors = inspectionQuantityErrors(context, lines, includeUntouched, confirm);
+  const errors = inspectionQuantityErrors(context, lines, includeUntouched, confirm, unitName);
   return Object.fromEntries(
     lines.flatMap((line, index) =>
       errors[index] ? [[inspectionRowKey(line, index), errors[index]]] : [],
@@ -209,7 +174,7 @@ function quantityErrorsByKey(
 
 function inspectionSelectionError(lines: InspectionDraftLine[]) {
   return !lines.length
-    ? "Thêm ít nhất một dòng kiểm hàng."
+    ? "Thêm ít nhất một dòng hàng."
     : lines.length > MAX_INSPECTION_LINES
       ? `Tối đa ${MAX_INSPECTION_LINES} dòng mỗi phiếu.`
       : undefined;
@@ -225,9 +190,6 @@ function defaultLines(
   context?: InspectionContextResponse,
 ): InspectionDraftLine[] {
   if (!context) return [];
-  const locationId = context.locations?.find(
-    (row) => row?.kind === "RECEIVING",
-  )?._id;
   return (context.lines ?? []).filter(Boolean).flatMap((line) => {
     const headroom = context.quantities?.find(
       (row) => row && row.lineId === line._id,
@@ -240,10 +202,6 @@ function defaultLines(
         lotId: "",
         enteredQty: "",
         enteredUnit: defaultInspectionUnit(context, line._id),
-        qualityCode: "GOOD",
-        ownershipDecision: "ACCEPT",
-        packagingCondition: "SEALED",
-        destinationLocationId: locationId,
       },
     ];
   });
@@ -256,11 +214,10 @@ type SaveFields = {
   expectedPoVersion: number;
   lines: InspectionCommandLinePayload[];
 };
-type ConfirmFields = {
+type ReceiveFields = {
   expectedVersion: number;
   expectedPoVersion: number;
   operationKey: string;
-  destinations: Array<{ inspectionItemId: string; locationId: string }>;
 };
 type PendingInspection = {
   poId: string;
@@ -270,7 +227,7 @@ type PendingInspection = {
   form: SaveFields;
   confirm: boolean;
   saved?: CommandReceipt;
-  confirmation?: ConfirmFields;
+  confirmation?: ReceiveFields;
 };
 
 export const InspectionFormPage: React.FC = () => {
@@ -285,12 +242,14 @@ export const InspectionFormPage: React.FC = () => {
 
 const InspectionFormContent: React.FC = () => {
   const { id } = useParams();
+  const routerLocation = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const goBack = useNavigateBack("/inspections");
   const canCreate = useHasPermission("goods_receipt_inspection:create");
+  const hasUpdate = useHasPermission("goods_receipt_inspection:update");
+  const hasPost = useHasPermission("goods_receipt_inspection:post");
   const unitName = useUnitName();
-  const canConfirm = useHasPermission("goods_receipt_inspection:update");
   const isCreate = !id || id === "create";
   const inspectionDetailQuery = useGetInspectionDetailQuery(id ?? "", {
     skip: isCreate,
@@ -349,12 +308,8 @@ const InspectionFormContent: React.FC = () => {
 
   const [createInspection] = useCreateInspectionMutation();
   const [updateInspection] = useUpdateInspectionMutation();
-  const [confirmInspection] = useConfirmInspectionMutation();
+  const [receiveInspection] = useReceiveInspectionMutation();
   const [cancelInspection] = useCancelInspectionMutation();
-  const [reopenInspection] = useReopenInspectionMutation();
-  const [reopenOpen, setReopenOpen] = useState(false);
-  const [triggerCorrectionPreflight, preflightState] =
-    useLazyGetCorrectionPreflightQuery();
   const [initialDate] = useState(() => toLocalInputValue(new Date()));
   const [override, setOverride] = useState<{
     key: string;
@@ -363,36 +318,20 @@ const InspectionFormContent: React.FC = () => {
   }>();
   const [formErrors, setFormErrors] = useState<FormErrors>();
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [receiveModalOpen, setReceiveModalOpen] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(() => {
+    const state = routerLocation.state as { receiveError?: string } | null;
+    return typeof state?.receiveError === "string" ? state.receiveError : null;
+  });
   const [pendingAction, setPendingAction] = useState<
-    "draft" | "confirm" | null
+    "draft" | "receive" | null
   >(null);
   const working = pendingAction !== null;
   const [retry, setRetry] = useState(false);
   const pending = useRef<PendingInspection | undefined>(undefined);
   const commandBusy = useRef(false);
   const formRef = useRef<HTMLDivElement>(null);
-  const [correctionTargetId, setCorrectionTargetId] = useState<string | null>(
-    null,
-  );
-  const [blockerModal, setBlockerModal] = useState<{
-    targetId: string;
-    blockers: CorrectionBlocker[];
-    reason?: string;
-    errorMsg?: string;
-  } | null>(null);
-  const [correctionSnapshot, setCorrectionSnapshot] =
-    useState<CorrectionFormSnapshot | null>(null);
-  const [correctionVersion, setCorrectionVersion] = useState<number>(0);
-  const correctionActive = Boolean(
-    !isCreate && id && correctionTargetId === id && inspectionDoc?._id === id,
-  );
-  const blockerModalOpen = Boolean(
-    !isCreate && id && blockerModal?.targetId === id,
-  );
   const formKey = isCreate ? targetPoId : id;
-  const firstLocation = context?.locations?.find(
-    (row) => row?.kind === "RECEIVING",
-  )?._id;
   const initial: Draft = {
     deliveryReference: inspectionDoc?.header.deliveryReference ?? "",
     deliveredBy: inspectionDoc?.header.delivererName ?? "",
@@ -403,38 +342,26 @@ const InspectionFormContent: React.FC = () => {
     lines: isCreate
       ? defaultLines(context)
       : (inspectionDoc?.lines ?? []).filter(Boolean).map((line) => {
-          const ownershipDecision =
-            line.details?.ownershipDecision ??
-            (line.details?.disposition === "PENDING"
-              ? "CUSTODY"
-              : (line.details?.disposition ?? "ACCEPT"));
           const storedQty = String(line.enteredQty ?? line.qtyBase ?? "0");
           return {
             ...line,
-            id: correctionActive ? undefined : line._id,
+            id: line._id,
             poLineId: line.details?.poLineId ?? "",
             enteredQty: parseExactDecimal(storedQty)?.toFixed() ?? storedQty,
             enteredUnit:
               line.enteredUnit ??
-              line.baseUnitSnapshot ??
-              line.enteredUomCodeSnapshot,
-            savedConversion: !correctionActive && line.baseUnitsPerUnit ? {
+              line.enteredUomCodeSnapshot ??
+              line.baseUnitSnapshot,
+            savedConversion: line.baseUnitsPerUnit ? {
+              poLineId: line.details?.poLineId,
               lotId: line.lotId,
               enteredUnit: line.enteredUnit ?? line.enteredUomCodeSnapshot ?? line.baseUnitSnapshot,
+              baseUnit: line.baseUnitSnapshot,
               baseUnitsPerUnit: line.baseUnitsPerUnit,
               piecesPerCarton: line.packagingSnapshot?.baseUnitsPerPackage,
+              packageUnit: line.packagingSnapshot?.packageUnit,
             } : undefined,
-            qualityCode: line.details?.qualityCode ?? "GOOD",
-            ownershipDecision,
-            packagingCondition: line.details?.packagingCondition ?? "SEALED",
             handlingNote: line.details?.handlingNote,
-            destinationLocationId:
-              ownershipDecision === "ACCEPT"
-                ? (line.details?.receivingLocationId ??
-                  (inspectionDoc?.workflowStatus === "DRAFT" || correctionActive
-                    ? firstLocation
-                    : undefined))
-                : undefined,
           };
         }),
   };
@@ -452,6 +379,7 @@ const InspectionFormContent: React.FC = () => {
   const change = (patch: Partial<Draft>) => {
     if (working || retry || commandBusy.current) return;
     const next = { ...form, ...patch };
+    setSubmitError(null);
     setOverride({
       key: formKey ?? "",
       form: next,
@@ -471,7 +399,7 @@ const InspectionFormContent: React.FC = () => {
   };
   const changeLines = (next: InspectionDraftLine[]) => {
     const confirm = Boolean(currentErrors?.confirm);
-    const detected = context ? quantityErrorsByKey(context, next, true, confirm) : {};
+    const detected = context ? quantityErrorsByKey(context, next, true, confirm, unitName) : {};
     const quantities = Object.fromEntries(next.flatMap((line, index) => {
       const key = inspectionRowKey(line, index);
       return (line.quantityTouched || currentErrors?.quantities[key]) && detected[key]
@@ -484,26 +412,29 @@ const InspectionFormContent: React.FC = () => {
       selection: currentErrors?.header ? inspectionSelectionError(next) : undefined,
       quantities,
       rows: currentErrors?.rows && context
-        ? validateInspectionLines(context, next, confirm, correctionActive)
+        ? validateInspectionLines(context, next)
         : undefined,
     });
   };
   const isConfirmed = inspectionDoc?.workflowStatus === "CONFIRMED";
   const isCancelled = inspectionDoc?.workflowStatus === "CANCELLED";
-  const canCorrect = Boolean(
-    !isCreate && isConfirmed && inspectionDoc?.capabilities?.correct,
+  const displayStatus = inspectionDoc?.displayStatus ?? inspectionDoc?.workflowStatus;
+  const statusInfo = isCreate
+    ? getInspectionDisplayStatus({ displayStatus: "DRAFT" })
+    : getInspectionDisplayStatus(inspectionDoc);
+  const resolvedReceiptId = inspectionDoc?.receiptId ?? inspectionDoc?.goodsReceiptId;
+  const canEditDoc = Boolean(
+    inspectionDoc?.capabilities?.edit ?? inspectionDoc?.capabilities?.update,
   );
-  const canReopen = Boolean(
-    !isCreate && isConfirmed && inspectionDoc?.capabilities?.reopen && context,
-  );
-  const readOnly = isCreate
-    ? !canCreate
-    : !(correctionActive || inspectionDoc?.capabilities?.edit);
+  const canReceive = isCreate
+    ? hasUpdate && hasPost
+    : Boolean(inspectionDoc?.capabilities?.receive);
+  const readOnly = isCreate ? !canCreate : !canEditDoc;
   const locked = readOnly || working || retry;
 
   const buildValidatedForm = (
     activeContext: InspectionContextResponse | undefined,
-    requireReceivingLocation: boolean,
+    checkPoHeadroom: boolean,
   ): SaveFields | null => {
     const expectedPoVersion = activeContext?.purchaseOrder.version;
     const header = validateInspectionHeader(
@@ -512,15 +443,10 @@ const InspectionFormContent: React.FC = () => {
       expectedPoVersion,
     );
     const quantities = activeContext
-      ? quantityErrorsByKey(activeContext, lines, true, requireReceivingLocation)
+      ? quantityErrorsByKey(activeContext, lines, true, checkPoHeadroom, unitName)
       : {};
     const rows = activeContext
-      ? validateInspectionLines(
-          activeContext,
-          lines,
-          requireReceivingLocation,
-          correctionActive,
-        )
+      ? validateInspectionLines(activeContext, lines)
       : {};
     const selection =
       targetPoId && activeContext ? inspectionSelectionError(lines) : undefined;
@@ -530,7 +456,7 @@ const InspectionFormContent: React.FC = () => {
       quantities,
       rows,
       selection,
-      confirm: requireReceivingLocation,
+      confirm: checkPoHeadroom,
     });
     if (
       expectedPoVersion == null ||
@@ -551,29 +477,34 @@ const InspectionFormContent: React.FC = () => {
           .filter(Boolean)
           .join(" - ") || undefined, // BE stores one field; receivingMappers splits "name - phone"
       lines: lines.map((row) => ({
-        id: row.id,
+        ...(row.id ? { id: row.id } : {}),
         poLineId: row.poLineId,
         lotId: row.lotId,
         enteredQty: readDocumentDecimal(row.enteredQty).value!.toFixed(),
         enteredUnit: row.enteredUnit,
-        qualityCode: row.qualityCode,
-        ownershipDecision: row.ownershipDecision,
-        packagingCondition: row.packagingCondition,
         handlingNote: row.handlingNote?.trim() || undefined,
-        receivingLocationId:
-          row.ownershipDecision === "ACCEPT"
-            ? row.destinationLocationId || undefined
-            : undefined,
       })),
     };
   };
 
   const savedOnCreate = useRef<{ id: string; version: number; poId: string } | null>(null);
 
-  const run = async (confirm: boolean) => {
+  const openReceiveModal = async () => {
+    if (commandBusy.current || (!pending.current && readOnly) || !canReceive) return;
+    let activeContext = context;
+    if (!activeContext && targetPoId) {
+      activeContext = (await contextQuery.refetch()).data?.data;
+    }
+    const validated = buildValidatedForm(activeContext, true);
+    if (!validated) return;
+    setSubmitError(null);
+    setReceiveModalOpen(true);
+  };
+
+  const run = async (receive: boolean) => {
     if (
       commandBusy.current ||
-      (!pending.current && (readOnly || correctionActive))
+      (!pending.current && readOnly)
     )
       return;
     commandBusy.current = true;
@@ -585,19 +516,20 @@ const InspectionFormContent: React.FC = () => {
         if (!activeContext && targetPoId) {
           activeContext = (await contextQuery.refetch()).data?.data;
         }
-        const validated = buildValidatedForm(activeContext, confirm);
+        const validated = buildValidatedForm(activeContext, receive);
         if (!validated) return;
         command = {
           poId: targetPoId,
           id: inspectionDoc?._id ?? savedDraft?.id,
           version: inspectionDoc?.version ?? savedDraft?.version,
           key: crypto.randomUUID(),
-          confirm,
+          confirm: receive,
           form: validated,
         };
         pending.current = command;
       }
-      setPendingAction(command.confirm ? "confirm" : "draft");
+      setSubmitError(null);
+      setPendingAction(command.confirm ? "receive" : "draft");
       const saved =
         command.saved ??
         (command.id && command.version != null
@@ -613,16 +545,13 @@ const InspectionFormContent: React.FC = () => {
               poId: command.poId,
               body: {
                 ...command.form,
-                lines: command.form.lines.map((row) => ({
-                  ...row,
-                  id: undefined,
-                })),
+                lines: command.form.lines.map(({ id: _lineId, ...row }) => row),
                 creationKey: command.key,
               },
             }).unwrap()
         ).data;
       if (!saved?.id || !Number.isInteger(saved.version)) {
-        throw new Error("Invalid inspection save receipt");
+        throw new Error("Không nhận được phản hồi lưu phiếu hợp lệ");
       }
       command.saved = saved;
       if (command.confirm) {
@@ -651,12 +580,15 @@ const InspectionFormContent: React.FC = () => {
             return {
               ...row, id: item?._id,
               savedConversion: item?.baseUnitsPerUnit ? {
+                poLineId: row.poLineId,
                 lotId: item.lotId, enteredUnit: item.enteredUnit, baseUnitsPerUnit: item.baseUnitsPerUnit,
+                baseUnit: item.baseUnitSnapshot,
                 piecesPerCarton: item.packagingSnapshot?.baseUnitsPerPackage,
+                packageUnit: item.packagingSnapshot?.packageUnit,
               } : row.savedConversion,
             };
           });
-          const quantities = quantityErrorsByKey(freshContext.data, savedLines, true, true);
+          const quantities = quantityErrorsByKey(freshContext.data, savedLines, true, true, unitName);
           if (Object.keys(quantities).length) {
             if (isCreate) savedOnCreate.current = { ...saved, poId: command.poId };
             else void inspectionDetailQuery.refetch();
@@ -667,49 +599,36 @@ const InspectionFormContent: React.FC = () => {
             });
             pending.current = undefined;
             setRetry(false);
+            setReceiveModalOpen(false);
             setFormErrors({ formKey, quantities, confirm: true });
             focusFirstFieldError(formRef.current);
-            message.warning("Đã lưu nháp. Kiểm tra lại số lượng trước khi chốt.");
+            message.warning("Đã lưu nháp. Kiểm tra lại số lượng trước khi nhập kho.");
             return;
           }
           command.confirmation = {
             expectedVersion: saved.version,
             expectedPoVersion: freshContext.data.purchaseOrder.version,
             operationKey: crypto.randomUUID(),
-            destinations: command.form.lines.flatMap((row, i) =>
-              row.ownershipDecision === "ACCEPT" &&
-              row.receivingLocationId &&
-              persisted[i]?._id
-                ? [
-                    {
-                      inspectionItemId: persisted[i]._id,
-                      locationId: row.receivingLocationId,
-                    },
-                  ]
-                : [],
-            ),
           };
         }
-        const { data } = await confirmInspection({
+        const { data } = await receiveInspection({
           id: saved.id,
           body: command.confirmation,
         }).unwrap();
         if (data?.id !== saved.id || !Array.isArray(data.resultRefs)) {
-          throw new Error("Invalid inspection confirmation receipt");
+          throw new Error("Không nhận được phản hồi nhập kho hợp lệ");
         }
         const receiptId = refOf(data, "goods_receipts");
-        const custodyId = refOf(data, "custody_receipts");
-        message.success("Đã chốt kiểm hàng");
+        message.success("Nhập kho thành công");
+        setReceiveModalOpen(false);
         if (receiptId)
           navigate(`/receipts/${encodeURIComponent(receiptId)}?kind=PURCHASE`);
-        else if (custodyId)
-          navigate(`/custody-receipts/${encodeURIComponent(custodyId)}`);
         else
           navigate(`/inspections/${encodeURIComponent(saved.id)}`, {
             replace: true,
           });
       } else {
-        message.success("Đã lưu nháp phiếu kiểm hàng");
+        message.success("Đã lưu nháp phiếu nhập kho");
         if (isCreate)
           navigate(`/inspections/${encodeURIComponent(saved.id)}`, {
             replace: true,
@@ -722,133 +641,70 @@ const InspectionFormContent: React.FC = () => {
     } catch (error) {
       const uncertain = !!command && uncertainCommand(error);
       setRetry(uncertain);
-      if (!uncertain) {
+      const errMessage = commandError(
+        error,
+        uncertain
+          ? "Chưa xác định kết quả. Hãy thử lại."
+          : "Không thể lưu phiếu",
+      );
+      if (uncertain) {
+        setReceiveModalOpen(false);
+      } else {
         pending.current = undefined;
-        if (isCreate && command?.saved)
+        if (isCreate && command?.saved) {
+          setReceiveModalOpen(false);
           navigate(`/inspections/${encodeURIComponent(command.saved.id)}`, {
             replace: true,
+            state: { receiveError: errMessage },
           });
-        else if (
-          !isCreate &&
-          command &&
-          error &&
-          typeof error === "object" &&
-          "status" in error &&
-          error.status === 409
-        ) {
-          void inspectionDetailQuery.refetch();
-          void contextQuery.refetch();
+        } else {
+          setSubmitError(errMessage);
+          if (
+            !isCreate &&
+            command &&
+            error &&
+            typeof error === "object" &&
+            "status" in error &&
+            error.status === 409
+          ) {
+            void inspectionDetailQuery.refetch();
+            void contextQuery.refetch();
+          }
         }
       }
       if (error instanceof Error)
-        message.error(
-          commandError(
-            error,
-            uncertain
-              ? "Chưa xác định kết quả. Hãy thử lại."
-              : "Không thể lưu phiếu",
-          ),
-        );
+        message.error(errMessage);
     } finally {
       commandBusy.current = false;
       setPendingAction(null);
     }
   };
 
-  const checkCorrectionPreflight = async () => {
-    if (!inspectionDoc || preflightState.isFetching) return;
-    try {
-      const res = await triggerCorrectionPreflight(inspectionDoc._id).unwrap();
-      const preflight = res.data;
-      if (preflight.eligible && preflight.blockers.length === 0) {
-        setBlockerModal(null);
-        setFormErrors(undefined);
-        setOverride(undefined);
-        setCorrectionVersion(
-          Math.max(inspectionDoc.version, preflight.inspectionVersion),
-        );
-        setCorrectionTargetId(inspectionDoc._id);
-      } else {
-        setBlockerModal({
-          targetId: inspectionDoc._id,
-          blockers: preflight.blockers,
-          reason: preflight.reason,
-        });
-      }
-    } catch (error) {
-      if (error instanceof Error) message.error(error.message);
-      setBlockerModal({
-        targetId: inspectionDoc._id,
-        blockers: [],
-        errorMsg: commandError(
-          error,
-          "Không thể kiểm tra điều kiện sửa kết quả kiểm.",
-        ),
-      });
-    }
-  };
-
-  const exitCorrection = () => {
-    setCorrectionTargetId(null);
-    setCorrectionSnapshot(null);
-    setFormErrors(undefined);
-    setOverride(undefined);
-  };
-
-  const refreshCorrectionForm = async () => {
-    const { data: freshContext } = await contextQuery.refetch().unwrap();
-    const validated = buildValidatedForm(freshContext, false);
-    return validated ? { ...validated, lines: validated.lines.map(({ id: _lineId, ...row }) => row) } : null;
-  };
-
-  const openCorrectionSubmit = async () => {
-    if (!inspectionDoc) return;
-    let activeContext = context;
-    if (!activeContext && targetPoId) {
-      activeContext = (await contextQuery.refetch()).data?.data;
-    }
-    const validated = buildValidatedForm(activeContext, false);
-    if (!validated) return;
-    setCorrectionSnapshot({
-      ...validated,
-      lines: validated.lines.map(({ id: _lineId, ...rest }) => rest),
-    });
-  };
-
   if (!isCreate && inspectionDetailQuery.isLoading) {
     return (
       <DetailPageSkeleton
-        title="Phiếu kiểm hàng"
+        title="Phiếu nhập kho"
         breadcrumbItems={[
-          { title: "Kiểm hàng", path: "/inspections" },
+          { title: "Tạo phiếu nhập kho", path: "/inspections" },
           "Chi tiết",
         ]}
-        ariaLabel="Đang tải phiếu kiểm hàng"
+        ariaLabel="Đang tải phiếu nhập kho"
         tableRows={4}
-        tableColumns={7}
+        tableColumns={6}
       />
     );
   }
   if (!isCreate && !inspectionDoc)
-    return <Alert type="error" message="Không tải được phiếu kiểm hàng" />;
+    return <Alert type="error" message="Không tải được phiếu nhập kho" />;
 
-  // Counted units differ per line, so totals are shown as cartons + loose pieces and base units.
-  const summarizeDecision = (
-    decision: InspectionLineItem["ownershipDecision"],
-  ) => {
-    const matched = lines.filter((l) => l.ownershipDecision === decision);
-    const total = sumQuantities(context, matched);
-    const hasQty =
-      matched.length > 0 &&
-      (exactOrZero(total.base).gt(0) ||
-        matched.some((l) => exactOrZero(l.enteredQty).gt(0)));
-    return { matched, hasQty, text: describeQuantities(total, unitName) };
-  };
-  const acceptedSummary = summarizeDecision("ACCEPT");
-  const custodySummary = summarizeDecision("CUSTODY");
-  const rejectedSummary = summarizeDecision("REJECT");
+  const totalSummary = sumQuantities(context, lines);
+  const totalHasQty =
+    lines.length > 0 &&
+    (exactOrZero(totalSummary.base).gt(0) ||
+      lines.some((l) => exactOrZero(l.enteredQty).gt(0)));
+  const totalSummaryText = describeQuantities(totalSummary, unitName);
   // After posting, the PO's outstanding quantity already excludes this document, so the comparison stops making sense.
-  const compareWithPo = !isCancelled && (!isConfirmed || correctionActive);
+  const compareWithPo = !isCancelled && !isConfirmed;
 
   return (
     <PageContainer>
@@ -856,14 +712,14 @@ const InspectionFormContent: React.FC = () => {
         <PageHeader
           title={
             isCreate
-              ? "Kiểm hàng mới"
-              : `Phiếu kiểm hàng #${inspectionDoc?.documentNo || id}`
+              ? "Tạo phiếu nhập kho"
+              : `Phiếu nhập kho #${inspectionDoc?.receiptCode || inspectionDoc?.documentNo || id}`
           }
           breadcrumbItems={[
-            { title: "Kiểm hàng", path: "/inspections" },
+            { title: "Tạo phiếu nhập kho", path: "/inspections" },
             isCreate
-              ? "Kiểm hàng mới"
-              : inspectionDoc?.documentNo || id || "Chi tiết",
+              ? "Tạo mới"
+              : inspectionDoc?.receiptCode || inspectionDoc?.documentNo || id || "Chi tiết",
           ]}
         />
 
@@ -880,42 +736,49 @@ const InspectionFormContent: React.FC = () => {
             {!isCreate && inspectionDoc && (
               <ExcelDocumentExportButton
                 document={inspectionDoc}
-                title={inspectionDoc.documentNo}
+                title={inspectionDoc.receiptCode || inspectionDoc.documentNo}
               />
             )}
-            {canReopen && !retry && !working && (
-              <Button
-                variant="outline"
-                leftIcon={<UnlockOutlined />}
-                className="flex-1 md:flex-none"
-                onClick={() => setReopenOpen(true)}
-              >
-                Mở lại phiếu kiểm
-              </Button>
-            )}
-            {canCorrect && !correctionActive && !retry && !working && (
-              <Button
-                variant="outline"
-                leftIcon={<EditOutlined />}
-                loading={preflightState.isFetching}
-                className="flex-1 md:flex-none"
-                onClick={() => void checkCorrectionPreflight()}
-              >
-                Sửa kết quả kiểm
-              </Button>
-            )}
-            {isConfirmed && inspectionDoc?.goodsReceiptId && (
+            {displayStatus === "RECEIVED" && resolvedReceiptId && (
               <Button
                 type="primary"
                 leftIcon={<FileAddOutlined />}
                 className="w-full md:w-auto"
                 onClick={() =>
                   navigate(
-                    `/receipts/${encodeURIComponent(inspectionDoc.goodsReceiptId!)}?kind=PURCHASE`,
+                    `/receipts/${encodeURIComponent(resolvedReceiptId)}?kind=PURCHASE`,
                   )
                 }
               >
-                Phiếu nhập
+                Mở phiếu nhập / Đảo
+              </Button>
+            )}
+            {displayStatus === "REVERSED" && targetPoId && (
+              <Button
+                type="primary"
+                leftIcon={<FileAddOutlined />}
+                className="w-full md:w-auto"
+                onClick={() =>
+                  navigate(
+                    `/inspections/create?poId=${encodeURIComponent(targetPoId)}`,
+                  )
+                }
+              >
+                Tạo phiếu nhập kho mới từ PO
+              </Button>
+            )}
+            {displayStatus === "CONFIRMED" && resolvedReceiptId && (
+              <Button
+                type="primary"
+                leftIcon={<FileAddOutlined />}
+                className="w-full md:w-auto"
+                onClick={() =>
+                  navigate(
+                    `/receipts/${encodeURIComponent(resolvedReceiptId)}?kind=PURCHASE`,
+                  )
+                }
+              >
+                Mở phiếu nhập
               </Button>
             )}
             {isConfirmed &&
@@ -941,7 +804,7 @@ const InspectionFormContent: React.FC = () => {
           <Alert
             type="warning"
             showIcon
-            message="Chưa xác định kết quả thao tác kiểm hàng."
+            message="Chưa xác định kết quả thao tác nhập kho."
             action={
               <div className="flex flex-wrap gap-2">
                 {!isCreate && (
@@ -957,7 +820,7 @@ const InspectionFormContent: React.FC = () => {
                   size="small"
                   type="primary"
                   loading={working}
-                  onClick={() => void run(false)}
+                  onClick={() => void run(Boolean(pending.current?.confirm))}
                 >
                   Thử lại
                 </Button>
@@ -966,28 +829,11 @@ const InspectionFormContent: React.FC = () => {
           />
         )}
 
-        {inspectionDoc?.replacedBy && (
+        {submitError && !receiveModalOpen && (
           <Alert
-            type="warning"
+            type="error"
             showIcon
-            message={`Kết quả kiểm này đã được thay bằng phiếu ${inspectionDoc.replacedBy.documentNo}${
-              inspectionDoc.replacedBy.workflowStatus === "DRAFT"
-                ? " (đang nháp)"
-                : ""
-            }.`}
-            action={
-              <Button
-                size="small"
-                variant="outline"
-                onClick={() =>
-                  navigate(
-                    `/inspections/${encodeURIComponent(inspectionDoc.replacedBy!._id)}`,
-                  )
-                }
-              >
-                Xem phiếu thay thế
-              </Button>
-            }
+            message={submitError}
           />
         )}
 
@@ -998,8 +844,8 @@ const InspectionFormContent: React.FC = () => {
             message={
               <>
                 {previousInspectionNo
-                  ? `Phiếu kiểm thay thế cho phiếu ${previousInspectionNo}`
-                  : "Phiếu kiểm thay thế cho phiếu trước đó"}
+                  ? `Phiếu nhập kho thay thế cho phiếu ${previousInspectionNo}`
+                  : "Phiếu nhập kho thay thế cho phiếu trước đó"}
                 {inspectionDoc.header.correctionReason
                   ? `, Lý do: ${inspectionDoc.header.correctionReason}`
                   : ""}
@@ -1025,10 +871,10 @@ const InspectionFormContent: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Khung Thông tin chung (8 cột) */}
           <Card className="lg:col-span-8 rounded-md border border-border-divider bg-white">
-            <h3 className="text-sm font-bold text-text-main border-b border-border-divider pb-2 mb-4">
+            <h3 className="text-(length:--font-size-md) font-bold text-text-main border-b border-border-divider pb-2 mb-4">
               Thông tin chung
             </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 text-(length:--font-size-sm)">
               <div>
                 <label className="block text-text-secondary mb-1">
                   Đơn mua hàng *
@@ -1056,6 +902,7 @@ const InspectionFormContent: React.FC = () => {
                         onChange={(poId: string) => {
                           setOverride(undefined);
                           setFormErrors(undefined);
+                          setSubmitError(null);
                           setSearchParams({ poId });
                         }}
                       />
@@ -1092,12 +939,12 @@ const InspectionFormContent: React.FC = () => {
               </div>
               <div>
                 <label className="block text-text-secondary mb-1">
-                  Kho tiếp nhận *
+                  Kho nhận *
                 </label>
                 {targetPoId && poDetailQuery.isFetching && !poData ? (
                   <div className="flex h-8 items-center rounded-sm border border-border-divider bg-bg-surface/40 px-3">
                     <InlineValueSkeleton
-                      ariaLabel="Đang tải kho tiếp nhận"
+                      ariaLabel="Đang tải kho nhận"
                       className="w-28"
                     />
                   </div>
@@ -1116,7 +963,7 @@ const InspectionFormContent: React.FC = () => {
                   htmlFor="inspection-deliveryReference"
                   className="block text-text-secondary mb-1"
                 >
-                  Số phiếu giao NCC
+                  Số chứng từ giao
                 </label>
                 <FieldError error={currentErrors?.header?.deliveryReference}>
                   {(aria) => (
@@ -1206,17 +1053,18 @@ const InspectionFormContent: React.FC = () => {
                 </label>
                 <FieldError error={currentErrors?.header?.arrivedAt}>
                   {(aria) => (
-                    <Input
+                    <DatePicker
                       {...aria}
                       id="inspection-arrivedAt"
                       status={
                         currentErrors?.header?.arrivedAt ? "error" : undefined
                       }
-                      type="datetime-local"
+                      showTime={{ format: "HH:mm" }}
+                      disableFuture
                       disabled={locked}
-                      max={toLocalInputValue(new Date())}
                       value={arrivedAt}
-                      onChange={(e) => change({ arrivedAt: e.target.value })}
+                      className="w-full"
+                      onValueChange={(next) => change({ arrivedAt: next })}
                     />
                   )}
                 </FieldError>
@@ -1227,62 +1075,40 @@ const InspectionFormContent: React.FC = () => {
           {/* Khung Theo dõi tình trạng (4 cột) */}
           <Card className="lg:col-span-4 rounded-md border border-border-divider bg-white">
             <div className="space-y-4">
-              <h3 className="text-sm font-bold text-text-main border-b border-border-divider pb-2">
+              <h3 className="text-(length:--font-size-md) font-bold text-text-main border-b border-border-divider pb-2">
                 Theo dõi tình trạng
               </h3>
-              <div className="space-y-3 text-sm">
+              <div className="space-y-3 text-(length:--font-size-md)">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-medium text-text-secondary">
                     Trạng thái:
                   </span>
-                  <Tag
-                    color={
-                      isConfirmed
-                        ? "success"
-                        : isCancelled
-                          ? "error"
-                          : "warning"
-                    }
-                  >
-                    {isConfirmed
-                      ? "Đã chốt kiểm"
-                      : isCancelled
-                        ? "Đã hủy"
-                        : "Bản nháp"}
+                  <Tag color={statusInfo.color} className="m-0 text-(length:--font-size-sm) text-text-main!">
+                    {statusInfo.label}
                   </Tag>
                 </div>
+                {inspectionDoc?.receiptCode && (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-medium text-text-secondary">
+                      Mã phiếu nhập:
+                    </span>
+                    <span className="font-mono font-semibold text-text-main">
+                      {inspectionDoc.receiptCode}
+                    </span>
+                  </div>
+                )}
                 <div className="flex items-center justify-between gap-2 border-t border-border-divider pt-3">
                   <span className="font-medium text-text-secondary">
-                    Nhập kho:
+                    Tổng thực nhận:
                   </span>
-                  <strong className="text-right text-status-success font-semibold tabular-nums">
-                    {acceptedSummary.matched.length
-                      ? acceptedSummary.text
+                  <strong className="text-right text-text-main font-semibold tabular-nums">
+                    {totalHasQty
+                      ? totalSummaryText
                       : lines.length
                         ? "0"
                         : "—"}
                   </strong>
                 </div>
-                {custodySummary.hasQty && (
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium text-text-secondary">
-                      Tạm giữ:
-                    </span>
-                    <strong className="text-right text-text-main font-semibold tabular-nums">
-                      {custodySummary.text}
-                    </strong>
-                  </div>
-                )}
-                {rejectedSummary.hasQty && (
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium text-text-secondary">
-                      Từ chối:
-                    </span>
-                    <strong className="text-right text-status-danger font-semibold tabular-nums">
-                      {rejectedSummary.text}
-                    </strong>
-                  </div>
-                )}
               </div>
             </div>
           </Card>
@@ -1292,8 +1118,8 @@ const InspectionFormContent: React.FC = () => {
         <Card className="rounded-md border border-border-divider bg-white">
           <div className="space-y-4">
             <div className="flex items-center justify-between border-b border-border-divider pb-2">
-              <h3 className="text-sm font-bold text-text-main">
-                Chi tiết kiểm hàng
+              <h3 className="text-(length:--font-size-md) font-bold text-text-main">
+                Chi tiết hàng hóa
               </h3>
             </div>
 
@@ -1301,7 +1127,7 @@ const InspectionFormContent: React.FC = () => {
             {contextQuery.isError && (
               <Alert
                 type="error"
-                message="Không tải được dữ liệu kiểm hàng của đơn mua"
+                message="Không tải được dữ liệu đơn mua để nhập kho"
               />
             )}
             {isCreate && poListError && (
@@ -1314,7 +1140,7 @@ const InspectionFormContent: React.FC = () => {
               <Alert
                 type="info"
                 showIcon
-                message="Chọn đơn mua hàng ở mục “Thông tin chung” để bắt đầu kiểm hàng"
+                message="Chọn đơn mua hàng ở mục “Thông tin chung” để bắt đầu tạo phiếu nhập kho"
                 description={
                   !poListLoading && !poListError && purchaseOrders.length === 0
                     ? "Hiện chưa có đơn mua nào ở trạng thái Chờ nhận hoặc Nhận một phần trong kho bạn phụ trách."
@@ -1325,7 +1151,7 @@ const InspectionFormContent: React.FC = () => {
               <TableSkeleton
                 rows={4}
                 columns={6}
-                ariaLabel="Đang tải dữ liệu kiểm hàng của đơn mua"
+                ariaLabel="Đang tải dữ liệu đơn mua"
               />
             ) : nothingToReceive ? (
               <Alert type="info" message="Đơn đã nhận đủ" />
@@ -1346,7 +1172,7 @@ const InspectionFormContent: React.FC = () => {
 
         {cancelOpen && inspectionDoc && (
           <CancelDraftModal
-            title="Hủy phiếu kiểm hàng"
+            title="Hủy phiếu nhập kho"
             onClose={() => setCancelOpen(false)}
             submit={async (reason, operationKey) => {
               await cancelInspection({
@@ -1363,143 +1189,129 @@ const InspectionFormContent: React.FC = () => {
           />
         )}
 
-        {reopenOpen && inspectionDoc && context && (
-          <CancelDraftModal
-            title="Mở lại phiếu kiểm"
-            onClose={() => setReopenOpen(false)}
-            submit={async (reason, operationKey) => {
-              try {
-                await reopenInspection({
-                  id: inspectionDoc._id,
-                  body: {
-                    expectedVersion: inspectionDoc.version,
-                    expectedPoVersion: context.purchaseOrder.version,
-                    operationKey,
-                    reason,
-                  },
-                }).unwrap();
-              } catch (error) {
-                // A refusal usually means the page is stale; reload before the next attempt.
-                void inspectionDetailQuery.refetch();
-                void contextQuery.refetch();
-                throw error;
-              }
-              setFormErrors(undefined);
-              setOverride(undefined);
-              message.success("Đã mở lại phiếu kiểm. Phiếu nhập nháp liên quan đã bị hủy.");
-              void inspectionDetailQuery.refetch();
-              void contextQuery.refetch();
-            }}
-          />
-        )}
-
-        {blockerModalOpen && blockerModal && (
-          <CorrectionBlockersModal
-            open={blockerModalOpen}
-            blockers={blockerModal.blockers}
-            reason={blockerModal.reason}
-            errorMsg={blockerModal.errorMsg}
-            checking={preflightState.isFetching}
-            onRecheck={() => void checkCorrectionPreflight()}
-            onClose={() => setBlockerModal(null)}
-          />
-        )}
-
-        {correctionSnapshot && inspectionDoc && (
-          <CorrectionSubmitModal
-            open
-            inspectionId={inspectionDoc._id}
-            inspectionVersion={Math.max(
-              inspectionDoc.version,
-              correctionVersion,
+        <Modal
+          open={receiveModalOpen}
+          title="Xác nhận nhập kho"
+          closable={!working}
+          keyboard={!working}
+          maskClosable={false}
+          onCancel={() => {
+            if (!working) {
+              setReceiveModalOpen(false);
+              setSubmitError(null);
+            }
+          }}
+          footer={
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
+              <Button
+                variant="outline"
+                leftIcon={<CloseOutlined />}
+                className="w-full sm:w-auto"
+                disabled={working}
+                onClick={() => {
+                  setReceiveModalOpen(false);
+                  setSubmitError(null);
+                }}
+              >
+                Quay lại
+              </Button>
+              <Button
+                type="primary"
+                leftIcon={<CheckCircleOutlined />}
+                className="w-full sm:w-auto"
+                loading={pendingAction === "receive"}
+                disabled={working}
+                onClick={() => void run(true)}
+              >
+                Nhập kho
+              </Button>
+            </div>
+          }
+        >
+          <div className="space-y-4 py-2">
+            <Alert
+              type="warning"
+              showIcon
+              message="Sau khi nhập kho chỉ có thể đảo phiếu."
+            />
+            <div className="rounded-md border border-border-divider bg-bg-app p-3 text-(length:--font-size-sm) space-y-1.5 text-text-main">
+              <div className="flex justify-between gap-2">
+                <span className="text-text-secondary">Đơn mua hàng:</span>
+                <span className="font-mono font-semibold">
+                  {poData?.documentNo || targetPoId || "—"}
+                </span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-text-secondary">Kho nhận:</span>
+                <span className="font-medium">
+                  {poData?.warehouse?.name || poData?.warehouse?.code || "—"}
+                </span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-text-secondary">Số dòng hàng:</span>
+                <span className="font-semibold tabular-nums">
+                  {lines.length} dòng
+                </span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-text-secondary">Tổng thực nhận:</span>
+                <span className="font-semibold tabular-nums">
+                  {totalHasQty ? totalSummaryText : "0"}
+                </span>
+              </div>
+            </div>
+            {submitError && (
+              <Alert
+                type="error"
+                showIcon
+                message={submitError}
+              />
             )}
-            canAttachEvidence={canConfirm}
-            formSnapshot={correctionSnapshot}
-            refreshFormSnapshot={refreshCorrectionForm}
-            onVersionConflict={() => {
-              setCorrectionSnapshot(null);
-              void inspectionDetailQuery.refetch();
-              void contextQuery.refetch();
-            }}
-            onClose={() => setCorrectionSnapshot(null)}
-            onSuccess={(newId) => {
-              message.success("Đã tạo phiếu kiểm thay thế");
-              setCorrectionSnapshot(null);
-              setCorrectionTargetId(null);
-              setOverride(undefined);
-              setFormErrors(undefined);
-              navigate(`/inspections/${encodeURIComponent(newId)}`);
-            }}
-          />
-        )}
+          </div>
+        </Modal>
 
         {/* Footer Action Bar */}
         {!readOnly && !retry && (
           <div className="sticky bottom-0 z-10 -mx-4 border-t border-border-divider bg-bg-card px-4 pt-3 mobile-sticky-bar md:static md:mx-0 md:border-0 md:bg-transparent md:px-0 md:py-3">
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:gap-3">
-              {correctionActive ? (
-                <>
-                  <Button
-                    variant="outline"
-                    leftIcon={<CloseOutlined />}
-                    className="w-full sm:w-auto"
-                    onClick={exitCorrection}
-                  >
-                    Hủy sửa
-                  </Button>
-                  <Button
-                    type="primary"
-                    leftIcon={<CheckCircleOutlined />}
-                    className="w-full sm:w-auto"
-                    onClick={() => void openCorrectionSubmit()}
-                  >
-                    Xác nhận sửa kết quả
-                  </Button>
-                </>
-              ) : (
-                <>
-                  {inspectionDoc?.workflowStatus === "DRAFT" && (
-                    <Button
-                      variant="outline"
-                      leftIcon={<CloseOutlined />}
-                      className="w-full sm:w-auto"
-                      onClick={() => setCancelOpen(true)}
-                      disabled={working || retry}
-                    >
-                      Hủy phiếu
-                    </Button>
-                  )}
-                  <Button
-                    variant="outline"
-                    leftIcon={<SaveOutlined />}
-                    className="w-full sm:w-auto"
-                    onClick={() => void run(false)}
-                    loading={pendingAction === "draft"}
-                    disabled={
-                      working || contextQuery.isFetching || nothingToReceive
-                    }
-                  >
-                    Lưu nháp
-                  </Button>
-                  <Button
-                    type="primary"
-                    leftIcon={<CheckCircleOutlined />}
-                    className="w-full sm:w-auto"
-                    onClick={() => void run(true)}
-                    loading={pendingAction === "confirm"}
-                    disabled={
-                      working ||
-                      contextQuery.isFetching ||
-                      nothingToReceive ||
-                      (isCreate
-                        ? !canConfirm
-                        : !inspectionDoc?.capabilities?.confirm)
-                    }
-                  >
-                    Chốt kiểm
-                  </Button>
-                </>
+              {inspectionDoc?.workflowStatus === "DRAFT" && (
+                <Button
+                  variant="outline"
+                  leftIcon={<CloseOutlined />}
+                  className="w-full sm:w-auto"
+                  onClick={() => setCancelOpen(true)}
+                  disabled={working || retry}
+                >
+                  Hủy phiếu
+                </Button>
               )}
+              <Button
+                variant="outline"
+                leftIcon={<SaveOutlined />}
+                className="w-full sm:w-auto"
+                onClick={() => void run(false)}
+                loading={pendingAction === "draft"}
+                disabled={
+                  working || contextQuery.isFetching || nothingToReceive
+                }
+              >
+                Lưu nháp
+              </Button>
+              <Button
+                type="primary"
+                leftIcon={<CheckCircleOutlined />}
+                className="w-full sm:w-auto"
+                onClick={() => void openReceiveModal()}
+                loading={pendingAction === "receive"}
+                disabled={
+                  working ||
+                  contextQuery.isFetching ||
+                  nothingToReceive ||
+                  !canReceive
+                }
+              >
+                Nhập kho
+              </Button>
             </div>
           </div>
         )}

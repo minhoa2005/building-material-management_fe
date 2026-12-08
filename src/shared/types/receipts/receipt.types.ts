@@ -21,6 +21,8 @@ export interface ReceiptLineItem {
   lotLabelSnapshot?: string;
   lotSpec?: LotSpecInfo | null;
   packagingSnapshot?: PackagingSnapshot;
+  fallbackPiecesPerCarton?: string | null;
+  fallbackPackageUnit?: string | null;
   enteredQty: string;
   qtyBase?: string;
   enteredUomCodeSnapshot?: string;

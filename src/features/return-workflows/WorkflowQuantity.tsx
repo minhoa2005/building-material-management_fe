@@ -9,8 +9,9 @@ type QuantityDisplaySource = Partial<Entity> & { unit?: string; lotSpec?: { piec
 
 export function quantityLabel(quantity: string | undefined, line?: QuantityDisplaySource, packagingName = 'Hộp', unitName: UnitName = code => code ? packagingLabel(code) : '') {
   const perCarton = line?.baseUnitsPerPackage ?? line?.packagingSnapshot?.baseUnitsPerPackage ?? line?.lotSpec?.piecesPerCarton ?? undefined;
-  return formatCartons(quantity, perCarton, unitName(line?.baseUnitSnapshot || line?.unit) || 'đơn vị gốc',
-    returnCartonName(line, packagingName, unitName));
+  const cartonName = returnCartonName(line, packagingName, unitName);
+  if (quantity != null && /^0(?:\.0+)?$/.test(quantity) && Number(perCarton) > 0) return `0 ${cartonName}`;
+  return formatCartons(quantity, perCarton, unitName(line?.baseUnitSnapshot || line?.unit) || 'đơn vị gốc', cartonName);
 }
 
 function returnCartonName(line: QuantityDisplaySource | undefined, fallback: string, unitName: UnitName) {

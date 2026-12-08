@@ -9,9 +9,11 @@ import { type WorkflowDocument, type WorkflowOptions, type WorkflowCommandResult
 import { RecordPicker } from './RecordPicker';
 import { quantityUnits, quantityError, receiptPackagingOptions, receiptPortions, volumeError } from './quantity';
 import { EvidenceUpload, errorText, required, status, useEvidenceCommandVersion, type Resource, type Values } from './workflow-ui';
+import { ReturnConfirmationReferences } from './ReturnConfirmationReferences';
 import { ReturnProductCell } from './ReturnProductCell';
 import { CustomerReturnInspectionRows } from './detail/components/CustomerReturnInspectionRows';
 import { inspectionPackagingOptions, inspectionPackagingState, inspectionQualityOptions } from './detail/components/returnInspectionFields';
+import { supplierInspectionIssues } from './detail/components/inspectionDocuments';
 import { ReturnInspectionOverview } from './detail/components/ReturnInspectionOverview';
 export type Action = 'proposals' | 'decision' | 'execute' | 'inspect' | 'reassess' | 'handback' | 'receipt' | 'agreement' | 'dispatch' | 'acknowledgement' | 'close' | 'short-close';
 export function CommandForm({ resource, doc, action, o, onDone, onLockChange, onPostingBack, postingDraftId }: { resource: Resource; doc: WorkflowDocument; action: Action; o: WorkflowOptions; onDone: (savedInspectionDraft?: boolean, result?: WorkflowCommandResult) => void; onLockChange?: (locked: boolean) => void; onPostingBack?: () => void; postingDraftId?: string }) {
@@ -28,6 +30,7 @@ export function CommandForm({ resource, doc, action, o, onDone, onLockChange, on
   const [uncertainDraft, setUncertainDraft] = useState<Values>();
   const supplierReturn = resource === 'supplier-returns';
   const customerInspection = resource === 'customer-returns' && (action === 'inspect' || action === 'reassess');
+  const acceptedOnly = doc.header?.arrivalMode === 'MULTIPLE' && doc.header?.inspectionMode === 'ACCEPTED_ONLY';
   const locked = supplierReturn && (state.isLoading || retry.uncertain);
   const acknowledgement = action === 'acknowledgement';
   const agreement = action === 'agreement';
@@ -37,7 +40,7 @@ export function CommandForm({ resource, doc, action, o, onDone, onLockChange, on
   const decision = Form.useWatch('decision', form) as string | undefined;
   const isRejectDecision = isDecisionAction && decision === 'REJECT';
   const liveLines = Form.useWatch('lines', form) as Record<string, string>[] | undefined;
-  const effects: Partial<Record<Action, string>> = { execute: 'Ghi nhận thực hiện theo phương án được duyệt; tồn hoặc phẩm cấp sẽ thay đổi.', receipt: resource === 'failed-deliveries' ? 'Nhập lượng thực quay về và mở lại nhu cầu nguồn cùng giao dịch.' : doc.header?.intakeMode === 'DIRECT' ? 'Nhập lượng được chấp nhận vào tồn cửa hàng.' : 'Chuyển lượng được nhận từ giữ hộ khách sang sở hữu cửa hàng.', inspect: resource === 'customer-returns' ? doc.header?.intakeMode === 'DIRECT' ? (doc.header?.arrivalMode === 'MULTIPLE' ? 'Hàng đủ điều kiện được lập phiếu nhập nháp. Ghi bàn giao khi khách nhận lại hàng bị từ chối.' : 'Lưu lượng thực đến, tình trạng và chứng cứ. Chưa thay đổi tồn kho.') : 'Ghi nhận lượng thực đến vào khu giữ hộ khách; chưa nhận sở hữu.' : 'Lưu kết quả kiểm tra thực tế.', dispatch: 'Trừ lượng thực bàn giao khỏi tồn nguồn. Xác nhận người nhận và chứng cứ trước khi gửi.', handback: doc.header?.intakeMode === 'DIRECT' ? 'Ghi nhận trả lại hàng bị từ chối cho khách. Không thay đổi tồn kho.' : 'Xuất lượng thực bàn giao khỏi hàng đang giữ hộ khách.', decision: 'Lưu quyết định theo phiên bản chứng từ và lượng được xác nhận.', close: 'Đối chiếu và đóng đề nghị trả hàng NCC. Thao tác này không ghi thêm biến động tồn.' };
+  const effects: Partial<Record<Action, string>> = { execute: 'Ghi nhận thực hiện theo phương án được duyệt; tồn hoặc phẩm cấp sẽ thay đổi.', receipt: resource === 'failed-deliveries' ? 'Nhập lượng thực quay về và mở lại nhu cầu nguồn cùng giao dịch.' : doc.header?.intakeMode === 'DIRECT' ? 'Nhập lượng được chấp nhận vào tồn cửa hàng.' : 'Chuyển lượng được nhận từ giữ hộ khách sang sở hữu cửa hàng.', inspect: resource === 'customer-returns' ? doc.header?.intakeMode === 'DIRECT' ? (acceptedOnly ? 'Chỉ nhập lượng chấp nhận đợt này. Phiếu nhập nháp lấy đúng lượng đó. Phần còn lại vẫn mở trên đề nghị.' : doc.header?.arrivalMode === 'MULTIPLE' ? 'Hàng đủ điều kiện được lập phiếu nhập nháp. Ghi bàn giao khi khách nhận lại hàng bị từ chối.' : 'Lưu lượng thực đến, tình trạng và chứng cứ. Chưa thay đổi tồn kho.') : 'Ghi nhận lượng thực đến vào khu giữ hộ khách; chưa nhận sở hữu.' : 'Lưu kết quả kiểm tra thực tế.', dispatch: 'Trừ lượng thực bàn giao khỏi tồn nguồn. Xác nhận người nhận và chứng cứ trước khi gửi.', handback: doc.header?.intakeMode === 'DIRECT' ? 'Ghi nhận trả lại hàng bị từ chối cho khách. Không thay đổi tồn kho.' : 'Xuất lượng thực bàn giao khỏi hàng đang giữ hộ khách.', decision: 'Lưu quyết định theo phiên bản chứng từ và lượng được xác nhận.', close: 'Đối chiếu và đóng đề nghị trả hàng NCC. Thao tác này không ghi thêm biến động tồn.' };
   const supplierEffects: Partial<Record<Action, string>> = {
     agreement: 'Xác minh tất cả dòng trong một lần. Nhập 0 cho từng dòng NCC từ chối. Nếu tất cả đều bằng 0, đề nghị kết thúc và hàng được bỏ giữ chỗ.',
     dispatch: 'Ghi lượng thực bàn giao: giảm tồn sở hữu đối với hàng của cửa hàng hoặc giải phóng hàng đang giữ hộ NCC.',
@@ -46,7 +49,7 @@ export function CommandForm({ resource, doc, action, o, onDone, onLockChange, on
     close: 'Đóng đề nghị sau khi đối chiếu. Không phát sinh thêm biến động tồn kho.',
   };
   const effect = supplierReturn ? supplierEffects[action] : action === 'short-close'
-    ? 'Giải phóng hạn mức phần khách chưa mang đến và lưu lý do chốt thiếu.' : effects[action];
+    ? 'Giải phóng hạn mức phần còn lại và lưu lý do chốt thiếu.' : effects[action];
   const dispatchLinks = acknowledgement ? (doc.linkedDocuments || []).filter(link =>
     link.relationCode === 'SUPPLIER_RETURN_DISPATCH' && link.document?.workflowStatus === 'POSTED') : [];
   const priorAcknowledgements = dispatchLinks.flatMap(link => link.document?.acknowledgements || []).filter(entry => entry.workflowStatus !== 'SUPERSEDED');
@@ -58,6 +61,12 @@ export function CommandForm({ resource, doc, action, o, onDone, onLockChange, on
     (!postingDraftId || link.document._id === postingDraftId)) : undefined;
   const savedDispatchLines = dispatchDrafts?.flatMap(link => link.lines ?? []);
   const dispatchDraft = dispatchDrafts?.[0]?.document;
+  const reviewIssues = (dispatchDrafts ?? dispatchLinks).flatMap(({ document, lines }) =>
+    document && (!acknowledgement || lines?.some(line => review?.lines?.some(row => row.lineId === line._id)))
+      ? [document] : []);
+  const reviewInspections = (doc.preDispatchInspections ?? []).flatMap((record, index) =>
+    supplierInspectionIssues(doc, record).some(issue => reviewIssues.some(current => current._id === issue._id))
+      ? [{ id: record._id, sequence: index + 1 }] : []);
   const checked = action === 'dispatch' ? doc.preDispatchInspections?.slice().reverse().find(record => record.status === 'CONFIRMED')?.lines : undefined;
   const checkedQuantity = (id: string) => checked?.find(line => line.itemId === id)?.qtyBase;
   const lines = allLines.filter(line => !postingDraftId || savedDispatchLines?.some(saved => saved.sources?.some(link => link.itemId === line._id)))
@@ -80,8 +89,10 @@ export function CommandForm({ resource, doc, action, o, onDone, onLockChange, on
       }
       if (action === 'execute') body = { planId: activePlan?.document._id, expectedVersion: pending.current.version, idempotencyKey: pending.current.key, evidenceIds: values.evidenceIds, note: values.note, lines: values.lines?.map(({ lineId, qtyBase, locationId }) => ({ lineId, qtyBase, ...(locationId && { locationId }) })) };
       if (action === 'close' || action === 'short-close') body = { expectedVersion: pending.current.version, idempotencyKey: pending.current.key, note: values.note, ...(supplierReturn && action === 'short-close' && { shortClose: true }) };
+      const note = typeof values.note === 'string' ? values.note.trim() : '';
+      if (customerInspection && acceptedOnly) body.note = note || 'Ghi nhận lượng hàng khách trả';
       if (customerInspection) body.lines = values.lines?.map(({ lineId, qtyBase, qualityCode, packagingCondition, assessmentReason, measuredVolumeMm3 }) => ({
-        returnLineId: lineId, qtyReceived: qtyBase, qualityCode, packagingCondition,
+        returnLineId: lineId, qtyReceived: qtyBase, qualityCode: acceptedOnly ? 'GOOD' : qualityCode, packagingCondition,
         assessmentReason: assessmentReason?.trim() || undefined,
         portions: receiptPortions(inspectionPackagingState(packagingCondition), qtyBase, measuredVolumeMm3),
       }));
@@ -92,7 +103,7 @@ export function CommandForm({ resource, doc, action, o, onDone, onLockChange, on
         recipientName: typeof values.recipientName === 'string' ? values.recipientName.trim() || undefined : undefined,
         lines: values.lines?.map(({ lineId, qtyBase }) => ({ lineId, qtyBase })),
       };
-      if (inspectionDraft === 'cancel') body = { expectedVersion: pending.current.version, idempotencyKey: pending.current.key, note: values.note };
+      if (inspectionDraft === 'cancel') body = { expectedVersion: pending.current.version, idempotencyKey: pending.current.key, note: note || 'Hủy bản nháp kiểm hàng' };
       if (postingDraftId) body.postingDraftId = postingDraftId;
       const suffix = inspectionDraft === 'dispatch-draft' ? 'posting-draft' : inspectionDraft === 'cancel' ? 'inspection/cancel' : action === 'short-close' && supplierReturn ? 'close' : action;
       const path = `${resource}/${doc._id}/${suffix}`;
@@ -135,7 +146,7 @@ export function CommandForm({ resource, doc, action, o, onDone, onLockChange, on
       if (id) form.setFieldValue('evidenceIds', [...(form.getFieldValue('evidenceIds') || []), id]);
     }} /></div>}
   </> : null;
-  const noteField = <Form.Item name="note" label="Lý do / ghi chú" rules={required} className={supplierQuantityTable ? 'mb-0' : undefined}><Input.TextArea autoSize={{ minRows: supplierQuantityTable ? 2 : 3, maxRows: supplierQuantityTable ? 4 : 6 }} style={{ resize: 'none' }} /></Form.Item>;
+  const noteField = <Form.Item name="note" label="Lý do / ghi chú" rules={customerInspection && acceptedOnly ? undefined : required} className={supplierQuantityTable ? 'mb-0' : undefined}><Input.TextArea autoSize={{ minRows: supplierQuantityTable ? 2 : 3, maxRows: supplierQuantityTable ? 4 : 6 }} style={{ resize: 'none' }} /></Form.Item>;
   const submitButton = <Button htmlType="submit" type="primary" loading={state.isLoading}
     className={dispatch || customerInspection ? undefined : 'w-full min-[769px]:w-auto min-[769px]:self-start'}
     leftIcon={onPostingBack || customerInspection ? <CheckOutlined aria-hidden /> : undefined}>
@@ -151,7 +162,7 @@ export function CommandForm({ resource, doc, action, o, onDone, onLockChange, on
   const dispatchLine = (name: number) => lines.find(line => line._id === form.getFieldValue(['lines', name, 'lineId'])) || lines[name];
   const lineFields = lineAction ? <Form.List name="lines" rules={[{ validator: async (_, rows) => { if (!rows?.length) throw new Error('Giữ ít nhất một dòng để thực hiện.'); for (const line of lines) { const group = rows.filter((row: Record<string, string>) => row.lineId === line._id); const sum = group.reduce((total: bigint, row: Record<string, string>) => total + (quantityUnits(row.qtyBase || '') ?? 0n), 0n); if (sum > (quantityUnits(limit(line)) ?? 0n)) throw new Error('Tổng các phần vượt lượng còn được xử lý.'); } } }]}>{(fields, { add, remove }, { errors }) => customerInspection ? <>
       <CustomerReturnInspectionRows rows={fields.map(({ key, name }) => ({ key, name, line: dispatchLine(name) }))}
-        liveLines={liveLines} initialInspection={action === 'inspect'} limit={limit}
+        liveLines={liveLines} initialInspection={action === 'inspect'} acceptedOnly={acceptedOnly} limit={limit} legacyDate={doc.header?.plannedDate}
         split={doc.arrivalLineIds ? index => {
           const part = form.getFieldValue(['lines', index]);
           add({ ...part, qtyBase: '0', packagingCondition: 'LOOSE', measuredVolumeMm3: undefined }, index + 1);
@@ -335,8 +346,10 @@ export function CommandForm({ resource, doc, action, o, onDone, onLockChange, on
         onClick={() => void form.validateFields().then(values => submit(values, true), () => undefined)}>Lưu nháp phiếu kiểm</Button>
       {submitButton}
     </div>}
-  </Form><Modal title="Xác nhận phạm vi thực hiện" open={!!review} onCancel={() => { if (!locked && !busy.current) setReview(undefined); }} closable={!locked} keyboard={!locked} mask={{ closable: false }} cancelButtonProps={{ disabled: locked }} onOk={() => review && submit(review)} confirmLoading={state.isLoading} okText={retry.uncertain ? 'Thử lại đúng thao tác' : 'Xác nhận thực hiện'} cancelText="Quay lại chỉnh sửa" width="min(640px, calc(100vw - 32px))">
-    <div className="space-y-4"><Typography.Text strong>{doc.documentNo}{doc.counterpartyName && ` · ${doc.counterpartyName}`}</Typography.Text><Alert type={action === 'dispatch' || !supplierReturn ? 'warning' : 'info'} showIcon message={effect} />
+  </Form><Modal title={customerInspection ? "Xác nhận chốt kiểm" : "Xác nhận phạm vi thực hiện"} open={!!review} onCancel={() => { if (!locked && !busy.current) setReview(undefined); }} closable={!locked} keyboard={!locked} mask={{ closable: false }} cancelButtonProps={{ disabled: locked }} onOk={() => review && submit(review)} confirmLoading={state.isLoading} okText={retry.uncertain ? 'Thử lại đúng thao tác' : 'Xác nhận thực hiện'} cancelText="Quay lại chỉnh sửa" width="min(640px, calc(100vw - 32px))">
+    <div className="space-y-4">{resource === "customer-returns" || supplierReturn
+      ? <ReturnConfirmationReferences request={doc} issues={reviewIssues} inspections={reviewInspections} />
+      : <Typography.Text strong>{doc.documentNo}{doc.counterpartyName && ` · ${doc.counterpartyName}`}</Typography.Text>}<Alert type={action === 'dispatch' || !supplierReturn ? 'warning' : 'info'} showIcon message={effect} />
       {retry.uncertain && <Alert type="warning" showIcon message="Chưa rõ thao tác đã được ghi nhận hay chưa. Thử lại sẽ gửi đúng yêu cầu trước, không tạo yêu cầu mới." description={submitError} />}
       {typeof review?.recipientName === 'string' && <p>Người thực nhận: {review.recipientName}</p>}
       {typeof review?.reference === 'string' && <p>Thỏa thuận: {review.reference}</p>}

@@ -7,7 +7,6 @@ import type {
   InspectionDocument,
   InspectionListParams,
   InspectionContextResponse,
-  CorrectionPreflight,
   InspectionCommandLinePayload,
 } from '@shared/types/inspections/inspection.types';
 
@@ -47,17 +46,7 @@ export const inspectionsApi = baseApi.injectEndpoints({
           arrivedAt: string;
           deliveryReference?: string;
           deliveredBy?: string;
-          lines: Array<{
-            poLineId: string;
-            lotId: string;
-            enteredQty: string;
-            enteredUnit?: string;
-            qualityCode: 'GOOD' | 'DAMAGED' | 'PENDING' | 'BLOCKED';
-            ownershipDecision: 'ACCEPT' | 'CUSTODY' | 'REJECT';
-            packagingCondition: 'SEALED' | 'OPENED' | 'TORN' | 'UNKNOWN' | 'LOOSE';
-            handlingNote?: string;
-            receivingLocationId?: string;
-          }>;
+          lines: Array<Omit<InspectionCommandLinePayload, 'id'>>;
         };
       }
     >({
@@ -80,18 +69,7 @@ export const inspectionsApi = baseApi.injectEndpoints({
           arrivedAt: string;
           deliveryReference?: string;
           deliveredBy?: string;
-          lines: Array<{
-            id?: string;
-            poLineId: string;
-            lotId: string;
-            enteredQty: string;
-            enteredUnit?: string;
-            qualityCode: 'GOOD' | 'DAMAGED' | 'PENDING' | 'BLOCKED';
-            ownershipDecision: 'ACCEPT' | 'CUSTODY' | 'REJECT';
-            packagingCondition: 'SEALED' | 'OPENED' | 'TORN' | 'UNKNOWN' | 'LOOSE';
-            handlingNote?: string;
-            receivingLocationId?: string;
-          }>;
+          lines: Array<InspectionCommandLinePayload>;
         };
       }
     >({
@@ -103,7 +81,7 @@ export const inspectionsApi = baseApi.injectEndpoints({
       invalidatesTags: (_result, error) => error ? [] : ['PurchaseOrders'],
     }),
 
-    confirmInspection: builder.mutation<
+    receiveInspection: builder.mutation<
       ApiResponse<CommandReceipt>,
       {
         id: string;
@@ -111,19 +89,16 @@ export const inspectionsApi = baseApi.injectEndpoints({
           expectedVersion: number;
           expectedPoVersion: number;
           operationKey: string;
-          destinations: Array<{
-            inspectionItemId: string;
-            locationId: string;
-          }>;
         };
       }
     >({
       query: ({ id, body }) => ({
-        url: `/goods-inspections/${id}/confirm`,
+        url: `/goods-inspections/${id}/receive`,
         method: 'POST',
         body,
       }),
-      invalidatesTags: (_result, error) => error ? [] : ['PurchaseOrders'],
+      invalidatesTags: (_result, error) =>
+        error ? [] : ['PurchaseOrders', 'Lots', 'Suppliers', 'NativeStock', 'WarehouseLocations'],
     }),
 
     cancelInspection: builder.mutation<
@@ -144,56 +119,6 @@ export const inspectionsApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ['PurchaseOrders'],
     }),
-
-    reopenInspection: builder.mutation<
-      ApiResponse<CommandReceipt>,
-      {
-        id: string;
-        body: {
-          expectedVersion: number;
-          expectedPoVersion: number;
-          operationKey: string;
-          reason: string;
-        };
-      }
-    >({
-      query: ({ id, body }) => ({
-        url: `/goods-inspections/${id}/reopen`,
-        method: 'POST',
-        body,
-      }),
-      invalidatesTags: ['PurchaseOrders'],
-    }),
-
-    getCorrectionPreflight: builder.query<ApiResponse<CorrectionPreflight>, string>({
-      query: (id) => `/goods-inspections/${id}/correction-preflight`,
-      providesTags: ['PurchaseOrders'],
-    }),
-
-    replaceInspection: builder.mutation<
-      ApiResponse<CommandReceipt>,
-      {
-        id: string;
-        body: {
-          expectedPoVersion: number;
-          arrivedAt: string;
-          deliveryReference?: string;
-          deliveredBy?: string;
-          lines: Array<Omit<InspectionCommandLinePayload, 'id'>>;
-          expectedVersion: number;
-          operationKey: string;
-          reason: string;
-          evidenceIds?: string[];
-        };
-      }
-    >({
-      query: ({ id, body }) => ({
-        url: `/goods-inspections/${id}/corrections`,
-        method: 'POST',
-        body,
-      }),
-      invalidatesTags: (_result, error) => (error ? [] : ['PurchaseOrders']),
-    }),
   }),
 });
 
@@ -204,10 +129,6 @@ export const {
   useGetInspectionContextQuery,
   useCreateInspectionMutation,
   useUpdateInspectionMutation,
-  useConfirmInspectionMutation,
+  useReceiveInspectionMutation,
   useCancelInspectionMutation,
-  useReopenInspectionMutation,
-  useGetCorrectionPreflightQuery,
-  useLazyGetCorrectionPreflightQuery,
-  useReplaceInspectionMutation,
 } = inspectionsApi;

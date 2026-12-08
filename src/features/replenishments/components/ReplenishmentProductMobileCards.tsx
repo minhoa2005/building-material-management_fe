@@ -1,8 +1,8 @@
-import { unitSelectOptions } from "@shared/lib/useUnitName";
+import { usePackagingUnit } from "@shared/hooks/usePackagingUnit";
+import { unitSelectOptions, useUomCatalog } from "@shared/lib/useUnitName";
 import {
   AppstoreOutlined,
   DeleteOutlined,
-  PlusOutlined,
 } from "@ant-design/icons";
 import { Button, Input, Select } from "@shared/ui";
 import { FieldError } from "@shared/components/FieldError";
@@ -13,52 +13,57 @@ import type {
   LineSuggestionState,
   ReplenishmentOptionProduct,
   ReplenishmentOptionUnit,
-  ReplenishmentSourceOption,
 } from "@shared/types/replenishments/replenishment.types";
 import { ReplenishmentLotSelect } from "./ReplenishmentLotSelect";
 import {
   QuantityConversionHint,
+  QuantityRoundingNote,
   QuantitySuggestionHint,
+  type AppliedSuggestion,
 } from "./ReplenishmentProductTable";
-import { normalizedDraftQuantity } from "./replenishmentUtils";
+import {
+  normalizedDraftQuantity,
+  type SuggestionRoundingNote,
+} from "./replenishmentUtils";
 
 export interface ReplenishmentProductMobileCardsProps {
   lines: DraftLine[];
   products: ReplenishmentOptionProduct[];
-  sources: ReplenishmentSourceOption[];
   warehouseId?: string;
   requestId?: string;
   authorized: boolean;
   invalidLineNos?: number[];
   suggestionsByKey?: Record<string, LineSuggestionState>;
+  roundingNotes?: Record<string, SuggestionRoundingNote>;
   disabled: boolean;
   errors: Record<string, Partial<Record<DraftLineField, string>>>;
   rowKey: (line: DraftLine, index: number) => string;
   onUpdateLine: (key: string, patch: Partial<DraftLine>) => void;
+  onApplySuggestion: (key: string, applied: AppliedSuggestion) => void;
   onRemoveLine: (key: string) => void;
-  onOpenSourceSelect: (key: string) => void;
-  onClearSource: (key: string) => void;
   onQtyBlur?: (key: string) => void;
 }
 
 export function ReplenishmentProductMobileCards({
   lines,
   products,
-  sources,
   warehouseId,
   requestId,
   authorized,
   invalidLineNos,
   suggestionsByKey,
+  roundingNotes = {},
   disabled,
   errors,
   rowKey,
   onUpdateLine,
+  onApplySuggestion,
   onRemoveLine,
-  onOpenSourceSelect,
-  onClearSource,
   onQtyBlur,
 }: ReplenishmentProductMobileCardsProps) {
+  const { unitName, lookupName } = useUomCatalog();
+  const { code: packagingCode } = usePackagingUnit();
+  const packagingLabelText = packagingCode ? unitName(packagingCode) : "";
   return (
     <div className="space-y-3">
       {lines.map((line, index) => {
@@ -73,46 +78,6 @@ export function ReplenishmentProductMobileCards({
         const lineErrors = errors[key] ?? {};
         const suggestionState = suggestionsByKey?.[key];
 
-        // Source resolution matching desktop table logic
-        const docInfo = line?.sourceDocInfo;
-        const matchingPreloadedDoc = sources.find(
-          (s) => line?.sourceChoice && line.sourceChoice.includes(s.id),
-        );
-        const [choiceDocType, choiceDocId] = (line?.sourceChoice || "").split(":");
-        const hasChoiceDoc = Boolean(
-          choiceDocId &&
-            choiceDocType &&
-            choiceDocType !== "MANUAL_OTHER" &&
-            !choiceDocType.startsWith("MANUAL_"),
-        );
-        const docNo =
-          docInfo?.documentNo ||
-          matchingPreloadedDoc?.documentNo ||
-          (line?.source?.documentId
-            ? `CT-${line.source.documentId.slice(-6)}`
-            : hasChoiceDoc
-              ? `CT-${choiceDocId.slice(-6)}`
-              : undefined);
-        const hasLinkedDoc =
-          Boolean(docNo) ||
-          Boolean(
-            line?.source &&
-              line.source.triggerType &&
-              line.source.triggerType !== "MANUAL_OTHER" &&
-              line.source.documentId,
-          ) ||
-          hasChoiceDoc;
-        const isSavedDocumentLine = Boolean(
-          line?.id &&
-            (line?.source?.documentId ||
-              line?.sourceDocInfo?.documentNo ||
-              hasChoiceDoc),
-        );
-        const itemLabel =
-          docInfo?.itemLabel ||
-          matchingPreloadedDoc?.items?.find((i) => i.productId === line?.productId)
-            ?.label;
-
         const availableUnits: ReplenishmentOptionUnit[] = (() => {
           if (product?.units && product.units.length > 0) return product.units;
           if (product?.baseUnit) {
@@ -120,14 +85,14 @@ export function ReplenishmentProductMobileCards({
               {
                 id: product.baseUnit,
                 code: product.baseUnit,
-                name: product.baseUnit,
+                name: unitName(product.baseUnit),
                 basePerUnit: "1",
               },
             ];
           }
           return [];
         })();
-        const unitOptions = unitSelectOptions(availableUnits, line?.enteredUnit);
+        const unitOptions = unitSelectOptions(availableUnits, line?.enteredUnit, lookupName);
 
         return (
           <article
@@ -167,7 +132,7 @@ export function ReplenishmentProductMobileCards({
                   <div className="text-(length:--font-size-sm) text-text-secondary">
                     Đơn vị gốc:{" "}
                     <strong className="font-medium text-text-main">
-                      {product?.baseUnit || "---"}
+                      {unitName(product?.baseUnit) || "---"}
                     </strong>
                   </div>
                 </div>
@@ -185,69 +150,6 @@ export function ReplenishmentProductMobileCards({
               </Button>
             </div>
             <FieldError error={lineErrors.productId} />
-
-            {/* Source demand */}
-            <div className="space-y-1">
-              <span className="block text-(length:--font-size-sm) font-medium text-text-secondary">
-                Nguồn nhu cầu <span className="text-text-error">*</span>
-              </span>
-              {hasLinkedDoc && docNo ? (
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <Button
-                      type="default"
-                      size="middle"
-                      disabled={disabled || isSavedDocumentLine}
-                      onClick={() => onOpenSourceSelect(key)}
-                      className="flex-1 min-w-0 text-(length:--font-size-sm) font-semibold text-text-main hover:text-brand hover:border-brand flex items-center justify-start gap-2 px-3 bg-bg-card shadow-2xs border-solid border-border-divider disabled:bg-neutral-bg disabled:text-text-secondary"
-                      aria-label={`Chứng từ nguồn ${docNo}`}
-                    >
-                      <span className="truncate">{docNo}</span>
-                    </Button>
-                    {!isSavedDocumentLine && (
-                      <Button
-                        danger
-                        type="default"
-                        size="middle"
-                        icon={<DeleteOutlined />}
-                        disabled={disabled}
-                        onClick={() => onClearSource(key)}
-                        className="shrink-0 min-w-10 text-text-error border-text-error/30 hover:bg-text-error/10 hover:border-text-error"
-                        aria-label="Xóa chứng từ nguồn"
-                      />
-                    )}
-                  </div>
-                  {isSavedDocumentLine && (
-                    <div className="text-(length:--font-size-sm) text-text-main italic">
-                      Dòng đã lưu: xóa dòng để đổi nguồn
-                    </div>
-                  )}
-                  {itemLabel && (
-                    <div className="text-(length:--font-size-sm) text-text-secondary break-words">
-                      {itemLabel}
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <FieldError error={lineErrors.source} compact>
-                  {(aria) => (
-                    <Button
-                      type="dashed"
-                      icon={<PlusOutlined />}
-                      size="middle"
-                      disabled={disabled || !line?.productId}
-                      onClick={() => onOpenSourceSelect(key)}
-                      className="w-full text-(length:--font-size-sm) text-brand font-medium hover:text-brand-hover hover:border-brand flex items-center justify-center gap-2"
-                      {...aria}
-                      aria-label="Nguồn nhu cầu"
-                    >
-                      Chọn chứng từ
-                    </Button>
-                  )}
-                </FieldError>
-              )}
-              {hasLinkedDoc && docNo && <FieldError error={lineErrors.source} />}
-            </div>
 
             {/* Quantity + Unit 2-column grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -271,7 +173,7 @@ export function ReplenishmentProductMobileCards({
                       }}
                       onBlur={() => {
                         onQtyBlur?.(key);
-                        const result = normalizedDraftQuantity(line, product);
+                        const result = normalizedDraftQuantity(line, product, unitName);
                         if (!result.error && result.enteredQty !== line.enteredQty)
                           onUpdateLine(key, { enteredQty: result.enteredQty });
                       }}
@@ -289,14 +191,19 @@ export function ReplenishmentProductMobileCards({
                 />
                 <QuantitySuggestionHint
                   state={suggestionState}
+                  line={line}
                   product={product}
+                  warehouseId={warehouseId}
+                  requestId={requestId}
+                  allowed={authorized}
                   disabled={disabled}
-                  onApply={(enteredQty) =>
-                    onUpdateLine(key, {
-                      enteredQty,
-                      enteredUnit: product?.baseUnit ?? line.enteredUnit,
-                    })
-                  }
+                  onApply={(applied) => onApplySuggestion(key, applied)}
+                />
+                <QuantityRoundingNote
+                  note={roundingNotes[key]}
+                  line={line}
+                  product={product}
+                  warehouseId={warehouseId}
                 />
               </div>
 
@@ -317,7 +224,7 @@ export function ReplenishmentProductMobileCards({
                       status={lineErrors.enteredUnit ? "error" : undefined}
                       onChange={(enteredUnit) => {
                         const next = { ...line, enteredUnit };
-                        const result = normalizedDraftQuantity(next, product);
+                        const result = normalizedDraftQuantity(next, product, unitName);
                         if (!result.error) next.enteredQty = result.enteredQty;
                         onUpdateLine(key, next);
                       }}
@@ -336,8 +243,9 @@ export function ReplenishmentProductMobileCards({
                 {(aria) => (
                   <ReplenishmentLotSelect
                     {...aria}
-                    aria-label="Lô và quy cách thùng"
+                    aria-label={packagingLabelText ? `Lô và quy cách ${packagingLabelText.toLocaleLowerCase('vi-VN')}` : "Lô và quy cách đóng gói"}
                     productId={line.productId}
+                    baseUnit={product?.baseUnit}
                     warehouseId={warehouseId}
                     requestId={requestId}
                     allowed={authorized && !disabled}

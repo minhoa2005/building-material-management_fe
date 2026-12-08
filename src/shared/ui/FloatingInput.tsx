@@ -17,8 +17,9 @@ import {
 import type { RangePickerProps } from 'antd/es/date-picker';
 import type { TextAreaProps } from 'antd/es/input';
 import clsx from 'clsx';
-import dayjs, { type Dayjs } from 'dayjs';
 import { useId, useMemo, type CSSProperties, type FC, type ReactNode } from 'react';
+
+import { toDayjs, toDayjsRange } from './DatePicker';
 
 const CLEAR_ICON = (
   <CloseCircleFilled
@@ -35,26 +36,6 @@ const CLEAR_ICON = (
 // each with an incompatible value/onChange shape. A shared type across all of
 // them would be `any` in disguise while forcing every caller to cast; a
 // documented escape hatch here is more honest, per docs/CONVENTIONS.md §3.
-
-function toDayjs(val: unknown): Dayjs | null {
-  if (!val) return null;
-  if (dayjs.isDayjs(val)) return val.isValid() ? val : null;
-  if (typeof val === 'string') {
-    let parsed = dayjs(val);
-    if (!parsed.isValid() && val.includes('/')) {
-      const parts = val.split(/[\s/:]+/);
-      if (parts.length >= 3) {
-        parsed = dayjs(`${parts[2]}-${parts[1]}-${parts[0]}`);
-      }
-    }
-    return parsed.isValid() ? parsed : null;
-  }
-  if (val instanceof Date || typeof val === 'number') {
-    const parsed = dayjs(val);
-    return parsed.isValid() ? parsed : null;
-  }
-  return null;
-}
 
 /**
  * Các loại điều khiển nhập liệu hỗ trợ trong FloatingInput:
@@ -285,12 +266,14 @@ export const FloatingInput: FC<FloatingInputProps> = ({
         );
       }
 
-      case 'date-range':
+      case 'date-range': {
+        const safeRangeValue = toDayjsRange(value);
+        const safeRangeDefault = toDayjsRange(defaultValue);
         return (
           <DatePicker.RangePicker
             id={generatedId}
-            value={value}
-            defaultValue={defaultValue}
+            value={safeRangeValue}
+            defaultValue={safeRangeDefault ?? undefined}
             onChange={onChange}
             placeholder={rangePlaceholder}
             format={format ?? 'DD/MM/YYYY'}
@@ -305,6 +288,7 @@ export const FloatingInput: FC<FloatingInputProps> = ({
             )}
           />
         );
+      }
 
       case 'time':
         return (

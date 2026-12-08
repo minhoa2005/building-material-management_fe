@@ -1,48 +1,89 @@
+import { useState } from "react";
 import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { exactOrZero } from "@shared/lib/exactDecimal";
-import { unitSelectOptions } from "@shared/lib/useUnitName";
-import { useState } from "react";
+import { unitSelectOptions, useUnitName, useUomCatalog } from "@shared/lib/useUnitName";
 import {
   AppstoreOutlined,
   DeleteOutlined,
-  PlusOutlined,
+  InfoCircleOutlined,
 } from "@ant-design/icons";
-import { Button, Input, Select, Table, type ColumnsType } from "@shared/ui";
+import { Button, Input, Select, Table, Tooltip, type ColumnsType } from "@shared/ui";
 import type {
   LineSuggestionState,
   ReplenishmentOptionProduct,
   ReplenishmentOptionUnit,
-  ReplenishmentSourceOption,
-  SourceSelectionResult,
   DraftLine,
   DraftLineField,
 } from "@shared/types/replenishments/replenishment.types";
 import { ReplenishmentLotSelect } from "./ReplenishmentLotSelect";
 import {
   formatDecimalNumber,
-  normalizeQuantity,
+  formatRoundingNote,
+  draftQuantityBreakdown,
+  matchesRoundingNote,
   normalizedDraftQuantity,
-  quantityBreakdown,
-  savedFactor,
+  suggestedDraftQuantity,
+  withLotPiecesPerCarton,
+  type SuggestionRoundingNote,
 } from "./replenishmentUtils";
 import { useGetReplenishmentLotOptionsInfiniteQuery } from "../api/replenishmentsApi";
-import { ReplenishmentSourceSelectModal } from "./ReplenishmentSourceSelectModal";
 import { FieldError } from "@shared/components/FieldError";
 import { useIsMobile } from "@shared/hooks";
 import { formatMetreDimensions } from "@shared/lib/units";
 import { ReplenishmentProductMobileCards } from "./ReplenishmentProductMobileCards";
 
+export interface AppliedSuggestion {
+  suggestedQtyBase: string;
+  enteredQty: string;
+  enteredUnit: string;
+  rounded: boolean;
+  lotId: string;
+}
+
+function useDraftLineWithLot(
+  line: DraftLine | undefined,
+  warehouseId: string | undefined,
+  requestId: string | undefined,
+  allowed: boolean,
+): DraftLine | undefined {
+  const lots = useGetReplenishmentLotOptionsInfiniteQuery(
+    {
+      productId: line?.productId ?? "",
+      warehouseId: warehouseId ?? "",
+      ...(requestId ? { requestId } : {}),
+    },
+    { skip: !allowed || !line?.productId || !warehouseId || !line?.lotId },
+  );
+  if (!line) return undefined;
+  const lot = line.lotId
+    ? (lots.currentData ?? lots.data)?.pages
+        ?.flatMap((page) => page?.data?.items ?? [])
+        .find((item) => item.id === line.lotId)
+    : undefined;
+  return withLotPiecesPerCarton(line, lot);
+}
+
 export function QuantitySuggestionHint({
   state,
+  line,
   product,
+  warehouseId,
+  requestId,
+  allowed,
   onApply,
   disabled,
 }: {
   state?: LineSuggestionState;
+  line?: DraftLine;
   product?: ReplenishmentOptionProduct;
-  onApply: (suggestedQtyBase: string) => void;
+  warehouseId?: string;
+  requestId?: string;
+  allowed: boolean;
+  onApply: (applied: AppliedSuggestion) => void;
   disabled: boolean;
 }) {
+  const unitName = useUnitName();
+  const current = useDraftLineWithLot(line, warehouseId, requestId, allowed);
   if (!state) return null;
 
   if (state.loading) {
@@ -102,7 +143,7 @@ export function QuantitySuggestionHint({
   const baseUnitOption = product?.units?.find(
     (u) => u.code === product.baseUnit,
   );
-  const baseUnitLabel = baseUnitOption?.name || product?.baseUnit || "";
+  const baseUnitLabel = unitName(product?.baseUnit) || baseUnitOption?.name || "";
   const formattedQty = formatDecimalNumber(suggestion.suggestedQtyBase);
   const displayText = baseUnitLabel
     ? `${formattedQty} ${baseUnitLabel}`
@@ -120,12 +161,61 @@ export function QuantitySuggestionHint({
         size="small"
         htmlType="button"
         disabled={disabled}
-        onClick={() => onApply(suggestion.suggestedQtyBase!)}
+        onClick={() => {
+          const suggestedQtyBase = suggestion.suggestedQtyBase!;
+          const result = current
+            ? suggestedDraftQuantity(current, product, suggestedQtyBase)
+            : {
+                enteredQty: suggestedQtyBase,
+                enteredUnit: product?.baseUnit ?? "",
+                rounded: false,
+              };
+          onApply({
+            suggestedQtyBase,
+            enteredQty: result.enteredQty,
+            enteredUnit: result.enteredUnit,
+            rounded: result.rounded,
+            lotId: current?.lotId ?? "",
+          });
+        }}
         aria-label={`Áp dụng đề xuất ${displayText}`}
         className="h-auto! min-h-0! px-0! py-0! text-(length:--font-size-sm) font-medium text-brand hover:text-brand-hover"
       >
         Áp dụng
       </Button>
+    </div>
+  );
+}
+
+/** Displays a compact inline rounding label with the full D11 explanation in a hover/focus/click tooltip. */
+export function QuantityRoundingNote({
+  note,
+  line,
+  product,
+  warehouseId,
+}: {
+  note?: SuggestionRoundingNote;
+  line: DraftLine;
+  product?: ReplenishmentOptionProduct;
+  warehouseId?: string;
+}) {
+  const unitName = useUnitName();
+  if (!note || !matchesRoundingNote(note, line, warehouseId)) return null;
+  const fullNote = formatRoundingNote(note, product, unitName);
+  return (
+    <div className="mt-1">
+      <Tooltip title={fullNote} trigger={["hover", "focus", "click"]}>
+        <Button
+          variant="link"
+          size="small"
+          htmlType="button"
+          aria-label={fullNote}
+          leftIcon={<InfoCircleOutlined aria-hidden="true" />}
+          className="h-auto! min-h-0! px-0! py-0! gap-1! text-(length:--font-size-sm)! text-text-secondary! hover:text-brand!"
+        >
+          Đã làm tròn lên
+        </Button>
+      </Tooltip>
     </div>
   );
 }
@@ -148,52 +238,15 @@ export function QuantityConversionHint({
   requestId?: string;
   allowed: boolean;
 }) {
-  const lots = useGetReplenishmentLotOptionsInfiniteQuery(
-    {
-      productId: line?.productId ?? "",
-      warehouseId: warehouseId ?? "",
-      ...(requestId ? { requestId } : {}),
-    },
-    { skip: !allowed || !line?.productId || !warehouseId || !line?.lotId },
-  );
-  const lot = line?.lotId
-    ? (lots.currentData ?? lots.data)?.pages
-        ?.flatMap((page) => page?.data?.items ?? [])
-        .find((item) => item.id === line.lotId)
-    : undefined;
+  const unitName = useUnitName();
+  const current = useDraftLineWithLot(line, warehouseId, requestId, allowed);
 
-  const unit = units?.find((u) => u.code === line?.enteredUnit);
-  if (!unit || !line?.enteredQty?.trim()) return null;
-
-  const saved = savedFactor(line);
-  const lotPerCarton =
-    saved && unit.isCarton
-      ? saved
-      : line?.lotId
-        ? (lot?.piecesPerCarton ?? null)
-        : undefined;
-  const effectiveFactor =
-    saved ??
-    (unit.isCarton && line?.lotId
-      ? lot?.piecesPerCarton
-        ? String(lot.piecesPerCarton)
-        : ""
-      : unit.basePerUnit);
-  if (!effectiveFactor) return null;
-
-  const isBase = baseUnit
-    ? unit.code === baseUnit
-    : !unit.isCarton &&
-      unit.areaMm2 == null &&
-      exactOrZero(unit.basePerUnit).eq(1);
-  const norm = normalizeQuantity(
-    line.enteredQty,
-    { ...unit, basePerUnit: effectiveFactor, isBase },
-    wholeBaseUnits,
-  );
+  if (!current?.enteredQty?.trim()) return null;
+  const product = { baseUnit, units, wholeBaseUnits };
+  const norm = normalizedDraftQuantity(current, product);
   if (norm.error || !exactOrZero(norm.qtyBase).gt(0)) return null;
 
-  const breakdown = quantityBreakdown(norm.qtyBase, units, lotPerCarton);
+  const breakdown = draftQuantityBreakdown(current, norm.qtyBase, product, unitName);
   if (!breakdown) return null;
 
   return (
@@ -206,7 +259,6 @@ export function QuantityConversionHint({
 export interface ReplenishmentProductTableProps {
   lines: DraftLine[];
   products: ReplenishmentOptionProduct[];
-  sources: ReplenishmentSourceOption[];
   warehouseId?: string;
   requestId?: string;
   authorized: boolean;
@@ -221,7 +273,6 @@ export interface ReplenishmentProductTableProps {
 export const ReplenishmentProductTable = ({
   lines,
   products,
-  sources,
   warehouseId,
   requestId,
   authorized,
@@ -233,44 +284,85 @@ export const ReplenishmentProductTable = ({
   onQtyBlur,
 }: ReplenishmentProductTableProps) => {
   const isCompact = useIsMobile(1023);
-  const {name: packagingName} = usePackagingUnit();
+  const { unitName, lookupName } = useUomCatalog();
+  const { code: packagingCode } = usePackagingUnit();
+  const packagingLabelText = packagingCode ? unitName(packagingCode) : "";
+  const [roundingNotes, setRoundingNotes] = useState<
+    Record<string, SuggestionRoundingNote>
+  >({});
 
-  const [selectedRowKey, setSelectedRowKey] = useState<string>();
   const rowKey = (line: DraftLine, index: number) =>
     line._rowKey ?? line.id ?? String(index);
-  const selectedLine = lines.find(
-    (line, index) => rowKey(line, index) === selectedRowKey,
-  );
   const updateLine = (key: string, patch: Partial<DraftLine>) => {
     if (disabled) return;
+    const nextLines = lines.map((line, index) =>
+      rowKey(line, index) === key ? { ...line, ...patch } : line,
+    );
+    const updatedLine = nextLines.find(
+      (line, index) => rowKey(line, index) === key,
+    );
+    setRoundingNotes((prev) => {
+      if (!prev[key]) return prev;
+      if (
+        updatedLine &&
+        matchesRoundingNote(prev[key], updatedLine, warehouseId)
+      )
+        return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+    onChange(nextLines);
+  };
+  const applySuggestion = (key: string, applied: AppliedSuggestion) => {
+    if (disabled) return;
+    const target = lines.find((line, index) => rowKey(line, index) === key);
+    if (!target) return;
+    setRoundingNotes((prev) => {
+      if (!applied.rounded) {
+        if (!prev[key]) return prev;
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      }
+      return {
+        ...prev,
+        [key]: {
+          suggestedQtyBase: applied.suggestedQtyBase,
+          enteredQty: applied.enteredQty,
+          enteredUnit: applied.enteredUnit,
+          lotId: applied.lotId,
+          warehouseId: warehouseId ?? "",
+          productId: target.productId,
+        },
+      };
+    });
     onChange(
       lines.map((line, index) =>
-        rowKey(line, index) === key ? { ...line, ...patch } : line,
+        rowKey(line, index) === key
+          ? {
+              ...line,
+              enteredQty: applied.enteredQty,
+              enteredUnit: applied.enteredUnit,
+            }
+          : line,
       ),
+    );
+  };
+  const removeLine = (key: string) => {
+    if (disabled) return;
+    setRoundingNotes((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+    onChange(
+      lines.filter((candidate, rowIndex) => rowKey(candidate, rowIndex) !== key),
     );
   };
   const errorFor = (line: DraftLine, index: number, field: DraftLineField) =>
     errors[rowKey(line, index)]?.[field];
-
-  const handleSelectSource = (selection: SourceSelectionResult | null) => {
-    if (selectedRowKey === undefined) return;
-    if (selection) {
-      updateLine(selectedRowKey, {
-        sourceChoice: `${selection.source.documentType || "stocktakes"}:${selection.source.documentId}:${selection.source.itemId || ""}`,
-        source: selection.source,
-        sourceDocInfo: selection.docInfo,
-      });
-    } else {
-      clearSource(selectedRowKey);
-    }
-  };
-
-  const clearSource = (key: string) =>
-    updateLine(key, {
-      sourceChoice: "MANUAL_OTHER",
-      source: { triggerType: "MANUAL_OTHER" },
-      sourceDocInfo: undefined,
-    });
 
   if (lines.length === 0) {
     return (
@@ -338,143 +430,12 @@ export const ReplenishmentProductTable = ({
                 <div className="text-(length:--font-size-sm) text-text-secondary">
                   Đơn vị gốc:{" "}
                   <strong className="text-text-secondary font-medium">
-                    {product?.baseUnit || "---"}
+                    {unitName(product?.baseUnit) || "---"}
                   </strong>
                 </div>
               </div>
             </div>
             <FieldError error={errorFor(line, index, "productId")} />
-          </div>
-        );
-      },
-    },
-    {
-      title: (
-        <span>
-          Nguồn nhu cầu <span className="text-text-error ml-0.5">*</span>
-        </span>
-      ),
-      key: "source",
-      width: 220,
-      render: (_, line, index) => {
-        const effectiveLine = line;
-        const key = rowKey(line, index);
-        const error = errorFor(line, index, "source");
-        const docInfo = effectiveLine?.sourceDocInfo;
-        const matchingPreloadedDoc = sources.find(
-          (s) =>
-            effectiveLine?.sourceChoice &&
-            effectiveLine.sourceChoice.includes(s.id),
-        );
-        const [choiceDocType, choiceDocId] = (
-          effectiveLine?.sourceChoice || ""
-        ).split(":");
-        const hasChoiceDoc = Boolean(
-          choiceDocId &&
-          choiceDocType &&
-          choiceDocType !== "MANUAL_OTHER" &&
-          !choiceDocType.startsWith("MANUAL_"),
-        );
-
-        const docNo =
-          docInfo?.documentNo ||
-          matchingPreloadedDoc?.documentNo ||
-          (effectiveLine?.source?.documentId
-            ? `CT-${effectiveLine.source.documentId.slice(-6)}`
-            : hasChoiceDoc
-              ? `CT-${choiceDocId.slice(-6)}`
-              : undefined);
-
-        const hasLinkedDoc =
-          Boolean(docNo) ||
-          Boolean(
-            effectiveLine?.source &&
-            effectiveLine.source.triggerType &&
-            effectiveLine.source.triggerType !== "MANUAL_OTHER" &&
-            effectiveLine.source.documentId,
-          ) ||
-          hasChoiceDoc;
-
-        const isSavedDocumentLine = Boolean(
-          effectiveLine?.id &&
-          (effectiveLine?.source?.documentId ||
-            effectiveLine?.sourceDocInfo?.documentNo ||
-            hasChoiceDoc),
-        );
-
-        const itemLabel =
-          docInfo?.itemLabel ||
-          matchingPreloadedDoc?.items?.find(
-            (i) => i.productId === effectiveLine?.productId,
-          )?.label;
-
-        return (
-          <div className="space-y-1">
-            {hasLinkedDoc && docNo ? (
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <Button
-                    type="default"
-                    size="middle"
-                    disabled={disabled || isSavedDocumentLine}
-                    onClick={() => setSelectedRowKey(key)}
-                    className="flex-1 min-w-0 text-(length:--font-size-sm) font-semibold text-text-main hover:text-brand hover:border-brand flex items-center justify-start gap-2 px-3 bg-bg-card shadow-2xs border-solid border-border-divider disabled:bg-neutral-bg disabled:text-text-secondary"
-                    title={
-                      isSavedDocumentLine
-                        ? "Không đổi nguồn của dòng đã lưu; xóa dòng và thêm dòng mới"
-                        : "Nhấn để đổi chứng từ nguồn"
-                    }
-                    aria-label={`Chứng từ nguồn ${docNo}`}
-                  >
-                    <span className="truncate">{docNo}</span>
-                  </Button>
-                  {!isSavedDocumentLine && (
-                    <Button
-                      danger
-                      type="default"
-                      size="middle"
-                      icon={<DeleteOutlined />}
-                      disabled={disabled}
-                      onClick={() => clearSource(key)}
-                      className="flex-shrink-0 text-text-error border-text-error/30 hover:bg-text-error/10 hover:border-text-error"
-                      aria-label="Xóa chứng từ nguồn"
-                      title="Xóa liên kết chứng từ (Đặt về thủ công)"
-                    />
-                  )}
-                </div>
-                {isSavedDocumentLine && (
-                  <div className="text-(length:--font-size-sm) text-text-main italic px-1">
-                    Dòng đã lưu: xóa dòng để đổi nguồn
-                  </div>
-                )}
-                {itemLabel && (
-                  <div
-                    className="text-(length:--font-size-sm) text-text-secondary truncate px-1"
-                    title={itemLabel}
-                  >
-                    {itemLabel}
-                  </div>
-                )}
-              </div>
-            ) : (
-              <FieldError error={error} compact>
-                {(aria) => (
-                  <Button
-                    type="dashed"
-                    icon={<PlusOutlined />}
-                    size="middle"
-                    disabled={disabled || !line?.productId}
-                    onClick={() => setSelectedRowKey(key)}
-                    className="w-full text-(length:--font-size-sm) text-brand font-medium hover:text-brand-hover hover:border-brand flex items-center justify-center gap-2"
-                    {...aria}
-                    aria-label="Nguồn nhu cầu"
-                  >
-                    Chọn chứng từ
-                  </Button>
-                )}
-              </FieldError>
-            )}
-            {hasLinkedDoc && docNo && <FieldError error={error} />}
           </div>
         );
       },
@@ -510,7 +471,7 @@ export const ReplenishmentProductTable = ({
                   }}
                   onBlur={() => {
                     onQtyBlur?.(key);
-                    const result = normalizedDraftQuantity(line, product);
+                    const result = normalizedDraftQuantity(line, product, unitName);
                     if (!result.error && result.enteredQty !== line.enteredQty)
                       updateLine(key, { enteredQty: result.enteredQty });
                   }}
@@ -528,14 +489,19 @@ export const ReplenishmentProductTable = ({
             />
             <QuantitySuggestionHint
               state={suggestionState}
+              line={line}
               product={product}
+              warehouseId={warehouseId}
+              requestId={requestId}
+              allowed={authorized}
               disabled={disabled}
-              onApply={(enteredQty) =>
-                updateLine(key, {
-                  enteredQty,
-                  enteredUnit: product?.baseUnit ?? line.enteredUnit,
-                })
-              }
+              onApply={(applied) => applySuggestion(key, applied)}
+            />
+            <QuantityRoundingNote
+              note={roundingNotes[key]}
+              line={line}
+              product={product}
+              warehouseId={warehouseId}
             />
           </div>
         );
@@ -561,7 +527,7 @@ export const ReplenishmentProductTable = ({
               {
                 id: product.baseUnit,
                 code: product.baseUnit,
-                name: product.baseUnit,
+                name: unitName(product.baseUnit),
                 basePerUnit: "1",
               },
             ];
@@ -569,7 +535,7 @@ export const ReplenishmentProductTable = ({
           return [];
         })();
 
-        const unitOptions = unitSelectOptions(availableUnits, line?.enteredUnit);
+        const unitOptions = unitSelectOptions(availableUnits, line?.enteredUnit, lookupName);
 
         const error = errorFor(line, index, "enteredUnit");
         return (
@@ -586,7 +552,7 @@ export const ReplenishmentProductTable = ({
                 status={error ? "error" : undefined}
                 onChange={(enteredUnit) => {
                   const next = { ...line, enteredUnit };
-                  const result = normalizedDraftQuantity(next, product);
+                  const result = normalizedDraftQuantity(next, product, unitName);
                   if (!result.error) next.enteredQty = result.enteredQty;
                   updateLine(rowKey(line, index), next);
                 }}
@@ -602,13 +568,15 @@ export const ReplenishmentProductTable = ({
       width: 180,
       render: (_, line, index) => {
         // Optional even for cartons: without a lot the BE uses the product-level, else newest lot, conversion.
+        const product = products.find((p) => p.id === line.productId);
         return (
           <FieldError error={errorFor(line, index, "lotId")} compact>
             {(aria) => (
               <ReplenishmentLotSelect
                 {...aria}
-                aria-label={`Lô và quy cách ${packagingName.toLocaleLowerCase('vi')}`}
+                aria-label={packagingLabelText ? `Lô và quy cách ${packagingLabelText.toLocaleLowerCase('vi-VN')}` : 'Lô và quy cách đóng gói'}
                 productId={line.productId}
+                baseUnit={product?.baseUnit}
                 warehouseId={warehouseId}
                 requestId={requestId}
                 allowed={authorized && !disabled}
@@ -668,14 +636,7 @@ export const ReplenishmentProductTable = ({
           aria-label={`Xóa mặt hàng ${index + 1}`}
           leftIcon={<DeleteOutlined className="text-text-error" />}
           disabled={disabled}
-          onClick={() =>
-            onChange(
-              lines.filter(
-                (candidate, rowIndex) =>
-                  rowKey(candidate, rowIndex) !== rowKey(line, index),
-              ),
-            )
-          }
+          onClick={() => removeLine(rowKey(line, index))}
           className="hover:bg-error-bg text-text-error p-2"
         >
           <span className="sr-only">Xóa dòng</span>
@@ -690,25 +651,18 @@ export const ReplenishmentProductTable = ({
         <ReplenishmentProductMobileCards
           lines={lines}
           products={products}
-          sources={sources}
           warehouseId={warehouseId}
           requestId={requestId}
           authorized={authorized}
           invalidLineNos={invalidLineNos}
           suggestionsByKey={suggestionsByKey}
+          roundingNotes={roundingNotes}
           disabled={disabled}
           errors={errors}
           rowKey={rowKey}
           onUpdateLine={updateLine}
-          onRemoveLine={(key) =>
-            onChange(
-              lines.filter(
-                (candidate, rowIndex) => rowKey(candidate, rowIndex) !== key,
-              ),
-            )
-          }
-          onOpenSourceSelect={setSelectedRowKey}
-          onClearSource={clearSource}
+          onApplySuggestion={applySuggestion}
+          onRemoveLine={removeLine}
           onQtyBlur={onQtyBlur}
         />
       ) : (
@@ -718,36 +672,15 @@ export const ReplenishmentProductTable = ({
             columns={columns}
             rowKey={(line) => line._rowKey ?? line.id ?? line.productId}
             pagination={false}
-            scroll={{ x: 1144 }}
+            scroll={{ x: "max-content" }}
             className="[&_tbody>tr>td.ant-table-cell]:align-top!"
             rowClassName={(_, index) =>
               invalidLineNos?.includes(index + 1)
-                ? "bg-status-danger-light/70 border-l-4 border-status-danger"
+                ? "bg-status-danger-light/70"
                 : ""
             }
           />
         </div>
-      )}
-
-      {/* Modal chọn chứng từ nguồn nhu cầu */}
-      {selectedLine && (
-        <ReplenishmentSourceSelectModal
-          open
-          onClose={() => setSelectedRowKey(undefined)}
-          productId={selectedLine?.productId || ""}
-          productName={
-            products.find((p) => p.id === selectedLine?.productId)?.name ||
-            "Sản phẩm"
-          }
-          productSku={
-            products.find((p) => p.id === selectedLine?.productId)?.sku
-          }
-          warehouseId={warehouseId}
-          requestId={requestId}
-          currentSource={selectedLine?.source}
-          currentSourceDocInfo={selectedLine?.sourceDocInfo}
-          onSelectSource={handleSelectSource}
-        />
       )}
     </div>
   );

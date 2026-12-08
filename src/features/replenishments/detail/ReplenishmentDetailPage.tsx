@@ -68,24 +68,22 @@ import { ReplenishmentStatusRibbon } from './components/ReplenishmentStatusRibbo
 export const ReplenishmentDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const role = useCurrentRole();
-  return <ReplenishmentDetailContent key={`${id}:${role}`} id={id} role={role} />;
+  return <ReplenishmentDetailContent key={`${id}:${role}`} id={id} />;
 };
 
 const ReplenishmentDetailContent: React.FC<{
   id: string | undefined;
-  role: ReturnType<typeof useCurrentRole>;
-}> = ({ id, role }) => {
+}> = ({ id }) => {
   const unitName = useUnitName();
   const navigate = useNavigate();
   const goBack = useNavigateBack('/replenishments');
   const currentUserId = getCurrentUser()?.id;
-  const isOwner = role === 'owner';
   const hasCreatePO = useHasPermission('purchase_order:create');
   const hasSupplierRead = useHasPermission('supplier:read');
   const hasApproval = useHasPermission('replenishment_request:approve');
   const hasUpdate = useHasPermission('replenishment_request:update');
   const hasRead = useHasPermission('replenishment_request:read');
-  const canCreatePO = role === 'accountant' && hasCreatePO && hasSupplierRead;
+  const canCreatePO = hasCreatePO && hasSupplierRead;
   const isMockStoreId = Boolean(id && id.startsWith('rep-'));
   const [legacyOrder, setStoreOrder] = useState<ReplenishmentOrder | undefined>(() =>
     isMockStoreId && id ? ownerStore.getReplenishmentById(id) : undefined,
@@ -107,6 +105,7 @@ const ReplenishmentDetailContent: React.FC<{
   const [rejectDecision, setRejectDecision] = useState<'REJECT' | 'REVISE'>('REJECT');
   const [purchaseOpen, setPurchaseOpen] = useState(false);
   const [submitOpen, setSubmitOpen] = useState(false);
+  const [editApprovedOpen, setEditApprovedOpen] = useState(false);
   const { run: runStableCommand, uncertain: actionUncertain, pendingKind } = useRetryableCommand();
   const retrySubmit = pendingKind === 'submit';
   const [sourceConflict, setSourceConflict] = useState('');
@@ -198,33 +197,41 @@ const ReplenishmentDetailContent: React.FC<{
   const warehouseCode = detailData?.warehouse?.code || matchedWarehouse?.code || '';
   const warehouseDisplay = warehouseCode ? `${warehouseName} (${warehouseCode})` : warehouseName;
 
-  const isWarehouseOrSales = role === 'warehouse' || role === 'sales';
+  const isCreator = Boolean(
+    currentUserId && detailData?.createdBy?.id === currentUserId,
+  );
   const isSelfRequester = Boolean(
     currentUserId &&
       detailData &&
       (detailData.createdBy?.id === currentUserId || detailData.submittedBy?.id === currentUserId),
   );
   const canApprove =
-    isOwner &&
     (hasApproval || isMockStoreId) &&
     (normalizedStatus === 'SUBMITTED' || storeOrder?.status === 'pending') &&
     !isSelfRequester;
-  const canEdit =
-    isWarehouseOrSales &&
-    (hasUpdate || isMockStoreId) &&
-    (normalizedStatus === 'DRAFT' || storeOrder?.status === 'draft');
+  const canEdit = Boolean(
+    detailData
+      ? hasUpdate && normalizedStatus === 'DRAFT' && isCreator
+      : isMockStoreId && storeOrder?.status === 'draft',
+  );
   // The creator may still edit a request that waits for approval; saving sends it again.
   const canEditSubmitted = Boolean(
-    isWarehouseOrSales &&
+    detailData &&
       hasUpdate &&
       normalizedStatus === 'SUBMITTED' &&
-      currentUserId &&
-      detailData?.createdBy?.id === currentUserId,
+      isCreator,
   );
   const hasActivePurchaseOrder = Boolean(
     detailData?.purchaseReferences?.some(
       (po) => po.workflowStatus?.toUpperCase() !== 'CANCELLED',
     ),
+  );
+  const canEditApproved = Boolean(
+    detailData &&
+      hasUpdate &&
+      normalizedStatus === 'APPROVED' &&
+      isCreator &&
+      !hasActivePurchaseOrder,
   );
   const hasDraftPurchaseOrder = Boolean(
     detailData?.purchaseReferences?.some(
@@ -238,12 +245,13 @@ const ReplenishmentDetailContent: React.FC<{
   );
   const canCancel = Boolean(
     detailData &&
-      (canEdit ||
-        (isOwner &&
-          hasApproval &&
+      ((hasUpdate &&
+        (detailData.workflowStatus === 'DRAFT' ||
+          detailData.workflowStatus === 'SUBMITTED') &&
+        isCreator) ||
+        (hasApproval &&
           detailData.workflowStatus === 'APPROVED' &&
-          !hasActivePurchaseOrder) ||
-        (isWarehouseOrSales && hasUpdate && detailData.workflowStatus === 'SUBMITTED')),
+          !hasActivePurchaseOrder)),
   );
 
   const approvalNoteError =
@@ -639,8 +647,16 @@ const ReplenishmentDetailContent: React.FC<{
               Hủy phiếu
             </Button>
           )}
-          {(canEdit || canEditSubmitted) && !retrySubmit && (
-            <Button variant="outline" icon={<EditOutlined />} onClick={handleGoToEdit} className="flex-1 min-[769px]:flex-none">
+          {(canEdit || canEditSubmitted || canEditApproved) && !retrySubmit && (
+            <Button
+              variant="outline"
+              icon={<EditOutlined />}
+              onClick={() => {
+                if (canEditApproved) setEditApprovedOpen(true);
+                else handleGoToEdit();
+              }}
+              className="flex-1 min-[769px]:flex-none"
+            >
               Sửa
             </Button>
           )}
@@ -755,7 +771,7 @@ const ReplenishmentDetailContent: React.FC<{
         />
       )}
 
-      {isOwner && hasApproval && normalizedStatus === 'SUBMITTED' && isSelfRequester && (
+      {hasApproval && normalizedStatus === 'SUBMITTED' && isSelfRequester && (
         <Alert
           type="info"
           showIcon
@@ -1001,6 +1017,12 @@ const ReplenishmentDetailContent: React.FC<{
         closeError={closeError}
         onClearCloseError={() => setCloseError('')}
         onCloseReplenishment={handleCloseReplenishment}
+        editApprovedOpen={editApprovedOpen}
+        onCloseEditApproved={() => setEditApprovedOpen(false)}
+        onConfirmEditApproved={() => {
+          setEditApprovedOpen(false);
+          handleGoToEdit();
+        }}
         onReloadOrder={reloadOrder}
       />
     </PageContainer>

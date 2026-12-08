@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react';
 import { Alert, Button, Checkbox, Form, Input, Modal, Select } from '@shared/ui';
 import { useReturnReversalPreflightQuery, useWorkflowCommandMutation, type WorkflowDocument } from '../../api';
+import { ReturnConfirmationReferences } from '../../ReturnConfirmationReferences';
+import { supplierInspectionIssues } from './inspectionDocuments';
 import { errorText, required } from '../../workflow-ui';
 
 export function ReturnReversalDialog({ doc, posting, supplier, onClose, onDone }: {
@@ -29,9 +31,14 @@ export function ReturnReversalDialog({ doc, posting, supplier, onClose, onDone }
     } catch (failure) { setError(errorText(failure)); }
   }
 
+  const inspections = supplier ? (doc.preDispatchInspections ?? []).flatMap((record, index) =>
+    supplierInspectionIssues(doc, record).some(issue => issue._id === posting._id)
+      ? [{ id: record._id, sequence: index + 1 }] : []) : [];
+
   return <Modal title={`Hoàn tác ${posting.documentNo}`} open confirmLoading={isLoading}
     onCancel={() => { if (!isLoading) onClose(); }} onOk={() => void submit()} okText="Hoàn tác"
     okButtonProps={{ danger: true, disabled: !eligible }}>
+    {supplier && <ReturnConfirmationReferences request={doc} issues={[posting]} inspections={inspections} />}
     <Form form={form} layout="vertical" disabled={isLoading}>
       {preflight.isFetching && <Alert type="info" message="Đang kiểm tra điều kiện hoàn tác" />}
       {preflight.isError && <Alert type="error" message={errorText(preflight.error)} action={<Button onClick={() => void preflight.refetch()}>Thử lại</Button>} />}

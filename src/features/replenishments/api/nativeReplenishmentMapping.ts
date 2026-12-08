@@ -109,6 +109,13 @@ interface NativeRequest {
       reason?: string | null;
     }>;
   }>;
+  approvalEdits?: Array<{
+    id: string;
+    editedAt?: string | null;
+    editedBy?: { id?: string | null; fullName?: string | null } | null;
+    versionBefore: number;
+    versionAfter: number;
+  }>;
   purchaseOrders?: Array<{
     _id: string;
     documentNo: string;
@@ -170,7 +177,7 @@ function nativeLine(item: NativeItem): ReplenishmentLineDetail {
     enteredUom: {
       id: item.enteredUnit,
       code: item.enteredUnit,
-      name: item.enteredUnit,
+      name: null,
       areaMm2: item.enteredUomAreaMm2 ?? null,
       ...(item.enteredUomIsCarton !== undefined && {
         isCarton: item.enteredUomIsCarton,
@@ -183,7 +190,7 @@ function nativeLine(item: NativeItem): ReplenishmentLineDetail {
     baseUom: {
       id: item.baseUnitSnapshot,
       code: item.baseUnitSnapshot,
-      name: item.baseUnitSnapshot,
+      name: null,
     },
     approvedQtyBase: item.approvedQtyBase || null,
     reasonNote: details?.reasonNote || null,
@@ -266,7 +273,7 @@ function nativeLine(item: NativeItem): ReplenishmentLineDetail {
       baseUom: {
         id: item.baseUnitSnapshot,
         code: item.baseUnitSnapshot,
-        name: item.baseUnitSnapshot,
+        name: null,
       },
       availableQtyBase: details?.availableQtySnapshot ?? null,
       computedAt: details?.evaluatedAt ?? null,
@@ -422,6 +429,18 @@ export function adaptReplenishmentDetail(value: unknown): ReplenishmentDetail {
     lines: value.items.map(nativeLine),
     latestDecision: history[0] || null,
     approvalHistory: history,
+    approvalEdits: (value.approvalEdits || []).map((edit) => ({
+      id: edit.id,
+      editedAt: edit.editedAt || null,
+      editedBy: edit.editedBy
+        ? {
+            id: edit.editedBy.id ?? null,
+            fullName: edit.editedBy.fullName ?? null,
+          }
+        : null,
+      versionBefore: edit.versionBefore,
+      versionAfter: edit.versionAfter,
+    })),
     reservations: [],
     allocations: [],
     purchaseReferences: (value.purchaseOrders || []).map((po) => ({

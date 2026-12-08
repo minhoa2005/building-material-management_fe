@@ -17,6 +17,7 @@ export interface LotPickerModalProps {
   canCreate: boolean;
   /** "Viên / hộp": base and carton unit names (decision 3). */
   cartonName: string;
+  baseUnitName?: string;
   piecesLabel: string;
   onSelect: (lotId: string) => void;
   onCreated: (lot: LotListItem) => Promise<unknown> | void;
@@ -24,7 +25,7 @@ export interface LotPickerModalProps {
 }
 
 /** QĐ-01: the worker types the lot number printed on the carton, then picks the match or registers the lot. */
-export const LotPickerModal: React.FC<LotPickerModalProps> = ({ product, batches, canCreate, cartonName, piecesLabel, onSelect, onCreated, onClose }) => {
+export const LotPickerModal: React.FC<LotPickerModalProps> = ({ product, batches, canCreate, cartonName, baseUnitName, piecesLabel, onSelect, onCreated, onClose }) => {
   const [printed, setPrinted] = useState("");
   const [saving, setSaving] = useState(false);
   const key = printedKey(printed);
@@ -70,7 +71,8 @@ export const LotPickerModal: React.FC<LotPickerModalProps> = ({ product, batches
           <>
             <Alert type="info" showIcon message="Chưa có lô này. Nhập thông tin trên bao bì để tạo lô mới." />
             <LotFormFields productId={product.id} manufacturerLot={printed.trim().replace(/\s+/g, " ")}
-              defaults={batches.at(-1)} saving={saving} onSavingChange={setSaving} onCreated={onCreated} />
+              defaults={batches.at(-1)} saving={saving} onSavingChange={setSaving} onCreated={onCreated}
+              baseUnitLabel={baseUnitName} cartonUnitLabel={cartonName} />
           </>
         ) : (
           <Alert type="warning" showIcon message="Chưa có lô này và bạn không có quyền tạo lô." />
