@@ -144,8 +144,8 @@ export const MODULE_ACTION_TO_BACKEND_PERMS: Record<string, Partial<Record<Permi
   },
   purchase_orders: {
     view: ['purchase_order:read', 'goods_receipt_inspection:read', 'external_reference:read'],
-    create: ['purchase_order:create', 'goods_receipt_inspection:create', 'external_reference:create'],
-    edit: ['purchase_order:update', 'goods_receipt_inspection:update', 'goods_receipt_inspection:post'],
+    create: ['purchase_order:create', 'purchase_order:direct', 'goods_receipt_inspection:create', 'external_reference:create'],
+    edit: ['purchase_order:update', 'purchase_order:direct', 'goods_receipt_inspection:update', 'goods_receipt_inspection:post'],
   },
   issue_requests: {
     view: ['sales_order:read', 'issue_request:read', 'outbound_delivery:read', 'picking_task:read', 'goods_issue:read', 'fulfilment_option:read', 'delivery_confirmation:read', 'payment_confirmation:read'],

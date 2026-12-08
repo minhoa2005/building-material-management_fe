@@ -6,6 +6,9 @@ import type {
   PurchaseOrderListItem,
   PurchaseOrderDetail,
   PurchaseOrderDraftLine,
+  PurchaseOrderSourceMode,
+  DirectPurchaseOrderOptionProduct,
+  DirectPurchaseOrderOptionWarehouse,
   ListPurchaseOrdersParams,
   ListPurchaseOrdersResponse,
   CreatePurchaseOrderLineInput,
@@ -33,6 +36,8 @@ type NativeOrderFields = {
     name: string;
   } | null;
   draftEdit?: {
+    sourceMode?: PurchaseOrderSourceMode;
+    products?: DirectPurchaseOrderOptionProduct[];
     lines: PurchaseOrderDraftLine[];
   } | null;
   items?: Array<{
@@ -103,8 +108,9 @@ function serializeOrderLines(lines: CreatePurchaseOrderLineInput[] = []) {
     const trimmedNote = typeof line.note === 'string' ? line.note.trim() : '';
     return {
       ...(line.id ? { id: line.id } : {}),
-      rrLineId: line.rrLineId,
-      approvalId: line.approvalId,
+      ...(line.productId ? { productId: line.productId } : {}),
+      ...(line.rrLineId ? { rrLineId: line.rrLineId } : {}),
+      ...(line.approvalId ? { approvalId: line.approvalId } : {}),
       enteredQty: String(line.enteredQty),
       ...(line.uomCode && { uomCode: line.uomCode }),
       priceUnit: line.priceUnit,
@@ -204,6 +210,25 @@ export const purchaseOrdersApi = baseApi.injectEndpoints({
       query: () => '/purchase-orders/supplier-options',
       providesTags: ['PurchaseOrders'],
     }),
+    getPurchaseOrderProductOptions: builder.query<
+      ApiResponse<{ items: DirectPurchaseOrderOptionProduct[] }>,
+      string
+    >({
+      query: (q) => ({ url: '/purchase-orders/product-options', params: { q } }),
+    }),
+    getPurchaseOrderProductDetail: builder.query<
+      ApiResponse<DirectPurchaseOrderOptionProduct>,
+      string
+    >({
+      query: (productId) => `/purchase-orders/product-options/${encodeURIComponent(productId)}`,
+      providesTags: ['Uom'],
+    }),
+    getPurchaseOrderWarehouseOptions: builder.query<
+      ApiResponse<{ warehouses: DirectPurchaseOrderOptionWarehouse[] }>,
+      void
+    >({
+      query: () => '/purchase-orders/warehouse-options',
+    }),
     getPurchaseOrders: builder.query<
       ApiResponse<ListPurchaseOrdersResponse>,
       ListPurchaseOrdersParams | void
@@ -277,6 +302,10 @@ export const {
   useGetPurchaseOrdersQuery,
   useGetPurchaseOrderQuery,
   useGetPurchaseOrderSupplierOptionsQuery,
+  useGetPurchaseOrderProductOptionsQuery,
+  useGetPurchaseOrderProductDetailQuery,
+  useLazyGetPurchaseOrderProductDetailQuery,
+  useGetPurchaseOrderWarehouseOptionsQuery,
   useGetPurchaseOrderReceivingSummaryQuery,
   useCreatePurchaseOrderMutation,
   useUpdatePurchaseOrderMutation,

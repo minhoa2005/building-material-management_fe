@@ -1,5 +1,5 @@
 import { AuditOutlined, CloseOutlined, ReloadOutlined, SaveOutlined, SendOutlined } from '@ant-design/icons';
-import { Button, Card, Input, Select } from '@shared/ui';
+import { Button, Card, DatePicker, Input, Select } from '@shared/ui';
 import { FieldError } from '@shared/components/FieldError';
 import type {
   DraftHeaderField,
@@ -16,8 +16,9 @@ export interface ReplenishmentSidebarInfoProps {
   saving: boolean;
   uncertain: boolean;
   isInitialData: boolean;
-  /** Saving an edit of a waiting request also sends it again. */
+  /** Saving an edit of a waiting or approved request also sends it again. */
   resubmit?: boolean;
+  approvedEdit?: boolean;
   values: Pick<DraftValues, DraftHeaderField>;
   errors?: Partial<Record<DraftHeaderField, string>>;
   disabled: boolean;
@@ -35,6 +36,7 @@ export const ReplenishmentSidebarInfo: React.FC<ReplenishmentSidebarInfoProps> =
   uncertain,
   isInitialData,
   resubmit = false,
+  approvedEdit = false,
   values,
   errors,
   disabled,
@@ -67,11 +69,11 @@ export const ReplenishmentSidebarInfo: React.FC<ReplenishmentSidebarInfoProps> =
 
         <div>
           <label htmlFor="neededOn" className="mb-1 block text-sm"><span>Ngày cần hàng</span> <span aria-hidden="true">*</span></label>
-          <FieldError error={errors?.neededOn}>{(aria) => <Input
-            {...aria} id="neededOn" aria-label="Ngày cần hàng" aria-required="true" type="date" min={vnToday()}
+          <FieldError error={errors?.neededOn}>{(aria) => <DatePicker
+            {...aria} id="neededOn" aria-label="Ngày cần hàng" aria-required="true" minDate={vnToday()}
             status={errors?.neededOn ? 'error' : undefined}
-            value={values.neededOn} disabled={disabled}
-            onChange={(event) => onChange({ neededOn: event.target.value })}
+            value={values.neededOn} disabled={disabled} className="w-full"
+            onValueChange={(neededOn) => onChange({ neededOn })}
           />}</FieldError>
         </div>
 
@@ -122,9 +124,16 @@ export const ReplenishmentSidebarInfo: React.FC<ReplenishmentSidebarInfoProps> =
         )}
 
         <Button
-          variant="outline"
+          {...(isInitialData && approvedEdit
+            ? {
+                type: 'primary' as const,
+                leftIcon: uncertain ? <ReloadOutlined /> : <SendOutlined />,
+              }
+            : {
+                variant: 'outline' as const,
+                leftIcon: uncertain ? <ReloadOutlined /> : <SaveOutlined />,
+              })}
           className="w-full justify-center"
-          leftIcon={uncertain ? <ReloadOutlined /> : <SaveOutlined />}
           disabled={evaluating || loadingProduct}
           loading={saving}
           onClick={() => onSave(false)}
@@ -132,9 +141,11 @@ export const ReplenishmentSidebarInfo: React.FC<ReplenishmentSidebarInfoProps> =
           {uncertain
             ? 'Thử lại'
             : isInitialData
-            ? resubmit
-              ? 'Lưu và gửi lại'
-              : 'Lưu'
+            ? approvedEdit
+              ? 'Lưu và gửi duyệt lại'
+              : resubmit
+                ? 'Lưu và gửi lại'
+                : 'Lưu'
             : 'Lưu nháp'}
         </Button>
 

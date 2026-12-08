@@ -1,6 +1,7 @@
 import { useRef, useState, type MouseEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { ArrowLeftOutlined, CalendarOutlined, CheckOutlined, CloseCircleOutlined, EditOutlined, ReloadOutlined, RollbackOutlined, StopOutlined } from '@ant-design/icons';
-import { getCurrentUser, useCurrentRole, useHasPermission } from '@shared/hooks';
+import { useHasPermission } from '@shared/hooks';
 import { Alert, Button, Dialog, message } from '@shared/ui';
 import { useConfirmPurchaseOrderMutation } from '../../api/purchaseOrdersApi';
 import type {
@@ -16,8 +17,7 @@ import { ReturnPurchaseOrderToDraftModal } from './ReturnPurchaseOrderToDraftMod
 import { commandResultUncertain } from './purchaseOrderCommandErrors';
 
 export function PurchaseOrderDraftActions({ order }: { order: PurchaseOrderDetail }) {
-  const role = useCurrentRole();
-  const hasUpdate = useHasPermission('purchase_order:update');
+  const navigate = useNavigate();
   const canReadSuppliers = useHasPermission('supplier:read');
   const [editing, setEditing] = useState<PurchaseOrderDetail | null>(null);
   const [confirming, setConfirming] = useState<PurchaseOrderDetail | null>(null);
@@ -31,14 +31,15 @@ export function PurchaseOrderDraftActions({ order }: { order: PurchaseOrderDetai
   const pending = useRef<PurchaseOrderCommandInput | null>(null);
   const submitting = useRef(false);
   const confirmTrigger = useRef<HTMLElement | null>(null);
-  const canManage = role === 'accountant' && hasUpdate && order.workflowStatus === 'DRAFT'
+  const canManageOrder = order.canManage === true;
+  const canManage = canManageOrder && order.workflowStatus === 'DRAFT'
     && !!order.warehouse && !!order.supplier;
-  const canReschedule = hasUpdate && ['OPEN', 'PARTIAL'].includes(order.workflowStatus);
-  const isAccountant = role === 'accountant' && hasUpdate;
-  const canCancel = isAccountant && order.cancellable === true;
-  const canClose = isAccountant && ['OPEN', 'PARTIAL'].includes(order.workflowStatus);
-  const canReopen = isAccountant && order.reopenable === true;
-  const canReturnToDraft = isAccountant && order.returnableToDraft === true;
+  const canEditDraft = canManage && canReadSuppliers && (order.sourceMode === 'DIRECT' || Boolean(order.draftEdit));
+  const canReschedule = canManageOrder && ['OPEN', 'PARTIAL'].includes(order.workflowStatus);
+  const canCancel = canManageOrder && order.cancellable === true;
+  const canClose = canManageOrder && ['OPEN', 'PARTIAL'].includes(order.workflowStatus);
+  const canReopen = canManageOrder && order.reopenable === true;
+  const canReturnToDraft = canManageOrder && order.returnableToDraft === true;
 
   const openConfirm = (event: MouseEvent<HTMLElement>) => {
     confirmTrigger.current = event.currentTarget;
@@ -52,7 +53,7 @@ export function PurchaseOrderDraftActions({ order }: { order: PurchaseOrderDetai
   };
 
   const handleConfirm = async () => {
-    if (!hasUpdate || !confirming || submitting.current || getCurrentUser()?.role !== 'accountant') return;
+    if (!canManageOrder || !confirming || submitting.current) return;
     submitting.current = true;
     const payload = pending.current ?? { id: confirming.id, expectedVersion: confirming.version, operationKey: crypto.randomUUID() };
     pending.current = payload;
@@ -72,7 +73,23 @@ export function PurchaseOrderDraftActions({ order }: { order: PurchaseOrderDetai
 
   return <>
     {canManage && <div className="flex w-full flex-col gap-3 md:w-auto md:flex-row">
-      {canReadSuppliers && !!order.draftEdit && <Button className="w-full md:w-auto" variant="outline" leftIcon={<EditOutlined aria-hidden />} disabled={!!confirming || uncertain} onClick={() => setEditing(order)}>Sửa nháp</Button>}
+      {canEditDraft && (
+        <Button
+          className="w-full md:w-auto"
+          variant="outline"
+          leftIcon={<EditOutlined aria-hidden />}
+          disabled={!!confirming || uncertain}
+          onClick={() => {
+            if (order.sourceMode === 'DIRECT') {
+              navigate(`/purchase-orders/${encodeURIComponent(order.id)}/edit`);
+            } else {
+              setEditing(order);
+            }
+          }}
+        >
+          Sửa nháp
+        </Button>
+      )}
       <Button className="w-full md:w-auto" type="primary" leftIcon={<CheckOutlined aria-hidden />} disabled={!!editing} onClick={openConfirm}>Mở đơn</Button>
     </div>}
     {canReschedule && (
@@ -90,7 +107,7 @@ export function PurchaseOrderDraftActions({ order }: { order: PurchaseOrderDetai
     {(canCancel || canClose || canReopen || canReturnToDraft) && (
       <div className="flex w-full flex-col gap-3 md:w-auto md:flex-row">
         {canReopen && <Button className="w-full md:w-auto" variant="outline" leftIcon={<ReloadOutlined aria-hidden />} onClick={() => setReopening(true)}>Mở lại đơn</Button>}
-        {canReturnToDraft && <Button className="w-full md:w-auto" variant="outline" leftIcon={<RollbackOutlined aria-hidden />} onClick={() => setReturning(true)}>Đưa về nháp</Button>}
+        {canReturnToDraft && <Button className="w-full md:w-auto" variant="outline" leftIcon={<RollbackOutlined aria-hidden />} onClick={() => setReturning(true)}>Thu hồi đơn</Button>}
         {canClose && <Button className="w-full md:w-auto" variant="danger-outline" leftIcon={<StopOutlined aria-hidden />} onClick={() => setClosing(true)}>Chốt thiếu</Button>}
         {canCancel && <Button className="w-full md:w-auto" variant="danger-outline" leftIcon={<CloseCircleOutlined aria-hidden />} disabled={!!editing || !!confirming || uncertain} onClick={() => setCancelling(true)}>Hủy đơn</Button>}
       </div>
@@ -99,14 +116,14 @@ export function PurchaseOrderDraftActions({ order }: { order: PurchaseOrderDetai
     {canReturnToDraft && returning && <ReturnPurchaseOrderToDraftModal order={order} onClose={() => setReturning(false)} />}
     {canClose && closing && <ClosePurchaseOrderRemainderModal order={order} onClose={() => setClosing(false)} />}
     {canReopen && reopening && <ReopenPurchaseOrderModal order={order} onClose={() => setReopening(false)} />}
-    {hasUpdate && canReadSuppliers && editing && <EditPurchaseOrderDraftModal order={editing} onClose={() => setEditing(null)} />}
-    {hasUpdate && rescheduling && (
+    {canManageOrder && canReadSuppliers && order.sourceMode !== 'DIRECT' && editing && <EditPurchaseOrderDraftModal order={editing} onClose={() => setEditing(null)} />}
+    {canReschedule && rescheduling && (
       <RescheduleExpectedOnModal
         order={order}
         onClose={() => setRescheduling(false)}
       />
     )}
-    {hasUpdate && confirming && <Dialog open title={`Mở đơn mua ${confirming.documentNo}`}
+    {canManage && confirming && <Dialog open title={`Mở đơn mua ${confirming.documentNo}`}
       onClose={closeConfirm}
       footer={<div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
         <Button variant="outline" leftIcon={<ArrowLeftOutlined aria-hidden />} disabled={isLoading} onClick={closeConfirm}>Quay lại</Button>
@@ -118,7 +135,7 @@ export function PurchaseOrderDraftActions({ order }: { order: PurchaseOrderDetai
       <div className="space-y-4 py-4">
         <p>Nhà cung cấp: <strong>{confirming.supplier?.name}</strong></p>
         <p>Kho nhận: <strong>{confirming.warehouse?.name}</strong>, {confirming.lines.length} mặt hàng.</p>
-        <p>Đơn mua sẽ chuyển từ Nháp sang Chờ nhận để kho tiếp nhận hàng. Sau khi mở đơn, chỉ đưa về nháp để sửa được khi chưa có hàng đến. Thao tác này chưa tăng tồn kho.</p>
+        <p>Đơn mua sẽ chuyển từ Nháp sang Chờ nhận để kho tiếp nhận hàng. Sau khi mở đơn, chỉ thu hồi đơn về nháp để sửa được khi chưa có hàng đến. Thao tác này chưa tăng tồn kho.</p>
         {uncertain && <Alert type="warning" showIcon message="Chưa xác định kết quả mở đơn. Hãy thử lại cùng yêu cầu." />}
       </div>
     </Dialog>}

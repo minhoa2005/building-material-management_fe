@@ -19,6 +19,19 @@ export interface NormalizeQuantityResult {
 
 export const DOCUMENT_DECIMAL_LIMIT = '100000000000000';
 
+export function isSavedCarton(
+  code: string, baseUnit: string | null | undefined, basePerUnit: string,
+  packaging?: { packageUnit?: string | null; baseUnitsPerPackage?: string | number | null } | null,
+  catalogueCarton?: boolean | null,
+): boolean {
+  if (!code) return false;
+  if (catalogueCarton) return true;
+  if (code === baseUnit || code !== packaging?.packageUnit) return false;
+  const factor = parseExactDecimal(basePerUnit);
+  const size = parseExactDecimal(packaging.baseUnitsPerPackage);
+  return Boolean(factor?.gt(0) && size && factor.eq(size));
+}
+
 export function isDocumentDecimal(value: ExactDecimalValue): boolean {
   return value.gte(0) && value.lt(DOCUMENT_DECIMAL_LIMIT) && value.decimalPlaces() <= 6;
 }
@@ -91,7 +104,7 @@ export function normalizeQuantity(
   rawQty: string | number | null | undefined,
   unit?: UnitDescriptor | null,
   wholeBaseUnits = true,
-  { legacy = false } = {},
+  { legacy = false, cartonUnit }: { legacy?: boolean; cartonUnit?: string } = {},
 ): NormalizeQuantityResult {
   const cleaned = String(rawQty ?? '').trim().replace(/,/g, '.');
   if (!cleaned) {
@@ -103,11 +116,14 @@ export function normalizeQuantity(
     !/^\d+\.0+$/.test(cleaned) &&
     isWholeUnit(unit, wholeBaseUnits)
   ) {
+    const cartonLabel = cartonUnit?.trim() || (unit?.isCarton ? unit.name?.trim() : undefined);
     return {
       enteredQty: cleaned,
       qtyBase: '0',
       error: unit?.isCarton
-        ? 'Số hộp phải là số nguyên'
+        ? cartonLabel
+          ? `Số ${cartonLabel.toLocaleLowerCase('vi-VN')} phải là số nguyên`
+          : 'Số lượng đóng gói phải là số nguyên'
         : 'Số lượng theo đơn vị gốc phải là số nguyên',
     };
   }
@@ -181,6 +197,7 @@ export function quantityBreakdown(
   qtyBase: string | number | null | undefined,
   units: readonly UnitDescriptor[] = [],
   perCarton?: number | string | null,
+  options?: { baseUnit?: string; cartonUnit?: string },
 ): string | null {
   const base = parseExactDecimal(String(qtyBase ?? '').replace(/,/g, '.'));
   if (!base?.gt(0)) return null;
@@ -188,16 +205,18 @@ export function quantityBreakdown(
   const baseUnit = units.find(isUnitBase) ?? units.find(
     (u) => !u.isCarton && u.areaMm2 == null && parseExactDecimal(u.basePerUnit ?? 1)?.eq(1),
   ) ?? units[0];
-  const baseLabel = baseUnit?.name || baseUnit?.code || 'Viên';
+  const baseLabel = options?.baseUnit?.trim() || baseUnit?.name?.trim() || baseUnit?.code?.trim() || '';
   const cartonUnit = units.find((u) => u.isCarton);
   const cartonFactor = perCarton === null ? undefined : factor(perCarton) ?? factor(cartonUnit?.basePerUnit);
-  const cartonLabel = cartonUnit?.name || cartonUnit?.code || 'Hộp';
+  const cartonLabel = options?.cartonUnit?.trim() || cartonUnit?.name?.trim() || cartonUnit?.code?.trim() || '';
 
-  const cartons = cartonFactor ? base.divToInt(cartonFactor) : new ExactDecimal(0);
-  const loose = cartonFactor ? base.mod(cartonFactor) : base;
+  const hasCarton = Boolean(cartonFactor && cartonLabel);
+  const cartons = hasCarton ? base.divToInt(cartonFactor!) : new ExactDecimal(0);
+  const loose = hasCarton ? base.mod(cartonFactor!) : base;
   const segments: string[] = [];
   if (cartons.gt(0)) segments.push(`${formatViQty(cartons.toFixed())} ${cartonLabel}`);
-  if (loose.gt(0)) segments.push(`${formatViQty(loose.toFixed())} ${baseLabel}`);
+  if (loose.gt(0)) segments.push(baseLabel ? `${formatViQty(loose.toFixed())} ${baseLabel}` : formatViQty(loose.toFixed()));
   const packs = segments.join(' + ');
-  return cartons.gt(0) ? `${packs} = ${formatViQty(base.toFixed())} ${baseLabel}` : packs;
+  const baseFormatted = baseLabel ? `${formatViQty(base.toFixed())} ${baseLabel}` : formatViQty(base.toFixed());
+  return cartons.gt(0) ? `${packs} = ${baseFormatted}` : packs;
 }

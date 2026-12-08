@@ -1,4 +1,3 @@
-import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { FieldError } from '@shared/components/FieldError';
 import { useUnitName } from '@shared/lib/useUnitName';
 import { CartonQtyField } from '@shared/components/CartonQtyInput';
@@ -29,9 +28,8 @@ export function SourceReceiptLinesGrid({ kind, rows, entries, onChange, location
 }) {
   const isMobile = useIsMobile();
   const unitName = useUnitName();
-  const { name: packagingName } = usePackagingUnit();
   const baseName = (row: EligibleLine) => unitName(row.unit);
-  const cartonName = (row: EligibleLine) => unitName(row.packageUnit) || (kind === 'CUSTOMER_RETURN' ? '' : packagingName);
+  const cartonName = (row: EligibleLine) => unitName(row.packageUnit);
 
   const entry = (row: EligibleLine) => entries[row.id] ?? initialEntry(row, kind === 'CUSTOMER_RETURN');
   const columns: ColumnsType<EligibleLine> = [

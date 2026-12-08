@@ -3,11 +3,12 @@ import { ExcelExportButton } from '@shared/components/ExcelExportButton';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ClearOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
-import { Alert, Button, CollapsibleFilters, EmptyState, Input, PageContainer, PageHeader, Pagination, Select, Table, TableSkeleton, Tabs, Tag } from '@shared/ui';
+import { Alert, Button, CollapsibleFilters, DatePicker, EmptyState, Input, PageContainer, PageHeader, Pagination, Select, Table, TableSkeleton, Tabs, Tag } from '@shared/ui';
 import { useIsMobile, useSessionPermissions, useStatusTabParam, type StatusTabDefinition } from '@shared/hooks';
 import { useDebounce } from '@shared/hooks/useDebounce';
 import { useGetWarehouseOptionsQuery } from '@shared/api/warehouseLocationsApi';
 import { formatDate } from '@shared/lib';
+import { useUnitName } from '@shared/lib/useUnitName';
 import { getReceiptStatusTag } from '../detail/utils';
 import { GOODS_RECEIPT_KINDS, receiptCreatePermission, useGetReceiptsListQuery } from '../api/receiptsApi';
 import type { GenericReceiptDocument } from '@shared/types/receipts/receipt.types';
@@ -23,15 +24,6 @@ const RECEIPT_STATUS_TABS: readonly StatusTabDefinition[] = [
   { key: 'draft', label: getReceiptStatusTag('DRAFT').label, status: 'DRAFT' },
 ];
 
-/** Last 24 months as "MM/YYYY" options; replaces the native month input that rendered "---------- ----" (25/11/2026). */
-const MONTH_OPTIONS = Array.from({ length: 24 }, (_, i) => {
-  const d = new Date();
-  d.setDate(1);
-  d.setMonth(d.getMonth() - i);
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  return { value: `${d.getFullYear()}-${mm}`, label: `${mm}/${d.getFullYear()}` };
-});
-
 function monthRange(month: string) {
   if (!/^\d{4}-\d{2}$/.test(month)) return {};
   const start = new Date(`${month}-01T00:00:00+07:00`);
@@ -43,6 +35,7 @@ function monthRange(month: string) {
 
 export function ReceiptsListPage() {
   const isMobile = useIsMobile();
+  const unitName = useUnitName();
   const [params] = useSearchParams();
   const permissions = useSessionPermissions();
   const [page, setPage] = useState(1);
@@ -77,8 +70,23 @@ export function ReceiptsListPage() {
             loading={warehouses.isFetching}
             options={(warehouses.data?.data.warehouses ?? []).map(row => ({ value: row.id, label: row.name }))}
             onChange={value => { setWarehouseId(value); setPage(1); }} /></label>}
-        <label className="w-full space-y-1 md:w-auto"><span className="block text-xs text-text-secondary">Tháng lập phiếu</span>
-          <Select<string> aria-label="Tháng lập phiếu" allowClear showSearch optionFilterProp="label" placeholder="Tất cả các tháng" className="w-full md:w-44" value={month || undefined} options={MONTH_OPTIONS} onChange={v => { setMonth(v ?? ''); setPage(1); }} /></label>
+        <div className="w-full space-y-1 md:w-auto">
+          <label htmlFor="receipts-month-filter" className="block text-(length:--font-size-sm) text-text-secondary">
+            Tháng lập phiếu
+          </label>
+          <DatePicker
+            id="receipts-month-filter"
+            picker="month"
+            aria-label="Tháng lập phiếu"
+            placeholder="Tất cả các tháng"
+            className="w-full md:w-44"
+            value={month}
+            onValueChange={(next) => {
+              setMonth(next);
+              setPage(1);
+            }}
+          />
+        </div>
         <Input aria-label="Tìm số phiếu" allowClear placeholder="Tìm số phiếu" className="w-full md:w-52" value={search}
           onChange={e => { setSearch(e.target.value); setPage(1); }} />
         {hasToolbarFilters && <Button icon={<ClearOutlined />} className="w-full md:w-auto" onClick={() => {
@@ -93,7 +101,7 @@ export function ReceiptsListPage() {
           </Button>
         ) : canCreatePurchase ? (
           <Button type="primary" className="w-full min-[769px]:w-auto" leftIcon={<PlusOutlined aria-hidden />} to="/inspections/create">
-            Kiểm hàng mua
+            Tạo phiếu nhập mua
           </Button>
         ) : null}
         <div className="flex-1 min-[769px]:flex-none [&_button]:w-full min-[769px]:[&_button]:w-auto">
@@ -161,7 +169,7 @@ export function ReceiptsListPage() {
                         <dd className="m-0 tabular-nums font-semibold text-text-main">
                           {row.totalsByBaseUnit?.length
                             ? row.totalsByBaseUnit.map(({ quantity, unit }, index) => (
-                                <div key={unit ?? index}>{quantity} {unit ?? 'Không rõ đơn vị'}</div>
+                                <div key={unit ?? index}>{quantity} {unit ? unitName(unit) : 'Không rõ đơn vị'}</div>
                               ))
                             : '—'}
                         </dd>
@@ -196,7 +204,7 @@ export function ReceiptsListPage() {
             { title: 'Nhà cung cấp', render: (_, row) => row.header.supplierName ?? '—' },
             { title: 'Số dòng', dataIndex: 'lineCount', align: 'right', className: 'tabular-nums' },
             { title: 'Tổng số lượng', align: 'right', className: 'tabular-nums', render: (_, row) => row.totalsByBaseUnit?.length
-              ? row.totalsByBaseUnit.map(({ quantity, unit }, index) => <div key={unit ?? index}>{quantity} {unit ?? 'Không rõ đơn vị'}</div>)
+              ? row.totalsByBaseUnit.map(({ quantity, unit }, index) => <div key={unit ?? index}>{quantity} {unit ? unitName(unit) : 'Không rõ đơn vị'}</div>)
               : '—' },
             { title: 'Trạng thái', render: (_, row) => {
               const status = getReceiptStatusTag(row.workflowStatus);

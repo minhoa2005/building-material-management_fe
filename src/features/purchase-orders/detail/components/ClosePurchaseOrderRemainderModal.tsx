@@ -12,6 +12,7 @@ import type {
   PurchaseOrderDetail,
 } from '@shared/types/purchase-orders/purchase-order.types';
 import { readDocumentDecimal } from '@shared/lib/unitQuantity';
+import { useUnitName } from '@shared/lib/useUnitName';
 import { MAX_EVIDENCE_FILES, PurchaseEvidenceField } from '@features/receiving/components/PurchaseEvidenceField';
 import { FieldError, focusFirstFieldError } from '@shared/components/FieldError';
 import { commandResultUncertain } from './purchaseOrderCommandErrors';
@@ -27,6 +28,7 @@ function closableQuantity(line: PurchaseOrderDetail['lines'][number]) {
 }
 
 export function ClosePurchaseOrderRemainderModal({ order: initialOrder, onClose }: ClosePurchaseOrderRemainderModalProps) {
+  const unitName = useUnitName();
   const [refreshOrder, latest] = purchaseOrdersApi.useLazyGetPurchaseOrderQuery();
   const order = latest.currentData?.data ?? initialOrder;
   const [close, { isLoading }] = useClosePurchaseOrderRemainderMutation();
@@ -122,15 +124,19 @@ export function ClosePurchaseOrderRemainderModal({ order: initialOrder, onClose 
         <Alert
           type="warning"
           showIcon
-          message="Phần chốt thiếu bị hủy vĩnh viễn và không đặt lại được từ đề nghị nhập hàng này. Hàng đã nhận và phiếu nhập nháp không bị ảnh hưởng."
+          message={
+            order.sourceMode === 'DIRECT'
+              ? 'Phần chốt thiếu bị hủy vĩnh viễn. Hàng đã nhận và phiếu nhập nháp không bị ảnh hưởng.'
+              : 'Phần chốt thiếu bị hủy vĩnh viễn và không đặt lại được từ đề nghị nhập hàng này. Hàng đã nhận và phiếu nhập nháp không bị ảnh hưởng.'
+          }
         />
         {blocked && (
-          <Alert type="error" showIcon message="Đơn mua còn phiếu kiểm nhận nháp. Xác nhận hoặc hủy phiếu kiểm trước khi chốt thiếu." />
+          <Alert type="error" showIcon message="PO còn phiếu nhập kho nháp. Nhập kho hoặc hủy phiếu trước khi chốt thiếu." />
         )}
         {!lines.length && <Alert type="info" showIcon message="Không còn lượng chưa nhận nào có thể chốt thiếu." />}
         <div className="space-y-3">
           {lines.map(({ line, closable }) => {
-            const unit = line.baseUom?.code ?? '';
+            const unit = unitName(line.baseUom?.code);
             // Plain decimals (no vi-VN grouping), the same format the quantity box accepts and its error shows.
             const unitText = unit || '(thiếu ĐVT)';
             const fieldError = touched[line.lineId] ? lineError(line, closable) : undefined;

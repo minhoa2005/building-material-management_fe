@@ -7,6 +7,7 @@ import { useIsMobile } from '@shared/hooks';
 import {
   useReceivingTripsQuery,
 } from '@features/receiving/api/receivingApi';
+import { getInspectionDisplayStatus } from '@features/inspections';
 import type { ReceivingDocument } from '@shared/types/receiving/receiving.types';
 
 export interface PurchaseOrderReceivingHistoryTabProps {
@@ -39,12 +40,24 @@ export const PurchaseOrderReceivingHistoryTab: React.FC<PurchaseOrderReceivingHi
 
   const columns: ColumnsType<ReceivingDocument> = [
     {
-      title: 'Mã biên bản',
+      title: 'Số phiếu',
       dataIndex: 'documentNo',
       key: 'documentNo',
-      render: (docNo: string) => (
-        <span className="text-(length:--font-size-md) font-semibold text-text-main">{docNo}</span>
-      ),
+      render: (docNo: string, record) => {
+        const primaryCode = record.receiptCode || docNo;
+        return (
+          <div className="space-y-0.5">
+            <span className="block font-mono text-(length:--font-size-md) font-semibold text-text-main">
+              {primaryCode}
+            </span>
+            {record.receiptCode && docNo && (
+              <span className="block font-mono text-(length:--font-size-sm) text-text-secondary">
+                {docNo}
+              </span>
+            )}
+          </div>
+        );
+      },
     },
     {
       title: 'Thời điểm nhận',
@@ -65,7 +78,7 @@ export const PurchaseOrderReceivingHistoryTab: React.FC<PurchaseOrderReceivingHi
       ),
     },
     {
-      title: 'Số phiếu giao',
+      title: 'Số chứng từ giao',
       key: 'deliveryReference',
       render: (_, record) => (
         <span className="text-(length:--font-size-md) text-text-main">
@@ -74,41 +87,31 @@ export const PurchaseOrderReceivingHistoryTab: React.FC<PurchaseOrderReceivingHi
       ),
     },
     {
-      title: 'Trạng thái kiểm',
-      dataIndex: 'workflowStatus',
-      key: 'workflowStatus',
-      render: (status: string) => {
-        let label = '—';
-        let color: 'success' | 'warning' | 'error' | 'default' = 'default';
-        if (status === 'CONFIRMED') {
-          label = 'Đã chốt kiểm';
-          color = 'success';
-        } else if (status === 'DRAFT') {
-          label = 'Bản nháp';
-          color = 'warning';
-        } else if (status === 'CANCELLED') {
-          label = 'Đã hủy';
-          color = 'error';
-        }
-        return <Tag color={color} className="text-(length:--font-size-sm) text-text-main!">{label}</Tag>;
+      title: 'Trạng thái',
+      key: 'displayStatus',
+      render: (_, record) => {
+        const statusInfo = getInspectionDisplayStatus(record);
+        return <Tag color={statusInfo.color} className="text-(length:--font-size-sm) text-text-main!">{statusInfo.label}</Tag>;
       },
     },
     {
       title: 'Phiếu nhập',
       key: 'gr',
-      render: (_, record) =>
-        record.goodsReceiptId ? (
+      render: (_, record) => {
+        const receiptId = record.receiptId ?? record.goodsReceiptId;
+        return receiptId ? (
           <Button
             size="small"
             variant="outline"
             leftIcon={<FileTextOutlined />}
-            onClick={() => navigate(`/receipts/${encodeURIComponent(record.goodsReceiptId!)}?kind=PURCHASE`)}
+            onClick={() => navigate(`/receipts/${encodeURIComponent(receiptId)}?kind=PURCHASE`)}
           >
             Phiếu nhập
           </Button>
         ) : (
           <span className="text-(length:--font-size-sm) text-text-secondary">Chưa tạo</span>
-        ),
+        );
+      },
     },
     {
       title: 'Thao tác',
@@ -135,47 +138,44 @@ export const PurchaseOrderReceivingHistoryTab: React.FC<PurchaseOrderReceivingHi
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-divider pb-3">
           <div>
             <h2 className="text-base font-bold text-text-main">
-              Lịch sử các lần nhận & kiểm hàng ({total})
+              Lịch sử nhập kho ({total})
             </h2>
             <p className="text-xs text-text-secondary mt-0.5">
-              Các đợt giao hàng thực tế của nhà cung cấp kèm phiếu kiểm tra chất lượng.
+              Các đợt giao hàng thực tế của nhà cung cấp và phiếu nhập kho tương ứng.
             </p>
           </div>
         </div>
 
         {isMobile ? (
           tripsQuery.isLoading ? (
-            <TableSkeleton rows={3} columns={2} ariaLabel="Đang tải lịch sử nhận và kiểm hàng" />
+            <TableSkeleton rows={3} columns={2} ariaLabel="Đang tải lịch sử nhập kho" />
           ) : items.length === 0 ? (
             <div className="py-8 text-center text-sm text-text-secondary">
-              Chưa có đợt nhận và kiểm hàng nào cho đơn mua hàng này.
+              Chưa có đợt nhập kho nào cho đơn mua hàng này.
             </div>
           ) : (
             <div className="space-y-3">
               {items.map((record) => {
-                let label = '—';
-                let color: 'success' | 'warning' | 'error' | 'default' = 'default';
-                if (record.workflowStatus === 'CONFIRMED') {
-                  label = 'Đã chốt kiểm';
-                  color = 'success';
-                } else if (record.workflowStatus === 'DRAFT') {
-                  label = 'Bản nháp';
-                  color = 'warning';
-                } else if (record.workflowStatus === 'CANCELLED') {
-                  label = 'Đã hủy';
-                  color = 'error';
-                }
+                const statusInfo = getInspectionDisplayStatus(record);
+                const receiptId = record.receiptId ?? record.goodsReceiptId;
                 return (
                   <article
                     key={record._id}
                     className="rounded-lg border border-border-divider bg-bg-card p-3.5 space-y-2.5"
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2">
-                      <span className="text-(length:--font-size-md) font-semibold text-text-main break-all">
-                        {record.documentNo}
-                      </span>
-                      <Tag color={color} className="m-0 shrink-0 text-(length:--font-size-sm) text-text-main!">
-                        {label}
+                      <div className="min-w-0 space-y-0.5">
+                        <span className="block font-mono text-(length:--font-size-md) font-semibold text-text-main break-all">
+                          {record.receiptCode || record.documentNo}
+                        </span>
+                        {record.receiptCode && record.documentNo && (
+                          <span className="block font-mono text-(length:--font-size-sm) text-text-secondary break-all">
+                            {record.documentNo}
+                          </span>
+                        )}
+                      </div>
+                      <Tag color={statusInfo.color} className="m-0 shrink-0 text-(length:--font-size-sm) text-text-main!">
+                        {statusInfo.label}
                       </Tag>
                     </div>
                     <dl className="m-0 grid grid-cols-2 gap-x-3 gap-y-2 text-(length:--font-size-sm)">
@@ -192,19 +192,19 @@ export const PurchaseOrderReceivingHistoryTab: React.FC<PurchaseOrderReceivingHi
                         </dd>
                       </div>
                       <div className="min-w-0">
-                        <dt className="text-text-secondary">Số phiếu giao</dt>
+                        <dt className="text-text-secondary">Số chứng từ giao</dt>
                         <dd className="m-0 text-text-main break-words">
                           {record.header?.deliveryReference || '—'}
                         </dd>
                       </div>
                     </dl>
                     <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border-divider pt-2.5">
-                      {record.goodsReceiptId ? (
+                      {receiptId ? (
                         <Button
                           size="small"
                           variant="outline"
                           leftIcon={<FileTextOutlined />}
-                          onClick={() => navigate(`/receipts/${encodeURIComponent(record.goodsReceiptId!)}?kind=PURCHASE`)}
+                          onClick={() => navigate(`/receipts/${encodeURIComponent(receiptId)}?kind=PURCHASE`)}
                         >
                           Phiếu nhập
                         </Button>
@@ -218,7 +218,7 @@ export const PurchaseOrderReceivingHistoryTab: React.FC<PurchaseOrderReceivingHi
                         leftIcon={<EyeOutlined />}
                         onClick={() => navigate(`/inspections/${record._id}`)}
                       >
-                        Xem kiểm hàng
+                        Xem chi tiết
                       </Button>
                     </div>
                   </article>
@@ -253,7 +253,7 @@ export const PurchaseOrderReceivingHistoryTab: React.FC<PurchaseOrderReceivingHi
             locale={{
               emptyText: (
                 <div className="py-8 text-center text-sm text-text-secondary">
-                  Chưa có đợt nhận và kiểm hàng nào cho đơn mua hàng này.
+                  Chưa có đợt nhập kho nào cho đơn mua hàng này.
                 </div>
               ),
             }}

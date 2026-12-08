@@ -68,8 +68,8 @@ export function ReceiptCreatePage() {
           <Alert
             type="info"
             showIcon
-            title="Nhập hàng theo đơn mua cần thực hiện kiểm hàng trước khi lập phiếu nhập."
-            action={<Button type="primary" to="/inspections/create">Mở màn kiểm hàng mua</Button>}
+            title="Nhập hàng theo đơn mua dùng màn Tạo phiếu nhập kho."
+            action={<Button type="primary" to="/inspections/create">Mở màn Tạo phiếu nhập kho</Button>}
           />
         </PageContainer>
       );
@@ -122,9 +122,9 @@ export function ReceiptCreatePage() {
             <InfoCircleOutlined className="shrink-0 text-brand" aria-hidden />
             <span>Muốn nhập hàng từ đơn mua?</span>
             <Link className="font-medium text-brand hover:underline" to="/inspections/create">
-              Mở màn kiểm hàng mua
+              Mở màn Tạo phiếu nhập kho
             </Link>
-            <span>để kiểm nhận và tạo phiếu nhập.</span>
+            <span>để nhập kho theo đơn mua.</span>
           </p>
         )}
       </SectionCard>

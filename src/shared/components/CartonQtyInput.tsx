@@ -49,7 +49,7 @@ export function formatCartons(qtyBase: string | undefined, perCarton: number | s
   const { cartons, loose } = splitCartons(qtyBase, perCarton);
   if (cartons === '' || !cartonUnit) return `${formatViQty(qtyBase)} ${baseUnit}`;
   const parts = [] as string[];
-  if (cartons !== '0') parts.push(`${formatViQty(cartons)} ${packagingLabel(cartonUnit)}`);
+  if (cartons !== '0') parts.push(`${formatViQty(cartons)} ${cartonUnit}`);
   if (loose !== '0' || parts.length === 0) parts.push(`${formatViQty(loose)} ${baseUnit}`);
   return parts.join(' + ');
 }
@@ -94,20 +94,21 @@ export function CartonQtyField({
   allowFractionalCartons = false, size = 'small', fullWidth = false, documentQuantity, onQuantityBlur, ...aria
 }: CartonQtyFieldProps) {
   const catalogUnit = usePackagingUnit();
-  const cartonUnit = packagingLabel(explicitCartonUnit || catalogUnit.name);
-  const hasCarton = Boolean(cartonSize(perCarton));
-  const [parts, setParts] = useState(() => splitCartons(value, perCarton));
+  const cartonUnit = explicitCartonUnit !== undefined ? explicitCartonUnit : packagingLabel(catalogUnit.name);
+  const hasCarton = Boolean(cartonSize(perCarton) && cartonUnit);
+  const effectivePerCarton = hasCarton ? perCarton : undefined;
+  const [parts, setParts] = useState(() => splitCartons(value, effectivePerCarton));
   const emitted = useRef(value);
-  const lastSize = useRef(perCarton);
+  const lastSize = useRef(effectivePerCarton);
 
   // Re-derive the two fields only when the value or carton size changes from outside (lot change, reset),
   // so typing "50" loose pieces is not normalised to cartons while the user is still typing.
   useEffect(() => {
-    if (value === emitted.current && perCarton === lastSize.current) return;
+    if (value === emitted.current && effectivePerCarton === lastSize.current) return;
     emitted.current = value;
-    lastSize.current = perCarton;
-    setParts(splitCartons(value, perCarton));
-  }, [value, perCarton]);
+    lastSize.current = effectivePerCarton;
+    setParts(splitCartons(value, effectivePerCarton));
+  }, [value, effectivePerCarton]);
 
   const update = (next: { cartons: string; loose: string }) => {
     setParts(next);

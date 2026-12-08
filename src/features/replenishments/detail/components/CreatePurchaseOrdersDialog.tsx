@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ShoppingCartOutlined } from '@ant-design/icons';
 
 import { useCurrentRole } from '@shared/hooks';
-import { Button, Dialog, Input, Select, Table, Tag, message } from '@shared/ui';
+import { Button, DatePicker, Dialog, Input, Select, Table, Tag, message } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
 import { formatCurrency, VND_ONLY } from '@shared/lib/format';
 import { FieldError, focusFirstFieldError } from '@shared/components/FieldError';
@@ -140,11 +140,11 @@ export function CreatePurchaseOrdersDialog({ order, onClose, onCreated }: Props)
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div>
                       <label className="mb-1 block text-sm" htmlFor={`legacy-po-date-${supplierId}`}>Ngày giao dự kiến</label>
-                      <FieldError error={submitted ? groupError(supplierId).date : undefined}>{(aria) => <Input
+                      <FieldError error={submitted ? groupError(supplierId).date : undefined}>{(aria) => <DatePicker
                         {...aria} status={aria["aria-invalid"] ? 'error' : undefined} id={`legacy-po-date-${supplierId}`}
-                        type="date" aria-label={`Ngày giao dự kiến ${supplier?.name}`} min={vnToday()}
-                        value={groupValue(supplierId).expectedDeliveryDate}
-                        onChange={(event) => setGroupValues({ ...groupValues, [supplierId]: { ...groupValue(supplierId), expectedDeliveryDate: event.target.value } })}
+                        aria-label={`Ngày giao dự kiến ${supplier?.name}`} minDate={vnToday()}
+                        value={groupValue(supplierId).expectedDeliveryDate} className="w-full"
+                        onValueChange={(expectedDeliveryDate) => setGroupValues({ ...groupValues, [supplierId]: { ...groupValue(supplierId), expectedDeliveryDate } })}
                       />}</FieldError>
                     </div>
                     <div>

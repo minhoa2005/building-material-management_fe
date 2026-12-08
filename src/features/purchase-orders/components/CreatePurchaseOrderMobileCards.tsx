@@ -1,5 +1,6 @@
 import { exactOrZero } from '@shared/lib/exactDecimal';
 import { formatViQty } from '@shared/lib/unitQuantity';
+import { useUomCatalog } from '@shared/lib/useUnitName';
 import { Checkbox, Input, Select } from '@shared/ui';
 import { FieldError } from '@shared/components/FieldError';
 import { ProductSpecificationCell } from '@shared/components';
@@ -70,6 +71,7 @@ export function CreatePurchaseOrderMobileCards({
   onPriceBlur,
   onNoteChange,
 }: CreatePurchaseOrderMobileCardsProps) {
+  const { unitName, lookupName } = useUomCatalog();
   const locked = isSubmitting || uncertain;
   const allSelected =
     lineRows.length > 0 &&
@@ -92,8 +94,15 @@ export function CreatePurchaseOrderMobileCards({
 
       {lineRows.map((row) => {
         const productOpt = optionProductFor(row);
-        const diffUnit = Boolean(row.sourceUomCode !== row.baseUomCode && row.baseUomName);
-        const baseLabel = row.baseUomName || row.sourceUomName;
+        const sourceLabel = unitName(row.sourceUomCode) || 'Đơn vị';
+        const baseUnitLabel = unitName(row.baseUomCode);
+        const diffUnit = Boolean(row.sourceUomCode !== row.baseUomCode && baseUnitLabel);
+        const baseLabel = baseUnitLabel || sourceLabel;
+        const matchedUnit = unitsFor(row).find((unit) => unit.code === row.uomCode);
+        const uomLabel = matchedUnit
+          ? formatUomLabel(matchedUnit, unitName(row.uomCode) || 'Đơn vị', lookupName)
+          : unitName(row.uomCode) || row.uomName || 'Đơn vị';
+        const cartonUnitLabel = row.cartonUnitCode ? unitName(row.cartonUnitCode) : row.cartonUnit;
         const {
           qtyError,
           noteError,
@@ -105,12 +114,12 @@ export function CreatePurchaseOrderMobileCards({
 
         const unitSelectOptions = unitsFor(row).map((unit) => ({
           value: unit.code,
-          label: formatUomLabel(unit),
+          label: formatUomLabel(unit, '', lookupName),
         }));
         if (!unitSelectOptions.some((option) => option.value === row.sourceUomCode)) {
           unitSelectOptions.unshift({
             value: row.sourceUomCode,
-            label: row.sourceUomName,
+            label: sourceLabel,
           });
         }
 
@@ -129,9 +138,9 @@ export function CreatePurchaseOrderMobileCards({
                 row.factor,
                 row.roundArea,
                 row.remainingQtyBase,
-                row.baseUomName || row.baseUomCode || '',
+                baseUnitLabel || row.baseUomCode || '',
                 row.isCarton ? row.factor : row.cartonSize,
-                row.isCarton ? row.uomName : row.cartonUnit,
+                row.isCarton ? uomLabel : cartonUnitLabel,
               )
             : null;
 
@@ -175,8 +184,8 @@ export function CreatePurchaseOrderMobileCards({
               <div className="flex flex-wrap justify-between gap-2">
                 <span className="text-text-secondary">Số lượng duyệt</span>
                 <span className="font-semibold text-text-main">
-                  {formatViQty(row.approvedSourceQty)} {row.sourceUomName}
-                  {diffUnit && ` (${formatViQty(row.approvedQtyBase)} ${row.baseUomName})`}
+                  {formatViQty(row.approvedSourceQty)} {sourceLabel}
+                  {diffUnit && ` (${formatViQty(row.approvedQtyBase)} ${baseUnitLabel})`}
                 </span>
               </div>
               {exactOrZero(row.linkedQtyBase).gt(0) && (
@@ -185,7 +194,7 @@ export function CreatePurchaseOrderMobileCards({
                     <span>Đã đặt</span>
                     <span>
                       {diffUnit
-                        ? `${formatViQty(row.linkedSourceQty)} ${row.sourceUomName} (${formatViQty(row.linkedQtyBase)} ${row.baseUomName})`
+                        ? `${formatViQty(row.linkedSourceQty)} ${sourceLabel} (${formatViQty(row.linkedQtyBase)} ${baseUnitLabel})`
                         : `${formatViQty(row.linkedQtyBase)} ${baseLabel}`}
                     </span>
                   </div>
@@ -200,7 +209,7 @@ export function CreatePurchaseOrderMobileCards({
                     >
                       {row.remainingQtyBase !== '0'
                         ? diffUnit
-                          ? `${formatViQty(row.remainingSourceQty)} ${row.sourceUomName} (${formatViQty(row.remainingQtyBase)} ${row.baseUomName})`
+                          ? `${formatViQty(row.remainingSourceQty)} ${sourceLabel} (${formatViQty(row.remainingQtyBase)} ${baseUnitLabel})`
                           : `${formatViQty(row.remainingQtyBase)} ${baseLabel}`
                         : 'Đã lập đủ PO'}
                     </span>
@@ -252,7 +261,7 @@ export function CreatePurchaseOrderMobileCards({
                       className="w-full text-right font-medium tabular-nums"
                       suffix={
                         <span className="text-(length:--font-size-sm) text-text-secondary select-none">
-                          {row.uomName}
+                          {uomLabel}
                         </span>
                       }
                     />
@@ -265,7 +274,7 @@ export function CreatePurchaseOrderMobileCards({
                   >
                     {row.remainingQtyBase === '0'
                       ? 'Đã lập đủ PO'
-                      : quantityLimitText(limit, row.uomName)}
+                      : quantityLimitText(limit, uomLabel)}
                   </div>
                 )}
                 {baseNote && (
@@ -286,7 +295,7 @@ export function CreatePurchaseOrderMobileCards({
                 priceUnitCode={priceUnit?.code}
                 unitOptions={priceUnitsFor(row).map((unit) => ({
                   code: unit.code,
-                  label: formatUomLabel(unit),
+                  label: formatUomLabel(unit, '', lookupName),
                 }))}
                 priceAriaLabel={`Đơn giá mua ${row.productSku}`}
                 unitAriaLabel={`Tính giá theo ${row.productSku}`}
@@ -305,7 +314,7 @@ export function CreatePurchaseOrderMobileCards({
               <FieldError error={amountError} compact />
               {!priceError && lineAmount !== null && (
                 <div className="text-(length:--font-size-sm) text-text-secondary mt-1 tabular-nums">
-                  {formatPricingQuantity(pricing)} {formatUomLabel(priceUnit)} × {row.unitPurchasePrice}{' '}
+                  {formatPricingQuantity(pricing)} {formatUomLabel(priceUnit, '', lookupName)} × {row.unitPurchasePrice}{' '}
                   = <strong className="font-semibold text-text-main">{lineAmount} VNĐ</strong>
                 </div>
               )}

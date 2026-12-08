@@ -6,6 +6,7 @@ import {
   InfoCircleOutlined,
 } from '@ant-design/icons';
 import { Modal, Tag } from '@shared/ui';
+import { useUnitName } from '@shared/lib/useUnitName';
 import type { ReplenishmentLineDetail } from '@shared/types/replenishments/replenishment.types';
 import {
   formatDateTime,
@@ -24,6 +25,7 @@ export const ReplenishmentSourceModal: React.FC<ReplenishmentSourceModalProps> =
   open,
   onClose,
 }) => {
+  const unitName = useUnitName();
   if (!line) return null;
 
   const { product, source, evaluationSnapshot, enteredQty, enteredUom, qtyBase, baseUom } = line;
@@ -39,7 +41,9 @@ export const ReplenishmentSourceModal: React.FC<ReplenishmentSourceModalProps> =
         line.independentNeedConfirmed != null),
   );
 
-  const baseUnitLabel = baseUom?.name || baseUom?.code || 'ĐV chuẩn';
+  const baseUnitName = unitName(baseUom?.code);
+  const baseUnitLabel = baseUnitName || 'ĐV chuẩn';
+  const enteredUnitName = unitName(line.enteredUnit || enteredUom?.code);
 
   return (
     <Modal
@@ -90,11 +94,11 @@ export const ReplenishmentSourceModal: React.FC<ReplenishmentSourceModalProps> =
           <div className="sm:text-right border-t sm:border-t-0 border-border-divider pt-2.5 sm:pt-0">
             <div className="text-xs font-medium text-text-secondary">Lượng yêu cầu</div>
             <div className="font-bold text-brand text-lg mt-0.5 tabular-nums">
-              {formatDecimalNumber(enteredQty)} {enteredUom?.name || enteredUom?.code || ''}
+              {formatDecimalNumber(enteredQty)} {enteredUnitName}
             </div>
             {qtyBase && baseUom && (
               <div className="text-xs text-text-secondary font-medium tabular-nums">
-                (= {formatDecimalNumber(qtyBase)} {baseUom.name || baseUom.code})
+                (= {formatDecimalNumber(qtyBase)} {baseUnitName})
               </div>
             )}
           </div>
@@ -224,7 +228,7 @@ export const ReplenishmentSourceModal: React.FC<ReplenishmentSourceModalProps> =
                     <>
                       {formatDecimalNumber(evaluationSnapshot.availableQtyBase)}{' '}
                       <span className="text-xs font-normal text-text-secondary">
-                        {baseUom?.name || baseUom?.code}
+                        {baseUnitName}
                       </span>
                     </>
                   ) : (
@@ -284,7 +288,7 @@ export const ReplenishmentSourceModal: React.FC<ReplenishmentSourceModalProps> =
                     <>
                       {formatDecimalNumber(evaluationSnapshot.incomingCoverageQtyBase)}{' '}
                       <span className="text-xs font-normal text-text-secondary">
-                        {baseUom?.name || baseUom?.code}
+                        {baseUnitName}
                       </span>
                     </>
                   ) : (
@@ -302,7 +306,7 @@ export const ReplenishmentSourceModal: React.FC<ReplenishmentSourceModalProps> =
                     <>
                       {formatDecimalNumber(evaluationSnapshot.pendingRequestCoverageQtyBase)}{' '}
                       <span className="text-xs font-normal text-text-secondary">
-                        {baseUom?.name || baseUom?.code}
+                        {baseUnitName}
                       </span>
                     </>
                   ) : (
@@ -320,7 +324,7 @@ export const ReplenishmentSourceModal: React.FC<ReplenishmentSourceModalProps> =
                     <>
                       {formatDecimalNumber(evaluationSnapshot.minimumQtyBase)}{' '}
                       <span className="text-xs font-normal text-text-secondary">
-                        {baseUom?.name || baseUom?.code}
+                        {baseUnitName}
                       </span>
                     </>
                   ) : (
@@ -338,7 +342,7 @@ export const ReplenishmentSourceModal: React.FC<ReplenishmentSourceModalProps> =
                     <>
                       {formatDecimalNumber(evaluationSnapshot.targetQtyBase)}{' '}
                       <span className="text-xs font-normal text-text-secondary">
-                        {baseUom?.name || baseUom?.code}
+                        {baseUnitName}
                       </span>
                     </>
                   ) : (

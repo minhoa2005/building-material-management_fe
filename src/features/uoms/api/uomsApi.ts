@@ -14,11 +14,22 @@ export interface ApiResponse<T> {
   message?: string;
 }
 
+export interface UomLookupItem {
+  code: string;
+  name: string;
+  isCarton?: boolean;
+  isActive?: boolean;
+}
+
 export const uomsApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     packagingUnit: builder.query<{code:string; name:string} | null, void>({
       query: () => '/uoms/packaging-unit',
       transformResponse: (response: ApiResponse<{code:string; name:string} | null>) => response.data,
+      providesTags: ['Uom'],
+    }),
+    getUomLookup: builder.query<ApiResponse<{ items: UomLookupItem[] }>, void>({
+      query: () => '/uoms/lookup',
       providesTags: ['Uom'],
     }),
     getUoms: builder.query<ApiResponse<UomPaginationResult>, GetUomsParams | void>({
@@ -70,6 +81,7 @@ export const uomsApi = baseApi.injectEndpoints({
 });
 
 export const {
+  useGetUomLookupQuery,
   useGetUomsQuery,
   useGetActiveUomsQuery,
   useGetUomByIdQuery,
