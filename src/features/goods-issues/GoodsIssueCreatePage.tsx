@@ -1,3 +1,4 @@
+import { warehouseTransfersVisible } from '@config/salesVisibility';
 import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -15,7 +16,7 @@ import { DirectIssueForm } from './DirectSales';
 type Reason = 'SALE' | 'TRANSFER' | 'SUPPLIER_RETURN' | 'SCRAP' | 'OTHER';
 type Values = { warehouseId: string; referenceNo: string; customerName?: string; customerPhone?: string; reasonText?: string; note?: string; lines: { productId: string; quantity: string; conversionId?: string; note?: string }[] };
 export function GoodsIssueCreatePage() {
-  const allowed = useHasPermission('goods_issue:create'), transfer = useHasPermission('stock_transfer:dispatch'), supplier = useHasPermission('supplier_return:dispatch'), scrap = useHasPermission('defect:execute');
+  const allowed = useHasPermission('goods_issue:create'), transfer = useHasPermission('stock_transfer:dispatch') && warehouseTransfersVisible, supplier = useHasPermission('supplier_return:dispatch'), scrap = useHasPermission('defect:execute');
   const [params] = useSearchParams();
   const [reason, setReason] = useState<Reason>(() => transfer && (params.get('reason') === 'TRANSFER' || !allowed) ? 'TRANSFER' : allowed && params.get('salesOrderId') ? 'SALE' : 'OTHER'), [locked, setLocked] = useState(false);
   const catalogue = useGoodsIssueOptionsQuery({}, { skip: !allowed || reason === 'TRANSFER' });

@@ -205,4 +205,11 @@
 .rack-delete p {margin:0}
 .rack-delete-blocked {color:var(--color-text-danger)}
 .rack-create:empty {display:none}
-.rack-create {display:flex; justify-content:flex-start}
+.rack-create {display:block}
+/* 08/12/2026: Tạo kệ form inline in the right panel. */
+.rack-create-panel {display:grid; gap:12px; padding:12px; border:1px solid var(--color-border-divider); border-radius:var(--radius-lg); background:var(--color-bg-card)}
+.rack-create-panel h3 {margin:0; font-size:var(--font-size-md); font-weight:600; color:var(--color-text-main)}
+.rack-create-panel .tier-form {gap:12px}
+.rack-create-panel p {margin:0}
+.rack-create-panel button[type=submit] {justify-self:start}
+.rack-create-note {margin:0; font-size:var(--font-size-sm); color:var(--color-text-secondary); line-height:1.4}

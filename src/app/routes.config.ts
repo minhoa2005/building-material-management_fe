@@ -1,4 +1,4 @@
-import { isReceiptCreateKindVisible, isSalesRouteVisible } from '@config/salesVisibility';
+import { warehouseTransfersVisible, isReceiptCreateKindVisible, isSalesRouteVisible } from '@config/salesVisibility';
 import { canOpenRoute } from './routeAccess';
 import { getCurrentUser } from '@shared/hooks/useCurrentRole';
 import React, { lazy } from 'react';
@@ -1002,6 +1002,13 @@ export const routesConfig: AppRouteItem[] = [
     },
   },
   {
+    path: '/notifications',
+    lazyComponent: lazy(() =>
+      import('@features/notifications/NotificationBell').then(m => ({ default: m.NotificationsPage })),
+    ),
+    meta: { title: 'Thông báo', requiresAuth: true, requiredPermission: 'notification:read' },
+  },
+  {
     // Kept outside /accounts/* so it does not inherit the admin-only `user:read` route permission.
     path: '/profile',
     lazyComponent: lazy(() =>
@@ -1169,7 +1176,7 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/goods-issues/create',
     lazyComponent: lazy(() => import('@features/goods-issues').then(m => ({ default: m.GoodsIssueCreatePage }))),
-    meta: { title: 'Tạo phiếu xuất kho', requiresAuth: true, anyPermissions: ['goods_issue:create', 'stock_transfer:dispatch'] },
+    meta: { title: 'Tạo phiếu xuất kho', requiresAuth: true, anyPermissions: warehouseTransfersVisible ? ['goods_issue:create', 'stock_transfer:dispatch'] : ['goods_issue:create'] },
   },
   {
     path: '/goods-issues/:id',

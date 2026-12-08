@@ -1,3 +1,4 @@
+import { warehouseTransfersVisible } from '@config/salesVisibility';
 import { Link } from 'react-router-dom';
 import { ArrowLeftOutlined } from '@ant-design/icons';
 import { Button, Card, PageContainer, PageHeader, Tag } from '@shared/ui';
@@ -56,7 +57,7 @@ export function SourceReceiptDetail({ receipt, refresh }: { receipt: GenericRece
         <Card title="Theo dõi tình trạng" className="lg:col-span-4">
           <Tag color={status.color}>{status.label}</Tag>
           <div className="mt-2"><span className="block text-text-secondary">Tham chiếu</span>
-            {reference.id ? <Link className="text-brand" to={`${reference.route}/${encodeURIComponent(reference.id)}`}>{header.dispatchId ?? reference.id}</Link> : header.dispatchId ?? '—'}</div>
+            {reference.id && (reference.route !== '/transfers' || warehouseTransfersVisible) ? <Link className="text-brand" to={`${reference.route}/${encodeURIComponent(reference.id)}`}>{header.dispatchId ?? reference.id}</Link> : header.dispatchId ?? reference.id ?? '—'}</div>
         </Card>
       </div>
       <Card title="Hàng hóa"><ReceiptLinesTable lines={receipt.lines ?? []} customerReturn={documentKind === 'CUSTOMER_RETURN'} /></Card>

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useHasPermission } from '@shared/hooks';
 import { Alert, Button, Select } from '@shared/ui';
 import type { Location, Warehouse } from '../warehouse-stock/api';
+import { BinInventory } from './BinInventory';
 import { RackMoveDialog } from './RackMoveDialog';
 import { RackPanel } from './RackPanel';
 import { Scene } from './Scene';
@@ -12,7 +13,7 @@ export function RackViewer({warehouse,layout,refresh}:{refresh:()=>void;warehous
   const slots=warehouse.locations.filter(row=>row.rack);
   const [id,setId]=useState(slots.find(row=>row.contents)?.id);
   const [view,setView]=useState(0);
-  const bin=slots.find(row=>row.id===id), load=bin?.contents;
+  const bin=warehouse.locations.find(row=>row.id===id), load=bin?.contents;
   const move=useHasPermission('stock_relocation:create');
   const canConfirm = useHasPermission('stock_relocation:confirm');
   const [source,setSource] = useState<Location>();
@@ -21,14 +22,14 @@ export function RackViewer({warehouse,layout,refresh}:{refresh:()=>void;warehous
   const [completed,setCompleted] = useState('');
   function pick(next:string) {
     if (destination) return;
-    setId(next);
-    if (!source) return;
+    if (!source) { setMessage(''); setId(next); return; }
     const slot=slots.find(row=>row.id===next);
     if (!slot || slot.contents || !slot.isActive) {
       setMessage('Hãy chọn một ô trống đang hoạt động.');
       return;
     }
     setMessage('');
+    setId(next);
     setDestination(slot);
   }
   const params=new URLSearchParams({warehouseId:warehouse.id,fromLocationId:id??'',balanceIds:load?.balanceIds?.join(',')??''});
@@ -44,16 +45,24 @@ export function RackViewer({warehouse,layout,refresh}:{refresh:()=>void;warehous
     </header>
     <div className="rack-workspace"><Scene key={view} rackViewer selectedLocationId={id} layout={layout} locations={warehouse.locations} showWalls={false}
       isAvailable={source ? candidate=>{const slot=slots.find(row=>row.id===candidate);return !!slot && !slot.contents && slot.isActive;} : undefined}
-      onSelectSlot={(_zone,_slot,locationId)=>{if(locationId)pick(locationId);}}/>
+      onSelectSlot={(zoneId,slotId,locationId)=>{
+        const linked = locationId ?? layout.zones?.find(z => z.id === zoneId)?.slots.find(s => s.id === slotId)?.locationId;
+        if (linked) pick(linked);
+        else if (!source) { setId(undefined); setMessage('Ô này chưa gắn vị trí kho.'); }
+      }}
+      onSelect={selection=>{
+        const linked=layout.zones?.find(z=>z.id===selection.zoneId)?.slots.find(s=>s.id===selection.slotId)?.locationId;
+        if(linked)pick(linked);
+      }}/>
       <aside aria-label="Chi tiết kệ">
         {completed && <Alert type="success" showIcon title={completed}/>}
         {source && <div className="space-y-2"><strong>Nguồn: {source.code}</strong><p>Bấm một ô trống trên sơ đồ để chọn đích.</p>
           <Button variant="outline" onClick={()=>{setSource(undefined);setMessage('');}}>Hủy chọn nguồn</Button></div>}
         {message && <Alert type="warning" showIcon title={message}/>}
-        {bin ? <RackPanel warehouse={warehouse} location={bin} cellSelected onSelect={pick} hideAddTier={!!source}>
+        {bin?.rack ? <RackPanel warehouse={warehouse} location={bin} cellSelected onSelect={pick} hideAddTier={!!source}>
           {load && move && canConfirm && !source && <Button variant="primary" onClick={()=>{setSource(bin);setCompleted('');setMessage('');}}>Chọn hàng nguồn</Button>}
           {load && move && !source && <Link className="movement-create-link" to={'/location-moves/create?'+params}>Lập phiếu chuyển theo số lượng</Link>}
-        </RackPanel> : <p>Bấm vào một kệ trên sơ đồ để xem ô và tầng.</p>}
+        </RackPanel> : bin ? <BinInventory key={bin.id} warehouseId={warehouse.id} location={bin} /> : <p>Bấm vào một kệ trên sơ đồ để xem ô và tầng.</p>}
         <details className="design-disclosure"><summary>Cách xem 3D</summary>
           <p className="rack-guide">Kéo để xoay, cuộn hoặc chụm hai ngón để phóng to. Giữ Shift và kéo (hoặc kéo hai ngón) để dời góc nhìn. Bấm hoặc chạm một lần vào ô để chọn.</p></details>
       </aside></div>

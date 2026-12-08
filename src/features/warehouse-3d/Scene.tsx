@@ -73,11 +73,13 @@ type SceneProps = { rackViewer?:boolean; selectedLocationId?:string; locations?:
   selectedLocationIds?:string[];
   /** Slots (bays or floor cells) in the selection; dragging one of them moves them all through onSlotsDrag (plan metres). */
   selectedSlotIds?:string[]; onSlotsDrag?:(delta:Point)=>void;
+  /** 08/12/2026: frame these drawing cells once per new key (after "Tạo kệ"). */
+  focusSlots?:{ slotIds:string[]; key:number };
   /** Map pickers: a bin this returns false for is hovered in the danger color and labelled as not selectable. */
   isAvailable?:(locationId:string)=>boolean; layout: Layout; selected?: PalletSelection; showWalls?: boolean; selectedEdge?: number } & PalletInteraction;
 
 function SceneCanvas({
-  layout, locations, rackViewer, selectedLocationId, selectedLocationIds, selectedSlotIds, onSlotsDrag, isAvailable,
+  layout, locations, rackViewer, selectedLocationId, selectedLocationIds, selectedSlotIds, onSlotsDrag, isAvailable, focusSlots,
   editable,
   selected,
   onSelect,
@@ -117,6 +119,14 @@ function SceneCanvas({
     if (walls.current) walls.current.visible = showWalls;
   }, [showWalls]);
   const viewpoint = useRef<{ hadFloor: boolean; position: THREE.Vector3; target: THREE.Vector3 } | undefined>(undefined);
+  // A focus request waits for the scene when it arrives during a rebuild; each key is framed once.
+  const focusRequest = useRef(focusSlots);
+  const focusDone = useRef<number | undefined>(undefined);
+  const focusNow = useRef<((slotIds:string[]) => boolean) | undefined>(undefined);
+  useEffect(() => {
+    focusRequest.current = focusSlots;
+    if (focusSlots && focusSlots.key !== focusDone.current && focusNow.current?.(focusSlots.slotIds)) focusDone.current = focusSlots.key;
+  }, [focusSlots]);
   useEffect(() => {
     options.current = { editable, onSelect, onMove, onSelectSlot };
   }, [editable, onSelect, onMove, onSelectSlot]);
@@ -329,18 +339,33 @@ function SceneCanvas({
     }
 
     // With racks on the floor, open close to them so a single cell is large enough to hit with a finger.
-    if (rackHits.size && !viewpoint.current?.hadFloor) {
-      const box = new THREE.Box3();
-      for (const hit of rackHits.values()) box.expandByObject(hit);
+    const frameBox = (box:THREE.Box3, minRadius = 1.5) => {
       const middle = box.getCenter(new THREE.Vector3()), extent = box.getSize(new THREE.Vector3());
       controls.target.copy(middle);
       controls.target.z = extent.z * 0.35;
       // Fit every rack row in view: a front-right view about 45° from above, far enough for the bounding sphere.
       const aspect = host.clientWidth / Math.max(host.clientHeight, 1), half = camera.fov * Math.PI / 360;
       const fit = Math.min(half, Math.atan(Math.tan(half) * aspect));
-      const radius = Math.max(extent.length() / 2, 1.5), distance = radius / Math.sin(fit) * 1.02;
+      const radius = Math.max(extent.length() / 2, minRadius), distance = radius / Math.sin(fit) * 1.02;
       camera.position.copy(controls.target).add(new THREE.Vector3(0.38, -0.62, 0.78).normalize().multiplyScalar(distance));
+    };
+    if (rackHits.size && !viewpoint.current?.hadFloor) {
+      const box = new THREE.Box3();
+      for (const hit of rackHits.values()) box.expandByObject(hit);
+      frameBox(box);
     }
+    focusNow.current = ids => {
+      const box = new THREE.Box3();
+      for (const id of ids) for (const p of slotPolygons.get(id) ?? []) box.expandByPoint(new THREE.Vector3(p.x, p.y, 0));
+      if (box.isEmpty()) return false;
+      // Keep the first tiers in view above the cells.
+      box.max.z = Math.max(box.max.z, Math.min(height || 3, 3));
+      // A little wider than the cells so the rows around the new rack stay in view.
+      frameBox(box, 3);
+      return true;
+    };
+    const request = focusRequest.current;
+    if (request && request.key !== focusDone.current && focusNow.current(request.slotIds)) focusDone.current = request.key;
     const grid = new THREE.GridHelper(Math.ceil(size * 2), Math.min(200, Math.ceil(size * 2)), 0xaab7c4, 0xd2dbe5);
     grid.rotation.x = Math.PI / 2;
     grid.position.set(centerX, centerY, -0.02);
@@ -495,6 +520,7 @@ function SceneCanvas({
       shells.forEach(shell => shell.dispose());
       showSelected.current = undefined;
       showMany.current = undefined;
+      focusNow.current = undefined;
       cancelAnimationFrame(frame);
       resize.disconnect();
       controls.dispose();

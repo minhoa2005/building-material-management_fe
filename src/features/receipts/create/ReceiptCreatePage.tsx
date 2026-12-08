@@ -29,7 +29,7 @@ export function ReceiptCreatePage() {
     PURCHASE: canPurchase,
     CUSTOMER_RETURN: canReturn && isDocumentKindVisible('CUSTOMER_RETURN'),
     FAILED_DELIVERY: canFailed && isReceiptCreateKindVisible('FAILED_DELIVERY'),
-    TRANSFER: canTransfer,
+    TRANSFER: canTransfer && isReceiptCreateKindVisible('TRANSFER'),
     OTHER: canOther,
   };
   const directOptions = GOODS_RECEIPT_KINDS.filter(

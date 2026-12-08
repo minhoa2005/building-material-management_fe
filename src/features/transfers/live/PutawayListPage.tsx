@@ -21,7 +21,7 @@ export default function PutawayListPage() {
     <PageHeader title="Cất hàng" />
     <SectionCard title="Yêu cầu cất hàng">
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <Input aria-label="Tìm theo mã yêu cầu hoặc phiếu nhận" placeholder="Mã yêu cầu hoặc phiếu nhận" allowClear maxLength={80}
+        <Input aria-label="Tìm theo mã sản phẩm hoặc mã phiếu nhận" placeholder="Mã sản phẩm hoặc mã phiếu nhận" allowClear maxLength={80}
           className="w-full md:max-w-xs" value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} />
         <label htmlFor="putaway-status">Trạng thái</label>
         <Select id="putaway-status" value={status} options={statuses}

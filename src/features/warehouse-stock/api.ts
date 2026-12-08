@@ -15,7 +15,7 @@ export type Movement={id:string;transactionId:string;operation:string;occurredAt
 export type Page<T>={items:T[];total:number;page:number;limit:number;warehouses:WarehouseOption[];capturedAt?:string};
 export type WarehouseProductLot={batchId:string;batch:string;cartons:number;looseQtyBase:string;quantityBase:string;locations:string[]};
 export type WarehouseProduct={productId:string;sku:string;product:string;unit:string;packageUnit:string|null;cartons:number;looseQtyBase:string;quantityBase:string;custodyQtyBase:string;locationCount:number;lots:WarehouseProductLot[]};
-export type ListQuery={page:number;limit:number;q?:string;balanceId?:string;warehouseId?:string;locationId?:string;quality?:string;ownerType?:string;batchId?:string;productId?:string;type?:string;active?:string;operation?:string;from?:string;to?:string};
+export type ListQuery={inStockOnly?:'true';page:number;limit:number;q?:string;balanceId?:string;warehouseId?:string;locationId?:string;quality?:string;ownerType?:string;batchId?:string;productId?:string;type?:string;active?:string;operation?:string;from?:string;to?:string};
 export type LocationInput={adoptLoad?:{measuredLoad?:{lengthMm:string;widthMm:string;heightMm:string}};rack?:RackSlot;layoutBinding?:{slotIds:string[];expectedUpdatedAt:string};warehouseId:string;code:string;name:string;areaCode:string;locationType:string;usableLengthMm:string;usableWidthMm:string;description:string;isPickable:boolean;isActive:boolean;idempotencyKey:string;expectedVersion?:number};
 const data=<T,>(r:{data:T})=>r.data;
 const api=baseApi.injectEndpoints({endpoints:b=>({

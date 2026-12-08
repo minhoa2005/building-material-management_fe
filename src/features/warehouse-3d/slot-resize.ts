@@ -110,3 +110,38 @@ export function moveSlotGroup(zones: Zone[], ids: ReadonlySet<string>, delta: Po
   }
   return positions;
 }
+
+/**
+ * 08/12/2026: turns the selected slots of each zone a quarter turn (counter-clockwise in the zone's axes) about the
+ * centre of that zone's selection, so a rack row becomes a column. Each slot swaps width and length; its pallets turn
+ * with it. The group is then shifted back inside the zone; a zone whose turned group is larger than the zone is left
+ * as it was and named in `tooLarge`.
+ */
+export function rotateSlotGroup(zones: Zone[], ids: ReadonlySet<string>) {
+  const tooLarge: string[] = [];
+  let changed = false;
+  const next = zones.map(zone => {
+    const members = zone.slots.filter(slot => ids.has(slot.id));
+    if (!members.length) return zone;
+    const gx = (Math.min(...members.map(s => s.x)) + Math.max(...members.map(s => s.x + s.width))) / 2;
+    const gy = (Math.min(...members.map(s => s.y)) + Math.max(...members.map(s => s.y + s.length))) / 2;
+    const turned = new Map(members.map(slot => {
+      const cx = slot.x + slot.width / 2, cy = slot.y + slot.length / 2;
+      const ncx = gx - (cy - gy), ncy = gy + (cx - gx);
+      const pallets = slot.pallets?.map(pallet => ({ ...pallet, x: round3(slot.length - pallet.y - pallet.length), y: pallet.x, width: pallet.length, length: pallet.width }));
+      return [slot.id, { ...slot, x: ncx - slot.length / 2, y: ncy - slot.width / 2, width: slot.length, length: slot.width, ...(pallets && { pallets }) }];
+    }));
+    const rows = [...turned.values()];
+    const minX = Math.min(...rows.map(s => s.x)), maxX = Math.max(...rows.map(s => s.x + s.width));
+    const minY = Math.min(...rows.map(s => s.y)), maxY = Math.max(...rows.map(s => s.y + s.length));
+    if (maxX - minX > zone.width + 1e-6 || maxY - minY > zone.length + 1e-6) { tooLarge.push(zone.name); return zone; }
+    const dx = minX < 0 ? -minX : maxX > zone.width ? zone.width - maxX : 0;
+    const dy = minY < 0 ? -minY : maxY > zone.length ? zone.length - maxY : 0;
+    changed = true;
+    return { ...zone, slots: zone.slots.map(slot => {
+      const item = turned.get(slot.id);
+      return item ? { ...item, x: round3(item.x + dx), y: round3(item.y + dy) } : slot;
+    }) };
+  });
+  return { zones: next, tooLarge, changed };
+}

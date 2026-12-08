@@ -101,6 +101,7 @@ export function PlanCanvas({
   tool: controlledTool,
   onToolChange,
   onDeselect,
+  focus,
 }: {
   layout: Layout;
   closed: boolean;
@@ -155,6 +156,8 @@ export function PlanCanvas({
   onToolChange?: (tool: 'draw' | 'pan') => void;
   /** Click on empty drawing area or Esc: drop the current selection. */
   onDeselect?: () => void;
+  /** 08/12/2026: zoom to these cells once per new key (after "Tạo kệ"). */
+  focus?: { slotIds: string[]; key: number };
 }) {
   const svg = useRef<SVGSVGElement>(null);
   const [ownTool, setOwnTool] = useState<'draw' | 'pan'>('draw');
@@ -224,6 +227,22 @@ export function PlanCanvas({
       setView((old) => (old ? { ...old, y: old.y + delta } : null));
     }
   }, [extentY]);
+
+  const focusDone = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (!focus || focus.key === focusDone.current) return;
+    const points = (layout.zones ?? []).flatMap(zone => zone.slots.filter(slot => focus.slotIds.includes(slot.id)).flatMap(slot => slotCorners(zone, slot)));
+    if (!points.length) return;
+    focusDone.current = focus.key;
+    // SVG y grows downward: plan y is drawn at extentY - y. Pad 2 m and keep the canvas aspect ratio.
+    const xs = points.map(p => p.x), ys = points.map(p => extentY - p.y), pad = 2;
+    let width = Math.max(6, Math.max(...xs) - Math.min(...xs) + pad * 2), height = Math.max(6, Math.max(...ys) - Math.min(...ys) + pad * 2);
+    const box = svg.current?.getBoundingClientRect();
+    const aspect = box && box.height > 0 ? box.width / box.height : 4 / 3;
+    if (width / height < aspect) width = height * aspect; else height = width / aspect;
+    const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+    setView({ x: cx - width / 2, y: cy - height / 2, width, height });
+  }, [focus, layout.zones, extentY]);
 
   const current = view ?? { x: minX - 1, y: -1, width: extentX - minX + 2, height: extentY - minY + 2 };
   const zoom = (factor: number, anchor?: { x: number; y: number }) =>

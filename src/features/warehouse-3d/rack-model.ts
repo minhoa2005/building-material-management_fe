@@ -11,7 +11,10 @@ const POST = 0.07;
 export const BEAM = 0.08;
 const mm = (value?:string) => Number(value ?? 0) / 1000;
 
-/** Uprights over the full height, side braces, beams under each upper tier and on top. Empty cells stay open. */
+/**
+ * 08/12/2026 (user request): four corner uprights over the full height and open sides (no side braces). Every tier
+ * level and the top carry beams on all four edges, and each tier has a solid floor deck, the ground tier included.
+ */
 export function bayFrame(width:number, length:number, tiers:RackTier[]):RackPart[] {
   const parts:RackPart[] = [];
   const last = tiers[tiers.length - 1];
@@ -19,15 +22,14 @@ export function bayFrame(width:number, length:number, tiers:RackTier[]):RackPart
   const px = width / 2 - POST / 2, py = length / 2 - POST / 2;
   for (const sx of [-1, 1]) for (const sy of [-1, 1])
     parts.push({ x:sx * px, y:sy * py, z:(top + BEAM) / 2, w:POST, l:POST, h:top + BEAM, color:RACK_COLORS.upright });
-  for (let z = 0.3; z < top; z += 0.6) for (const sx of [-1, 1])
-    parts.push({ x:sx * px, y:0, z, w:0.03, l:length - POST, h:0.03, color:RACK_COLORS.upright });
   // A tier's beams sit just under its floor, so each tier keeps its configured height between two beam levels.
   const beams = [...tiers.filter(tier => tier.bottom > 0.01).map(tier => tier.bottom - BEAM / 2), top + BEAM / 2];
   for (const z of beams) {
     for (const sy of [-1, 1]) parts.push({ x:0, y:sy * py, z, w:width - POST * 2, l:0.05, h:BEAM, color:RACK_COLORS.beam });
-    // Two thin pallet supports across the depth; the cell itself stays see-through.
-    if (z < top) for (const sx of [-1, 1]) parts.push({ x:sx * width / 4, y:0, z:z + BEAM / 2 - 0.01, w:0.04, l:length - POST * 2, h:0.02, color:RACK_COLORS.deck });
+    for (const sx of [-1, 1]) parts.push({ x:sx * px, y:0, z, w:0.05, l:length - POST * 2, h:BEAM, color:RACK_COLORS.beam });
   }
+  // Floor deck of every tier, flush with the top of its beams (on the floor for the ground tier).
+  for (const tier of tiers) parts.push({ x:0, y:0, z:Math.max(0.01, tier.bottom - 0.01), w:width - POST * 2, l:length - POST * 2, h:0.02, color:RACK_COLORS.deck });
   return parts;
 }
 
