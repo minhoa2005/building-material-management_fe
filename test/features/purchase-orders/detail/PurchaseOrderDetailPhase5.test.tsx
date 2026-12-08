@@ -13,7 +13,7 @@ afterEach(() => { cleanup(); localStorage.clear(); });
 const routes = { '/purchase-orders/:id': <PurchaseOrderDetailPage />, '/purchase-orders/:id/edit': <p>edit page</p> };
 const location = () => screen.getByTestId('location').textContent ?? '';
 const buttons = (name: RegExp) => screen.queryAllByRole('button', { name });
-const WRITE_BUTTONS = [/Sửa nháp/, /Mở đơn/, /Đổi ngày/, /Thu hồi đơn/, /Chốt thiếu/, /Hủy đơn/, /Mở lại đơn/];
+const WRITE_BUTTONS = [/Sửa nháp/, /^Xác nhận$/, /Đổi ngày/, /Thu hồi đơn/, /Chốt thiếu/, /Hủy đơn/, /Mở lại đơn/];
 
 async function openPage(po: ReturnType<typeof order>, permissions: string[], role: string) {
   loginAs(permissions, role);
@@ -23,20 +23,21 @@ async function openPage(po: ReturnType<typeof order>, permissions: string[], rol
 }
 
 describe('Chi tiết PO — PO độc lập (5.C)', () => {
-  it('Owner trên PO DIRECT nháp: thấy Sửa nháp/Mở đơn; Sửa nháp đi tới trang /edit, không mở modal RR', async () => {
+  it('Owner trên PO DIRECT nháp: thấy Sửa nháp/Xác nhận; Sửa nháp đi tới trang /edit, không mở modal RR', async () => {
     await openPage(order(), PERMS_DIRECT, 'owner');
     expect(screen.getAllByText('Không tham chiếu').length).toBeGreaterThan(0);
     fireEvent.click(await screen.findByRole('button', { name: /Sửa nháp/ }));
     await waitFor(() => expect(location()).toBe('/purchase-orders/po-d/edit'));
   });
 
-  it('banner nháp trung tính, không bắt Kế toán mở đơn', async () => {
+  it('banner nháp trung tính, không bắt Kế toán xác nhận đơn', async () => {
     await openPage(order(), PERMS_DIRECT, 'owner');
-    expect(screen.getByText(/Đơn đang ở trạng thái Nháp\. Cần mở đơn trước khi nhân viên kho tiếp nhận hàng\./)).toBeInTheDocument();
-    expect(document.body.textContent).not.toMatch(/Kế toán cần mở đơn/);
+    expect(screen.getByText(/Đơn đang ở trạng thái Nháp\. Cần xác nhận đơn trước khi nhân viên kho tiếp nhận hàng\./)).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/Kế toán cần xác nhận/);
+    expect(document.body.textContent).not.toMatch(/mở đơn/i);
   });
 
-  it('Owner mở đơn PO DIRECT: gửi version và operationKey (không còn chặn theo role accountant)', async () => {
+  it('Owner xác nhận PO DIRECT: gửi version và operationKey (không còn chặn theo role accountant)', async () => {
     const bodies: Array<Record<string, unknown>> = [];
     loginAs(PERMS_DIRECT, 'owner');
     server.use(...detailHandlers(order()), http.post('*/purchase-orders/po-d/confirm', async ({ request }) => {
@@ -44,9 +45,10 @@ describe('Chi tiết PO — PO độc lập (5.C)', () => {
       return wrap({ id: 'po-d', version: 4, workflowStatus: 'OPEN', resultRefs: [] });
     }));
     renderPage(routes, '/purchase-orders/po-d');
-    fireEvent.click(await screen.findByRole('button', { name: /Mở đơn/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Xác nhận$/ }));
     const dialog = await screen.findByRole('dialog');
-    fireEvent.click(within(dialog).getByRole('button', { name: /Mở đơn/ }));
+    expect(within(dialog).getByText(/Xác nhận đơn mua PO-WH1-261208-001/)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Xác nhận$/ }));
     await waitFor(() => expect(bodies).toHaveLength(1));
     expect(bodies[0]).toMatchObject({ expectedVersion: 3 });
     expect(typeof bodies[0].operationKey).toBe('string');
@@ -78,6 +80,23 @@ describe('Chi tiết PO — PO độc lập (5.C)', () => {
     expect(await screen.findByText(/Bạn không có quyền xem đơn mua hàng này/)).toBeInTheDocument();
     expect(called).toBe(false);
   });
+});
+
+describe('Chuẩn hóa trạng thái PO (PLAN_chuan_hoa_trang_thai_2026-12-08.md, S1, S2)', () => {
+  it('S1: PO nháp không còn nút "Mở đơn"', async () => {
+    await openPage(order(), PERMS_DIRECT, 'owner');
+    expect(await screen.findByRole('button', { name: /^Xác nhận$/ })).toBeInTheDocument();
+    expect(buttons(/Mở đơn/)).toHaveLength(0);
+  });
+
+  for (const workflowStatus of ['COMPLETED', 'CLOSED']) {
+    it(`S2: PO ${workflowStatus} hiện trạng thái "Hoàn thành"`, async () => {
+      await openPage(order({ workflowStatus }), PERMS_ACCOUNTANT, 'accountant');
+      expect(screen.getAllByText('Hoàn thành', { exact: true }).length).toBeGreaterThan(0);
+      expect(screen.queryByText('Đã nhận đủ', { exact: true })).not.toBeInTheDocument();
+      expect(screen.queryByText('Đã đóng', { exact: true })).not.toBeInTheDocument();
+    });
+  }
 });
 
 describe('Hộp thoại hủy PO theo sourceMode (R5-11)', () => {

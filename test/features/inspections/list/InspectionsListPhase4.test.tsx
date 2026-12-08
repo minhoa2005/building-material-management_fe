@@ -24,7 +24,8 @@ const items = [
   row(5, 'CONFIRMED', 'CONFIRMED'),
 ];
 const expectedLabel: Record<string, string> = {
-  'INS-1': 'Nháp', 'INS-2': 'Đã nhập kho', 'INS-3': 'Đã đảo', 'INS-4': 'Đã hủy', 'INS-5': 'Đã chốt',
+  // PLAN_chuan_hoa_trang_thai_2026-12-08.md S3/S4: Nháp / Sẵn sàng / Hoàn tất, giữ Đã đảo / Đã hủy.
+  'INS-1': 'Nháp', 'INS-2': 'Hoàn tất', 'INS-3': 'Đã đảo', 'INS-4': 'Đã hủy', 'INS-5': 'Sẵn sàng',
 };
 
 function renderList() {
@@ -44,6 +45,14 @@ it('D21: shows the label of each of the five display statuses', async () => {
     const tr = await rowOf(code);
     expect(within(tr).getByText(label, { exact: true })).toBeInTheDocument();
   }
+});
+
+it('S3: status tabs use "Hoàn tất" instead of "Đã nhập kho"', async () => {
+  renderList();
+  await rowOf('INS-1');
+  expect(screen.getByRole('tab', { name: 'Hoàn tất' })).toBeInTheDocument();
+  expect(screen.getByRole('tab', { name: 'Nháp' })).toBeInTheDocument();
+  expect(screen.queryByRole('tab', { name: 'Đã nhập kho' })).not.toBeInTheDocument();
 });
 
 it('"Số phiếu" shows the GR code first and the draft code as secondary', async () => {

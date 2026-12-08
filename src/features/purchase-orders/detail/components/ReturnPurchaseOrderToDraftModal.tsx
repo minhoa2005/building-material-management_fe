@@ -37,7 +37,7 @@ export function ReturnPurchaseOrderToDraftModal({ order, onClose }: ReturnPurcha
     try {
       await returnToDraft(payload).unwrap();
       pending.current = null;
-      message.success('Đã thu hồi đơn mua về nháp. Sửa xong bấm Mở đơn lại.');
+      message.success('Đã thu hồi đơn mua về nháp. Sửa xong bấm Xác nhận lại.');
       onClose();
     } catch (failure) {
       const unknown = commandResultUncertain(failure);
@@ -68,7 +68,7 @@ export function ReturnPurchaseOrderToDraftModal({ order, onClose }: ReturnPurcha
           <strong>{order.warehouse?.name ?? '—'}</strong>, {order.lines.length} mặt hàng.
         </p>
         <p>
-          Đơn về trạng thái Nháp để sửa; sửa xong bấm Mở đơn lại. Mã đơn được giữ nguyên; kho chưa tiếp nhận được hàng cho đến khi đơn được mở lại.
+          Đơn về trạng thái Nháp để sửa; sửa xong bấm Xác nhận lại. Mã đơn được giữ nguyên; kho chưa tiếp nhận được hàng cho đến khi đơn được xác nhận lại.
         </p>
         <div>
           <label htmlFor="po-return-reason" className="mb-1 block text-sm font-medium text-text-secondary">

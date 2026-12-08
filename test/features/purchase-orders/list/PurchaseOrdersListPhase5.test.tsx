@@ -1,5 +1,5 @@
 // Phase 5 (PLAN bản 16, 5.C): list page entry point for a standalone PO and the "Không tham chiếu" tag.
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { http } from 'msw';
 import { afterEach, describe, expect, it } from 'vitest';
 import { server } from '@test/msw/server';
@@ -55,6 +55,35 @@ describe('Danh sách PO — PO độc lập (5.C)', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Tạo đơn mới/ }));
     expect(await screen.findByText('Tạo PO không tham chiếu')).toBeInTheDocument();
     expect(screen.getByText('Tạo PO từ RR')).toBeInTheDocument();
+  });
+
+  it('S2: tab "Hoàn thành" thay cho "Đã nhận đủ" và "Đã đóng", gửi status=COMPLETED,CLOSED', async () => {
+    const statuses: Array<string | null> = [];
+    loginAs(PERMS_ACCOUNTANT, 'accountant');
+    listHandlers();
+    server.use(http.get('*/purchase-orders', ({ request }) => {
+      statuses.push(new URL(request.url).searchParams.get('status'));
+      return wrap({ items: [], total: 0, page: 1, limit: 10 });
+    }));
+    renderPage(routes, '/purchase-orders');
+    const tab = await screen.findByRole('tab', { name: 'Hoàn thành' });
+    expect(screen.queryByRole('tab', { name: 'Đã nhận đủ' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Đã đóng' })).not.toBeInTheDocument();
+    fireEvent.click(tab);
+    await waitFor(() => expect(statuses).toContain('COMPLETED,CLOSED'));
+  });
+
+  it('S2: dòng PO COMPLETED và CLOSED đều hiện "Hoàn thành"', async () => {
+    loginAs(PERMS_ACCOUNTANT, 'accountant');
+    listHandlers();
+    server.use(http.get('*/purchase-orders', () => wrap({
+      items: [order({ workflowStatus: 'COMPLETED' }), rrOrder({ workflowStatus: 'CLOSED' })], total: 2, page: 1, limit: 10,
+    })));
+    renderPage(routes, '/purchase-orders');
+    for (const code of ['PO-WH1-261208-001', 'PO-WH1-261208-002']) {
+      const tr = (await screen.findAllByText(new RegExp(code)))[0].closest('tr')!;
+      expect(within(tr).getByText('Hoàn thành', { exact: true })).toBeInTheDocument();
+    }
   });
 
   it('dòng sourceMode DIRECT có nhãn "Không tham chiếu", dòng RR thì không', async () => {

@@ -37,13 +37,14 @@ import type { PurchaseOrderListItem } from "@shared/types/purchase-orders/purcha
 import { CreatePurchaseOrderModal } from "../components/CreatePurchaseOrderModal";
 import { formatCartons } from "@shared/components/CartonQtyInput";
 import { cartonLabel, useUnitName } from "@shared/lib/useUnitName";
+import { purchaseOrderStatus } from "../purchaseOrderStatus";
 
 const PURCHASE_ORDER_STATUS_TABS: readonly StatusTabDefinition[] = [
   { key: "all", label: "Tất cả" },
   { key: "open", label: "Chờ nhận", status: "OPEN" },
   { key: "partial", label: "Nhận một phần", status: "PARTIAL" },
-  { key: "completed", label: "Đã nhận đủ", status: "COMPLETED" },
-  { key: "closed", label: "Đã đóng", status: "CLOSED" },
+  // COMPLETED and CLOSED both read "Hoàn thành"; the API takes a comma-separated status list.
+  { key: "done", label: "Hoàn thành", status: "COMPLETED,CLOSED", aliases: ["completed", "closed"] },
   { key: "cancelled", label: "Đã hủy", status: "CANCELLED" },
   { key: "draft", label: "Bản nháp", status: "DRAFT" },
 ];
@@ -272,15 +273,7 @@ export const PurchaseOrdersListPage: React.FC = () => {
         key: "status",
         width: 140,
         render: (st: string) => {
-          const map: Record<string, { label: string; color: string }> = {
-            DRAFT: { label: "Bản nháp", color: "orange" },
-            OPEN: { label: "Chờ nhận", color: "blue" },
-            PARTIAL: { label: "Nhận một phần", color: "cyan" },
-            COMPLETED: { label: "Đã nhận đủ", color: "green" },
-            CLOSED: { label: "Đã đóng", color: "default" },
-            CANCELLED: { label: "Đã hủy", color: "red" },
-          };
-          const info = map[st] ?? { label: st, color: "default" };
+          const info = purchaseOrderStatus(st);
           return <Tag color={info.color} className="text-(length:--font-size-sm) text-text-main!">{info.label}</Tag>;
         },
       },
@@ -446,18 +439,7 @@ export const PurchaseOrdersListPage: React.FC = () => {
           ) : (
             <div className="space-y-3">
               {orders.map((order) => {
-                const statusMap: Record<string, { label: string; color: string }> = {
-                  DRAFT: { label: "Bản nháp", color: "orange" },
-                  OPEN: { label: "Chờ nhận", color: "blue" },
-                  PARTIAL: { label: "Nhận một phần", color: "cyan" },
-                  COMPLETED: { label: "Đã nhận đủ", color: "green" },
-                  CLOSED: { label: "Đã đóng", color: "default" },
-                  CANCELLED: { label: "Đã hủy", color: "red" },
-                };
-                const statusInfo = statusMap[order.workflowStatus] ?? {
-                  label: order.workflowStatus,
-                  color: "default",
-                };
+                const statusInfo = purchaseOrderStatus(order.workflowStatus);
                 const preview = order.linePreview || [];
                 return (
                   <article

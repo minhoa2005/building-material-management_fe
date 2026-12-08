@@ -108,8 +108,8 @@ export function ReplenishmentActionAssessment({
       APPROVED: 'Đã duyệt',
       OPEN: 'Chờ nhận',
       PARTIAL: 'Nhận một phần',
-      COMPLETED: 'Đã nhận đủ',
-      CLOSED: 'Đã đóng',
+      COMPLETED: 'Hoàn thành',
+      CLOSED: 'Hoàn thành',
       CANCELLED: 'Đã hủy',
     };
     return (st && map[st]) || st || '';

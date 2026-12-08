@@ -436,7 +436,7 @@ export function PurchaseReceiptReview({
               message="Phiếu đã được hoàn tác."
               description={
                 actions.source.data?.data?.workflowStatus === 'CLOSED'
-                  ? 'Đơn mua hàng đang ở trạng thái Đã đóng. Kế toán cần mở lại đơn mua hàng trước khi tạo phiếu nhập kho mới.'
+                  ? 'Đơn mua hàng đang ở trạng thái Hoàn thành. Kế toán cần mở lại đơn mua hàng trước khi tạo phiếu nhập kho mới.'
                   : undefined
               }
             />

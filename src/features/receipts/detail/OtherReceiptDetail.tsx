@@ -48,7 +48,7 @@ export function OtherReceiptDetail({ receipt }: { receipt: GenericReceiptDocumen
     try {
       await command.run(() => ({ action, input: base(crypto.randomUUID()) }), args =>
         (args.action === 'submit' ? submit(args.input) : post(args.input)).unwrap());
-      message.success(action === 'submit' ? 'Đã gửi duyệt' : 'Đã nhập kho');
+      message.success(action === 'submit' ? 'Đã gửi duyệt' : 'Nhập kho thành công');
       if (action === 'post') setPostConfirmOpen(false);
       setRetryAction(undefined);
     } catch (error) {
