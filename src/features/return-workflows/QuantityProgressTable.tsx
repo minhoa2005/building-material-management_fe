@@ -11,8 +11,9 @@ const stages: Partial<Record<Resource, [keyof QuantityProgress, string][]>> = {
 };
 
 function progressStages(resource: Resource, document: WorkflowDocument) {
-  return (stages[resource] ?? []).map(([key, title]) => [
-    key, key === 'custodyRemaining' && document.header?.intakeMode === 'DIRECT' ? 'Còn chờ xử lý' : title,
+  const acceptedOnly = document.header?.arrivalMode === 'MULTIPLE' && document.header?.inspectionMode === 'ACCEPTED_ONLY';
+  return (stages[resource] ?? []).filter(([key]) => !acceptedOnly || !['inspected', 'handedBack', 'custodyRemaining'].includes(key)).map(([key, title]) => [
+    key, acceptedOnly && key === 'awaitingArrival' ? 'Còn theo đề nghị' : key === 'custodyRemaining' && document.header?.intakeMode === 'DIRECT' ? 'Còn chờ xử lý' : title,
   ] as const);
 }
 

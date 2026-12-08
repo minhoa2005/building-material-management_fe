@@ -34,6 +34,9 @@ export function WorkflowListPage({ resource }: { resource: Resource }) {
   const create = optionQuery.data?.permissions.includes(createPermission);
   const supplierPermissions = resource === 'supplier-returns' ? optionQuery.data?.permissions : undefined;
   const queues = [
+    ...(((resource === 'customer-returns' && optionQuery.data?.permissions.includes('customer_return:review')) ||
+      supplierPermissions?.includes('supplier_return:review'))
+      ? [{ key: 'PENDING_APPROVAL', label: 'Chờ chủ cửa hàng duyệt' }] : []),
     ...(supplierPermissions?.includes('supplier_return:record_agreement') ? [{ key: 'AGREEMENT_PENDING', label: 'Cần xác minh thỏa thuận' }, { key: 'DISPATCHED', label: 'Chờ biên nhận NCC' }] : []),
     ...(supplierPermissions?.includes('supplier_return:dispatch') ? [{ key: 'READY', label: 'Sẵn sàng xuất trả' }] : []),
     ...(supplierPermissions?.includes('supplier_return:close') ? [{ key: 'ACKNOWLEDGED', label: 'Đã có biên nhận' }] : []),

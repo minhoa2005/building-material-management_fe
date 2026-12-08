@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { CheckOutlined, SaveOutlined } from '@ant-design/icons';
+import { ReturnConfirmationReferences } from '../../ReturnConfirmationReferences';
 import { Alert, Button, Card, Form, Input, Modal, Select, Table } from '@shared/ui';
 import { useWorkflowCommandMutation, type Line, type SupplierInspection, type SupplierInspectionPart, type WorkflowDocument, type WorkflowCommandResult } from '../../api';
 import { quantityError, quantityUnits } from '../../quantity';
@@ -10,7 +11,10 @@ import { InspectionQuantityInput } from './InspectionQuantityInput';
 import { ReturnInspectionOverview } from './ReturnInspectionOverview';
 import { inspectionPackagingOptions, inspectionQualityOptions } from './returnInspectionFields';
 import { compareDecimal } from '@shared/lib/decimal';
+import { useIsMobile } from '@shared/hooks';
+import { SupplierLineMobileCards, type SupplierLineColumn } from '../../SupplierLineMobileCards';
 
+type InspectionRow = Line & { key: number; fieldIndex: number; partNumber: number };
 type Part = SupplierInspectionPart & { lineId: string };
 type Values = { note: string; evidenceIds: string[]; parts: Part[] };
 
@@ -23,6 +27,7 @@ function combinedQuantity(parts: SupplierInspectionPart[]) {
 export function SupplierInspectionEditor({ doc, warehouse, inspection, onSaved }: {
   doc: WorkflowDocument; warehouse: string; inspection?: SupplierInspection; onSaved: (result?: WorkflowCommandResult) => void;
 }) {
+  const isMobile = useIsMobile();
   const { format: quantityLabel } = useReturnQuantityDisplay();
 
   const [form] = Form.useForm<Values>();
@@ -88,15 +93,15 @@ export function SupplierInspectionEditor({ doc, warehouse, inspection, onSaved }
     }}>
       <ReturnInspectionOverview doc={doc} warehouse={warehouse} supplier confirmed={confirmed}
         quantities={(liveParts ?? initialParts).map(part => part.qtyBase)} lineCount={(liveParts ?? initialParts).length} />
-      <Card title="Chi tiết kiểm hàng" className="min-w-0">
-      <Form.List name="parts">{(fields, { add, remove }) => <Table aria-label="Các dòng kiểm hàng trả" rowKey="key"
-        dataSource={fields.flatMap(field => {
+      <Card title="Chi tiết kiểm hàng" className="min-w-0 rounded-md border-border-divider">
+        <Form.List name="parts">{(fields, { add, remove }) => {
+        const rows: InspectionRow[] = fields.flatMap(field => {
           const line = lines.find(item => item._id === form.getFieldValue(['parts', field.name, 'lineId']));
           const partNumber = fields.slice(0, field.name + 1).filter(part =>
             form.getFieldValue(['parts', part.name, 'lineId']) === line?._id).length;
           return line ? [{ ...line, key: field.key, fieldIndex: field.name, partNumber }] : [];
-        })} pagination={false} bordered size="small" scroll={{ x: 1280 }}
-        className="[&_tbody>tr>td.ant-table-cell]:align-top!" columns={[
+        });
+        const columns: SupplierLineColumn<InspectionRow>[] = [
         { title: 'STT', width: 42, render: (_, _line, index) => index + 1 },
         { title: 'Mặt hàng', width: 148, render: (_, line) => <ReturnProductCell line={line} /> },
         { title: 'Số lô', width: 110, render: (_, line) => line.lotCode || '—' },
@@ -138,7 +143,12 @@ export function SupplierInspectionEditor({ doc, warehouse, inspection, onSaved }
             lineId: line._id, qtyBase: '', condition: '', qualityCode: parts[line.fieldIndex]?.qualityCode, packagingCondition: 'LOOSE',
           }, parts.map(part => part.lineId).lastIndexOf(line._id) + 1)}>Tách dòng</Button>;
         } },
-      ]} />}</Form.List>
+        ];
+        return isMobile ? <SupplierLineMobileCards rows={rows} columns={columns} numbered emptyText="Chưa có dòng hàng kiểm nào." />
+          : <Table aria-label="Các dòng kiểm hàng trả" rowKey="key" dataSource={rows} pagination={false}
+              bordered size="small" scroll={{ x: 1280 }}
+              className="[&_tbody>tr>td.ant-table-cell]:align-top!" columns={columns} />;
+        }}</Form.List>
       </Card>
       <Card title="Chứng cứ và ghi chú" className="min-w-0">
         <div className="grid gap-4 md:grid-cols-2">
@@ -167,6 +177,7 @@ export function SupplierInspectionEditor({ doc, warehouse, inspection, onSaved }
       </div>
       <Modal title="Xác nhận chốt kiểm" open={Boolean(review)} confirmLoading={isLoading} okText="Xác nhận chốt kiểm" cancelText="Quay lại"
         onCancel={() => { if (!isLoading) setReview(undefined); }} onOk={() => void submit('confirm')}>
+        <ReturnConfirmationReferences request={doc} />
         {lines.map(line => <p key={line._id}>
           {[line.productNameSnapshot, line.lotCode, line.sourceBinCode].filter(Boolean).join(' · ')}
           {' — '}{review && quantityLabel(combinedQuantity(review.parts.filter(part => part.lineId === line._id)), line)}
