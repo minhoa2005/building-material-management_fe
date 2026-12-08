@@ -5,7 +5,8 @@ import { Alert, Button, Dialog } from '@shared/ui';
 import { useHasPermission } from '@shared/hooks';
 import { errorText } from '@shared/lib/documentError';
 import { useRetryableCommand } from '@shared/hooks/useRetryableCommand';
-import { slotCapacity, putawayFit } from '@shared/lib/rackFit';
+import { formatVolume, freeVolume, moveVolumeFit } from './rackMoveFit';
+import { RackEntries } from './RackEntries';
 import { usePutawayFit, PutawayFitAlerts } from '../transfers/live/PutawayFit';
 import type { Location } from '../warehouse-stock/api';
 import { locationMoveApi, useCreateLiveLocationMoveMutation, useConfirmLiveLocationMoveMutation, useCancelLiveLocationMoveMutation,
@@ -28,8 +29,9 @@ export function RackMoveDialog({warehouseId, source, destination, onClose, onDon
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
   const load = source.contents!;
-  const capacity=slotCapacity(destination,load.productDimensions,Number(load.piecesPerCarton));
-  const warning=putawayFit(destination,Number(load.quantityBase),Number(load.piecesPerCarton),load.productDimensions);
+  // 09/12/2026: the whole source (every product and lot) against the destination's free volume, both from the server.
+  const warning=moveVolumeFit(source,destination);
+  const free=freeVolume(destination);
   const fit=usePutawayFit(warning?[warning]:[]);
 
   async function submit(override=false) {
@@ -45,8 +47,8 @@ export function RackMoveDialog({warehouseId, source, destination, onClose, onDon
         const ids = load.balanceIds ?? [];
         const balances = snapshot.balances.filter(row => row.locationId === source.id && Number(row.qtyBase) > 0);
         const dest = snapshot.locations.find(row => row.id === destination.id);
-        if (!retry.uncertain && (!ids.length || balances.length !== ids.length || balances.some(row => !ids.includes(row.id)) || !dest || dest.rackOccupied || dest.lockedByStocktake))
-          throw new Error('Tồn kho hoặc ô đích đã thay đổi. Hãy chọn lại hàng và ô trống.');
+        if (!retry.uncertain && (!ids.length || balances.length !== ids.length || balances.some(row => !ids.includes(row.id)) || !dest || dest.lockedByStocktake))
+          throw new Error('Tồn kho hoặc ô đích đã thay đổi. Hãy chọn lại hàng và ô đích.');
         doc = await retry.run('create', {
           warehouseId, reason: 'Chuyển nguyên hàng từ sơ đồ 3D',
           idempotencyKey: crypto.randomUUID(),
@@ -93,8 +95,8 @@ export function RackMoveDialog({warehouseId, source, destination, onClose, onDon
   return <Dialog open title="Chuyển nguyên hàng" onClose={() => { if (!busy && !retry.uncertain) onClose(); }}>
     <div className="space-y-3">
       <p><strong>{source.code} → {destination.code}</strong></p>
-      <p>Lô {load.lot} · {load.cartons} {packagingName.toLocaleLowerCase('vi')} nguyên.</p>
-      {capacity && <p>Tối đa theo thể tích {capacity.max} {load.baseUnit} · {capacity.maxCartons??0} {packagingName} nguyên. Còn {capacity.remaining} {load.baseUnit}.</p>}
+      <RackEntries contents={load} packaging={packagingName.toLocaleLowerCase('vi')} />
+      {free && !load.capacityUnknown && <p>Hàng chuyển chiếm {formatVolume(load.occupiedVolumeMm3)} · ô đích {destination.contents ? 'đang có hàng, ' : ''}còn trống ước tính {formatVolume(free)}. Sức chứa theo thể tích, cần kiểm tra cách xếp thực tế.</p>}
       <PutawayFitAlerts fit={fit} onPickOther={onClose}/>
       {error && <Alert type="error" title={error}/>}
       {order && <p>Phiếu chuyển <Link to={'/location-moves/'+encodeURIComponent(order.id)}>{order.documentNo}</Link>. Nếu rời bước xác nhận, bạn có thể tiếp tục hoặc hủy tại phiếu.</p>}

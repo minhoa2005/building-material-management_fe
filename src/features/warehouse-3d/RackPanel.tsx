@@ -2,8 +2,10 @@ import type { ReactNode } from 'react';
 import { Select, Tag } from '@shared/ui';
 import { useHasPermission } from '@shared/hooks';
 import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
+import { useUnitName } from '@shared/lib/useUnitName';
 import type { Location, Warehouse } from '../warehouse-stock/api';
-import { BinInventory } from './BinInventory';
+import { RackEntries } from './RackEntries';
+import { formatVolume, freeVolume } from './rackMoveFit';
 import { AddRackTier } from './AddRackTier';
 
 type Props = {
@@ -21,9 +23,12 @@ type Props = {
 /**
  * 07/12/2026: one compact panel for the selected rack. Rack code, selected tier and "Thêm tầng" first;
  * the cell code, empty/occupied state and pallet facts only when a cell is selected.
+ * 09/12/2026: an occupied cell lists every balance (product, lot, quality, owner) and its volumes; a quantity
+ * maximum is shown only when the cell holds one product, as it is meaningless across several products.
  */
 export function RackPanel({ warehouse, location, cellSelected, onSelect, hideAddTier, children }: Props) {
   const packaging = usePackagingUnit().name.toLocaleLowerCase('vi');
+  const unitName = useUnitName();
   const canAddTier = useHasPermission('warehouse_location:create');
   const rack = location.rack!;
   const tiers = warehouse.locations.filter(row => row.rack?.code === rack.code && row.rack.bay === rack.bay)
@@ -39,15 +44,15 @@ export function RackPanel({ warehouse, location, cellSelected, onSelect, hideAdd
         options={tiers.map(row => ({ value: row.id, label: `Tầng ${row.rack!.level}` }))} />
     </label>
     {cellSelected && <div className="rack-cell" aria-live="polite">
-      <div className="rack-cell-head"><strong>{location.code}</strong><Tag>{load ? 'Có hàng' : 'Ô trống'}</Tag></div>
-      <BinInventory key={location.id} warehouseId={warehouse.id} location={location} />
+      <div className="rack-cell-head"><strong>{location.code}</strong><Tag color={load ? 'blue' : 'default'}>{load ? 'Có hàng' : 'Ô trống'}</Tag></div>
+      {load && <RackEntries contents={load} packaging={packaging} />}
       <dl>
         {load ? <>
-          <dt>Lô</dt><dd>{load.lot}</dd>
-          <dt>Số {packaging} nguyên</dt><dd>{load.cartons}</dd>
-          <dt>Đã dùng</dt><dd>{load.occupiedVolumeMm3 ? (Number(load.occupiedVolumeMm3)/1e9).toLocaleString('vi-VN',{maximumFractionDigits:6})+' m³' : 'Chưa rõ kích thước'}</dd>
-          <dt>Tối đa theo thể tích</dt><dd>{load.maxQuantityBase ?? '—'} {load.baseUnit}</dd>
-          <dt>Còn chứa được</dt><dd>{load.remainingQuantityBase ?? '—'} {load.baseUnit}</dd>
+          <dt>Mã hàng / lô</dt><dd>{load.productIds?.length ?? 1} mã · {load.batchIds?.length ?? 1} lô</dd>
+          <dt>Đã dùng</dt><dd>{load.capacityUnknown ? 'Chưa rõ kích thước' : formatVolume(load.occupiedVolumeMm3)}</dd>
+          <dt>Còn trống ước tính</dt><dd>{freeVolume(location) ? formatVolume(freeVolume(location)) : '—'}</dd>
+          {load.maxQuantityBase != null && <><dt>Tối đa theo thể tích</dt><dd>{load.maxQuantityBase} {unitName(load.baseUnit)}</dd>
+            <dt>Còn chứa được</dt><dd>{load.remainingQuantityBase ?? '—'} {unitName(load.baseUnit)}</dd></>}
         </> : <>
           <dt>Cao dùng được</dt><dd>{Number(rack.heightMm)} mm</dd>
           <dt>Mặt đáy ô</dt><dd>{location.usableLengthMm} × {location.usableWidthMm} mm</dd>

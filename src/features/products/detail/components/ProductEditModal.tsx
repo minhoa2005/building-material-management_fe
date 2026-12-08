@@ -19,7 +19,7 @@ interface ProductEditModalProps {
 type EditFields = Pick<UpdateProductInput,
   'name' | 'categoryId' | 'lengthMm' | 'widthMm' | 'heightMm' |
   'material' | 'surface' | 'origin' | 'description'
->;
+> & { unitWeightKg?: string };
 
 const dimensions = [
   { field: 'lengthMm', label: 'Chiều dài (m)' },
@@ -47,6 +47,7 @@ export function ProductEditModal({ product, categories, onClose }: ProductEditMo
     lengthMm: mmToM(product.lengthMm) ?? '',
     widthMm: mmToM(product.widthMm) ?? '',
     heightMm: mmToM(product.heightMm) ?? '',
+    unitWeightKg: product.unitWeightKg == null ? '' : String(product.unitWeightKg),
     material: product.material,
     surface: product.surface,
     origin: product.origin,
@@ -62,6 +63,7 @@ export function ProductEditModal({ product, categories, onClose }: ProductEditMo
         lengthMm: mToMm(values.lengthMm) ?? values.lengthMm,
         widthMm: mToMm(values.widthMm) ?? values.widthMm,
         heightMm: mToMm(values.heightMm) ?? values.heightMm,
+        unitWeightKg: values.unitWeightKg?.trim().replace(',', '.') || null,
         id: product.id,
         expectedUpdatedAt: updatedAt,
         manufacturerCode,
@@ -162,6 +164,12 @@ export function ProductEditModal({ product, categories, onClose }: ProductEditMo
               </Form.Item>
             ))}
           </div>
+          {/* 09/12/2026 (Phase 5D): used for location load limits; empty means unknown, never zero. */}
+          <Form.Item name="unitWeightKg" label="Khối lượng một đơn vị cơ bản (kg)" extra="Để trống nếu chưa cân. Ô có giới hạn tải sẽ không nhận hàng chưa có khối lượng." rules={[
+            { pattern: /^(?=.*[1-9])\d{1,14}([.,]\d{1,3})?$/, message: 'Nhập số kg dương, tối đa 3 chữ số thập phân.' },
+          ]}>
+            <Input inputMode="decimal" />
+          </Form.Item>
           <div className="grid gap-4 md:grid-cols-2">
             {optionalFields.map(({ field, label, max }) => (
               <Form.Item key={field} name={field} label={label}>

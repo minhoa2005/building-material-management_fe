@@ -6,6 +6,7 @@ import type { Location, Warehouse } from '../warehouse-stock/api';
 import { BinInventory } from './BinInventory';
 import { RackMoveDialog } from './RackMoveDialog';
 import { RackPanel } from './RackPanel';
+import { destinationProblem } from './rackMoveFit';
 import { Scene } from './Scene';
 import type { Layout } from './types';
 
@@ -23,9 +24,11 @@ export function RackViewer({warehouse,layout,refresh}:{refresh:()=>void;warehous
   function pick(next:string) {
     if (destination) return;
     if (!source) { setMessage(''); setId(next); return; }
+    // 09/12/2026: an occupied location is a valid destination too (mixed products and lots); capacity is checked in the dialog.
     const slot=slots.find(row=>row.id===next);
-    if (!slot || slot.contents || !slot.isActive) {
-      setMessage('Hãy chọn một ô trống đang hoạt động.');
+    const problem=destinationProblem(source,slot);
+    if (problem || !slot) {
+      setMessage(problem ?? 'Hãy chọn một ô lưu trữ trên kệ.');
       return;
     }
     setMessage('');
@@ -44,7 +47,7 @@ export function RackViewer({warehouse,layout,refresh}:{refresh:()=>void;warehous
       </div>
     </header>
     <div className="rack-workspace"><Scene key={view} rackViewer selectedLocationId={id} layout={layout} locations={warehouse.locations} showWalls={false}
-      isAvailable={source ? candidate=>{const slot=slots.find(row=>row.id===candidate);return !!slot && !slot.contents && slot.isActive;} : undefined}
+      isAvailable={source ? candidate=>!destinationProblem(source,slots.find(row=>row.id===candidate)) : undefined}
       onSelectSlot={(zoneId,slotId,locationId)=>{
         const linked = locationId ?? layout.zones?.find(z => z.id === zoneId)?.slots.find(s => s.id === slotId)?.locationId;
         if (linked) pick(linked);
@@ -56,7 +59,7 @@ export function RackViewer({warehouse,layout,refresh}:{refresh:()=>void;warehous
       }}/>
       <aside aria-label="Chi tiết kệ">
         {completed && <Alert type="success" showIcon title={completed}/>}
-        {source && <div className="space-y-2"><strong>Nguồn: {source.code}</strong><p>Bấm một ô trống trên sơ đồ để chọn đích.</p>
+        {source && <div className="space-y-2"><strong>Nguồn: {source.code}</strong><p>Bấm một ô trên sơ đồ để chọn đích, ô trống hoặc ô đang có hàng còn đủ chỗ.</p>
           <Button variant="outline" onClick={()=>{setSource(undefined);setMessage('');}}>Hủy chọn nguồn</Button></div>}
         {message && <Alert type="warning" showIcon title={message}/>}
         {bin?.rack ? <RackPanel warehouse={warehouse} location={bin} cellSelected onSelect={pick} hideAddTier={!!source}>

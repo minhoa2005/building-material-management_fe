@@ -47,6 +47,8 @@ export interface ProductListItem {
   widthMm?: string | number | null;
   thicknessMm?: string | number | null;
   heightMm?: string | number | null;
+  /** 09/12/2026 (Phase 5D): kg per base unit; missing means the load of a location cannot be checked. */
+  unitWeightKg?: string | number | null;
   origin?: string | null;
   color?: string | null;
   imageUrls?: string[];
@@ -163,6 +165,8 @@ export interface UpdateProductInput {
   color: string;
   baseUnit: string;
   wholeBaseUnits: boolean;
+  /** null clears the weight; leave out to keep it. */
+  unitWeightKg?: string | null;
   material?: string | null;
   surface?: string | null;
   origin?: string | null;
