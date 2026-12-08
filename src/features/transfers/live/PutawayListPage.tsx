@@ -7,6 +7,7 @@ import { usePutawayListQuery } from './api';
 
 const statuses = [
   { value: 'OPEN', label: 'Chờ cất' },
+  { value: 'PARTIAL', label: 'Đã cất một phần' },
   { value: 'CONFIRMED', label: 'Đã cất' },
   { value: 'CANCELLED', label: 'Đã hủy' },
 ];
@@ -24,7 +25,7 @@ export default function PutawayListPage() {
         <Input aria-label="Tìm theo mã sản phẩm hoặc mã phiếu nhận" placeholder="Mã sản phẩm hoặc mã phiếu nhận" allowClear maxLength={80}
           className="w-full md:max-w-xs" value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} />
         <label htmlFor="putaway-status">Trạng thái</label>
-        <Select id="putaway-status" value={status} options={statuses}
+        <Select id="putaway-status" value={status} options={statuses} popupMatchSelectWidth={false}
           onChange={value => { setStatus(value); setPage(1); }} />
         <Button variant="outline" onClick={() => void query.refetch()} disabled={query.isFetching}>Tải lại</Button>
       </div>

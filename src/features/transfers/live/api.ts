@@ -49,9 +49,20 @@ type CreateTransferBody = { idempotencyKey: string; sourceWarehouseId: string; d
 type Versioned = { idempotencyKey: string; expectedVersion: number };
 export type PutawaySummary = { id: string; documentNo: string; requirementNo?: string; status: string; warehouse?: string; receiptNo?: string; sourceKind?: string };
 export type TransferPutawayTask = {id:string;documentNo:string;status:string;version:number;warehouseId:string;warehouseLabel:string|null;sourceKind?:string;requestId:string|null;requestStatus:string;receiptId:string;receiptNo:string;
-  lines:{productDimensions?:ProductDimensions;receiptLineId:string;productId?:string;lotId?:string|null;receivingLocationId?:string|null;placements?:{locationId:string;locationLabel:string|null;qtyBase:string}[];productName:string;lotLabel:string|null;fromLocationLabel:string|null;qtyBase:string;baseUnit:string;piecesPerCarton?:string|null;toLocationId:string|null;toLocationLabel:string|null}[]};
+  lines:{productDimensions?:ProductDimensions;receiptLineId:string;productId?:string;lotId?:string|null;receivingLocationId?:string|null;placements?:{locationId:string;locationLabel:string|null;qtyBase:string}[];requestedQtyBase?:string;confirmedQtyBase?:string;remainingQtyBase?:string;productName:string;lotLabel:string|null;fromLocationLabel:string|null;qtyBase:string;baseUnit:string;piecesPerCarton?:string|null;toLocationId:string|null;toLocationLabel:string|null}[]};
+
+/** 09/12/2026: read-only putaway recommendation (GET /warehouse-transfers/tasks/:id/putaway-suggestions). */
+export type PutawayPriorityCode = 'SAME_PRODUCT_SAME_LOT' | 'SAME_PRODUCT_OTHER_LOT' | 'OTHER_PRODUCTS' | 'EMPTY';
+export type PutawaySuggestions = { taskId: string; version: number; status: string; generatedAt: string; advisory: boolean;
+  excluded: { unknownSize: number; lockedByStocktake: number };
+  lines: { receiptLineId: string; productName: string; lotLabel: string | null; baseUnit: string; requestedQtyBase: string; confirmedQtyBase: string;
+    remainingQtyBase: string; unplacedQtyBase: string; reason?: 'PRODUCT_DIMENSIONS_MISSING'; dimensionMismatchCount: number;
+    plan: { locationId: string; locationCode: string; qtyBase: string; priority: number; priorityCode: PutawayPriorityCode }[];
+    candidates: { locationId: string; locationCode: string; priority: number; priorityCode: PutawayPriorityCode; remainingQuantityBase: string; fitsWholeRemaining: boolean }[] }[] };
 
 const api = baseApi.injectEndpoints({ endpoints: (b) => ({
+  putawaySuggestions: b.query<PutawaySuggestions, string>({ query: id => `/warehouse-transfers/tasks/${encodeURIComponent(id)}/putaway-suggestions`,
+    transformResponse: (r: Envelope<PutawaySuggestions>) => r.data, keepUnusedDataFor: 0 }),
   putawayList: b.query<{ items: PutawaySummary[]; total: number }, { status: string; page: number; q?: string }>({
     query: params => ({ url: '/warehouse-transfers/tasks', params }),
     transformResponse: (r: Envelope<{ items: PutawaySummary[]; total: number }>) => r.data,
@@ -103,7 +114,7 @@ const api = baseApi.injectEndpoints({ endpoints: (b) => ({
   cancelTransfer: b.mutation<TransferDoc, { id: string; body: Versioned & { reason: string } }>({ query: ({ id, body }) => ({ url: `/warehouse-transfers/${id}/cancel`, method: 'POST', body }), transformResponse: (r: Envelope<TransferDoc>) => r.data, invalidatesTags: ['Transfers'] }),
 }) });
 
-export const { usePutawayListQuery, usePickAssigneesQuery, useTransferPutawayTaskQuery,useLiveTransfersQuery, useLiveTransferQuery, useTransferOptionsQuery, useCreateTransferMutation,
+export const { usePutawayListQuery, useLazyPutawaySuggestionsQuery, usePickAssigneesQuery, useTransferPutawayTaskQuery,useLiveTransfersQuery, useLiveTransferQuery, useTransferOptionsQuery, useCreateTransferMutation,
   useReviewTransferMutation, useUpdateTransferMutation, useProposeTransferDifferenceMutation, useReviewTransferDifferenceMutation, useCreateDispatchMutation, useCreateRequirementMutation, useConfirmTransferTaskMutation,
   useCancelDraftDispatchMutation, useUpdateDraftDispatchMutation, useReceiveTransferMutation, useReceivableDispatchesQuery, useDispatchReceiptSourceQuery,
   useCloseTransferMutation, useClosePartialTransferMutation, useCancelTransferMutation } = api;

@@ -21,7 +21,8 @@ export default function MoveSlotMap({warehouse,current,field,allowed,warning,rea
   const slot=data?.locations.find(row=>row.id===id);
   const occupied = (candidate:string) => !!data?.locations.find(row=>row.id===candidate)?.contents;
   const available = (candidate:string) => allowed(candidate);
-  const blocked = slot && !available(id) ? (pickEmptyOnClick && occupied(id) ? `Ô ${slot.code} đang chứa hàng không phù hợp.` : reason?.(id) || `Ô ${slot.code} không dùng được cho lần chuyển này.`) : '';
+  // 09/12/2026: a bin that already holds stock may still be allowed (several products/lots per bin); the caller's reason wins.
+  const blocked = slot && !available(id) ? (reason?.(id) || (pickEmptyOnClick && occupied(id) ? `Ô ${slot.code} đang chứa hàng không phù hợp.` : `Ô ${slot.code} không dùng được cho lần chuyển này.`)) : '';
   const message=slot && !blocked && warning?.(slot.id);
   return <Dialog open onClose={onClose} width={960} title={field==='source'?'Chọn vị trí nguồn trên bản đồ':'Chọn vị trí đích trên bản đồ'}>
     {isError ? <Alert type="error" title="Không tải được bản đồ kho."/> : !data ? <p role="status">Đang tải bản đồ kho…</p> :

@@ -118,10 +118,10 @@ export function MoveForm({
   const destinationFits = (slot:LocationMoveOptions['locations'][number], allowSizeWarning = false) => {
     if (slot.id === source || slot.rackSetupPending) return false;
     const picked = rows.filter(row=>selected[row.id]);
-    if (slot.rack && new Set(picked.map(row=>row.batchId)).size>1) return false;
+    // 09/12/2026: several products and lots may share a storage location; only volume is checked here.
     return picked.every(row=>{
       const qty=selectedQuantity(row), per=Number(row.piecesPerCarton);
-      return fitsSlot({...slot,rackOccupied:slot.rackOccupied && slot.occupiedBatchId!==row.batchId},qty,per,row.productDimensions,qty === Number(row.qtyBase) ? row.measuredLoad : undefined,allowSizeWarning);
+      return fitsSlot(slot,qty,per,row.productDimensions,qty === Number(row.qtyBase) ? row.measuredLoad : undefined,allowSizeWarning);
     });
   };
   function chooseSource(next:string) {

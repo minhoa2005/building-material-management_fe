@@ -477,7 +477,7 @@ export function TransferFlowPage() {
   const canOpenReceipt = transfer.status === 'APPROVED' && canReceive && destinationAssigned && receivableDispatchIds.length > 0;
   // 30/11/2026: open putaway tasks are confirmed from a bottom-right "Cất hàng" button and dialog.
   const openPutawayTasks = transfer.status === 'APPROVED' && canReceive && destinationAssigned
-    ? transfer.tasks.filter((task) => task.taskKind === 'PUTAWAY' && task.status === 'OPEN') : [];
+    ? transfer.tasks.filter((task) => task.taskKind === 'PUTAWAY' && (task.status === 'OPEN' || task.status === 'PARTIAL')) : [];
   const canPutaway = openPutawayTasks.length > 0;
   const openDifferences=(transfer.differences??[]).filter(row=>row.workflowStatus==='OPEN').length;
   const showReports=destinationAssigned && (reportPermission && transfer.status==='APPROVED' || Boolean(transfer.differences?.length)) || reviewReports && destinationAccess && Boolean(transfer.differences?.length);
