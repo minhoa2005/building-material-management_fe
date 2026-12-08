@@ -123,7 +123,7 @@ export function LiveLocationMoveDetailPage() {
     const [sourceId,destId]=key.split('/');
     const row=options?.balances.find(b=>b.id===sourceId), slot=options?.locations.find(l=>l.id===destId);
     if (!row || !slot || !active) continue;
-    const message=slotSizeWarning(slot,qty,Number(row.piecesPerCarton),row.stacking,qty===Number(row.qtyBase)?row.measuredLoad:undefined);
+    const message=slotSizeWarning(slot,qty,Number(row.piecesPerCarton),row.productDimensions,qty===Number(row.qtyBase)?row.measuredLoad:undefined);
     if (message) plannedWarnings.add(message);
   }
 

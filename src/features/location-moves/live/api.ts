@@ -1,5 +1,5 @@
 import type { MeasuredLoad } from '@shared/components/MeasuredLoadFields';
-import type { Stacking, SlotDimensions } from '@shared/lib/rackFit';
+import type { ProductDimensions, SlotDimensions } from '@shared/lib/rackFit';
 import type {
   MovementListData,
   MovementQuery,
@@ -76,7 +76,7 @@ export type LocationMoveOptions = {
     allocatable: boolean;
     /** Frozen by an active stocktake: neither a source nor a destination. */ lockedByStocktake?: boolean; rackOccupied?: boolean;
   })[];
-  balances: { stacking?:Stacking; measuredLoad?:MeasuredLoad;
+  balances: { batchId:string; productDimensions?:ProductDimensions; measuredLoad?:MeasuredLoad;
     id: string;
     version: number;
     qtyBase: string;
@@ -195,6 +195,7 @@ export const locationMoveApi = baseApi.injectEndpoints({
           expectedVersion: number;
           idempotencyKey: string;
           lines: { lineId: string; actualQtyBase: string }[];
+          acceptedRackFit?:string;
         };
       }
     >({

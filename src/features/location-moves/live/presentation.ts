@@ -1,5 +1,5 @@
 import type { MeasuredLoad } from '@shared/components/MeasuredLoadFields';
-import type { Stacking } from '@shared/lib/rackFit';
+import type { ProductDimensions } from '@shared/lib/rackFit';
 import type { LocationMoveDetail,LocationMoveOptions } from './api';
 type DisplayReference = {id:string;code:string;name?:string|null};
 interface NativeMove {
@@ -31,8 +31,8 @@ interface NativeOptions {
  warehouses:LocationMoveOptions['warehouses'];locations:Array<{id:string;code:string;name?:string;locationType:string;isAllocatable:boolean}>;
  holdingPoints?:Array<{id:string;locationId:string}>;
  balances:Array<{measuredLoad?:MeasuredLoad;id:string;version:number;holdingPointId:string;batchId:string;quantityBase:string;qualityStatus:string;ownerType:string;packagingPortions?:Array<{packagingState:string;sealedPackCount?:number;quantityBase?:string}>}>;
- batches?:Array<{id:string;productId:string;manufacturerLot:string;stacking?:Stacking;piecesPerCarton:number;identificationStatus:string}>;
- products?:Array<{id:string;name:string;sku:string;baseUnit:string;isActive:boolean}>;
+ batches?:Array<{id:string;productId:string;manufacturerLot:string;productDimensions?:ProductDimensions;piecesPerCarton:number;identificationStatus:string}>;
+ products?:Array<{id:string;name:string;sku:string;baseUnit:string;isActive:boolean;lengthMm?:string;widthMm?:string;heightMm?:string}>;
  units?:Array<{id:string;code:string;name?:string;isCarton:boolean}>;
  conversions?:Array<{productId:string;productBatchId?:string;uomId:string;basePerUnit:string}>;
 }
@@ -70,6 +70,6 @@ export function presentMoveOptions(d:NativeOptions):LocationMoveOptions {
  const factor=conversion?.basePerUnit.replace(/\.0+$/,'');
  return factor&&/^[1-9]\d*$/.test(factor)?[{unit:u.code,name:u.name,basePerUnit:factor,isCarton:true}]:[];
  });
- return [{id:b.id,version:b.version,qtyBase:b.quantityBase.replace(/\.0+$/,''),locationId:loc.id,locationCode:loc.code,productName:p.name,productSku:p.sku,manufacturerLot:batch.manufacturerLot,qualityCode:b.qualityStatus,ownerType:b.ownerType,baseUnit:p.baseUnit,stacking:batch.stacking,measuredLoad:b.measuredLoad,piecesPerCarton:String(batch.piecesPerCarton),sealedOnly:!!b.packagingPortions?.length&&b.packagingPortions.every(p=>p.packagingState==='SEALED'),packaging:packagingSummary(b),units}];
+ return [{id:b.id,batchId:batch.id,version:b.version,qtyBase:b.quantityBase.replace(/\.0+$/,''),locationId:loc.id,locationCode:loc.code,productName:p.name,productSku:p.sku,manufacturerLot:batch.manufacturerLot,qualityCode:b.qualityStatus,ownerType:b.ownerType,baseUnit:p.baseUnit,productDimensions:{baseUnit:p.baseUnit,lengthMm:p.lengthMm,widthMm:p.widthMm,heightMm:p.heightMm},measuredLoad:b.measuredLoad,piecesPerCarton:String(batch.piecesPerCarton),sealedOnly:!!b.packagingPortions?.length&&b.packagingPortions.every(p=>p.packagingState==='SEALED'),packaging:packagingSummary(b),units}];
  })};
 }

@@ -2,7 +2,7 @@ import { PutawayLocationField } from './PutawayLocationField';
 import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { fitsSlot, putawayFit } from '@shared/lib/rackFit';
 import { PutawayFitAlerts, usePutawayFit } from './PutawayFit';
-import { MeasuredLoadFields, type MeasuredLoad } from '@shared/components/MeasuredLoadFields';
+import { type MeasuredLoad } from '@shared/components/MeasuredLoadFields';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CheckOutlined, DeleteOutlined, InboxOutlined, PlusOutlined } from '@ant-design/icons';
@@ -96,13 +96,14 @@ export function PutawayTaskForm({ id, onClose, onDone }: { id: string; onClose?:
   /** Allocation row whose 3D map is open, e.g. after "Chọn ô khác" on a warning. */
   const [mapFor, setMapFor] = useState<string>();
   const locked = state.isLoading || retry.uncertain;
-  const locations = (options.currentData?.locations || []).filter(row => row.locationType === 'STORAGE' && row.isActive && !row.rackOccupied);
+  const locations = (options.currentData?.locations || []).filter(row => row.locationType === 'STORAGE' && row.isActive);
   const groups = task ? putawayGroups(task.lines) : [];
+  const slotsOf=(group:PutawayGroup)=>locations.map(slot=>({...slot,rackOccupied:slot.rackOccupied && slot.occupiedBatchId!==group.lines[0]?.lotId}));
   const allocationsOf = (group: PutawayGroup): Allocation[] => edited[group.key]
     ?? [{ key: group.key, locationId: group.lines[0].toLocationId ?? undefined, qtyBase: group.total }];
   const allocations = Object.fromEntries(groups.map(group => [group.key, allocationsOf(group)]));
   const fit = usePutawayFit(task?.status === 'OPEN' ? groups.flatMap(group => allocations[group.key].flatMap(row => {
-    const found = putawayFit(locations.find(slot => slot.id === row.locationId), Number(row.qtyBase), Number(group.piecesPerCarton), group.lines[0]?.stacking, row.measuredLoad);
+    const found = putawayFit(slotsOf(group).find(slot => slot.id === row.locationId), Number(row.qtyBase), Number(group.piecesPerCarton), group.lines[0]?.productDimensions, row.measuredLoad);
     return found ? [found] : [];
   })) : []);
   if (query.isError) return <Alert type="error" title="Không tải được lệnh cất hàng." />;
@@ -123,8 +124,8 @@ export function PutawayTaskForm({ id, onClose, onDone }: { id: string; onClose?:
   const open = task.status === 'OPEN' && (task.sourceKind === 'PURCHASE' ? task.requestStatus === 'POSTED' : task.requestStatus === 'APPROVED');
   const allocationCheck = putawayDestinations(groups, allocations, packagingName);
   const binsReady = groups.every(group => allocations[group.key].every(row => {
-    const slot = locations.find(location => location.id === row.locationId);
-    return slot && !slot.lockedByStocktake && fitsSlot(slot, Number(row.qtyBase), Number(group.piecesPerCarton), group.lines[0]?.stacking, row.measuredLoad, true);
+    const slot = slotsOf(group).find(location => location.id === row.locationId);
+    return slot && !slot.lockedByStocktake && fitsSlot(slot, Number(row.qtyBase), Number(group.piecesPerCarton), group.lines[0]?.productDimensions, row.measuredLoad, true);
   }));
   const content = <div className="space-y-4">
     <dl className="m-0 grid gap-4 sm:grid-cols-3">
@@ -157,12 +158,11 @@ export function PutawayTaskForm({ id, onClose, onDone }: { id: string; onClose?:
         const left = (quantityUnits(group.total) ?? 0n) - placed;
         return <div className="space-y-2">
           {rows.map((row, index) => <div key={row.key} className="flex flex-wrap items-center gap-2">
-            <PutawayLocationField label={`Vị trí cất ${group.productName} ${index + 1}`} warehouse={task.warehouseId} locations={locations}
-              quantity={row.qtyBase} perCarton={group.piecesPerCarton} stacking={group.lines[0]?.stacking} measured={row.measuredLoad}
+            <PutawayLocationField label={`Vị trí cất ${group.productName} ${index + 1}`} warehouse={task.warehouseId} locations={slotsOf(group)}
+              quantity={row.qtyBase} perCarton={group.piecesPerCarton} productDimensions={group.lines[0]?.productDimensions} measured={row.measuredLoad}
               mapOpen={mapFor === row.key} onMapOpenChange={open => setMapFor(open ? row.key : undefined)}
               disabled={locked || options.isFetching} value={row.locationId} reserved={Object.values(allocations).flat().filter(item => item !== row && item.locationId).map(item => item.locationId!)}
               onChange={locationId=>setRows(group, rows.map(item=>item.key===row.key ? {...item,locationId} : item))}/>
-            <MeasuredLoadFields disabled={locked} value={row.measuredLoad} onChange={v=>setRows(group,rows.map(item=>item.key===row.key?{...item,measuredLoad:v}:item))}/>
             {rows.length > 1 && <CartonQtyInput label={`SL cất ${group.productName} ${index + 1}`} perCarton={group.piecesPerCarton ?? undefined} baseUnit={group.baseUnit}
               disabled={locked} value={row.qtyBase}
               onChange={qtyBase => setRows(group, rows.map(item => (item.key === row.key ? { ...item, qtyBase } : item)))} />}

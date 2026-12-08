@@ -78,7 +78,7 @@ export function MovementList({
   const statuses =
     mode === 'move'
       ? ['OPEN', 'PARTIAL', 'CONFIRMED', 'CANCELLED']
-      : ['PENDING_APPROVAL', 'APPROVED', 'REVISION_REQUIRED', 'COMPLETED', 'REJECTED', 'CANCELLED'];
+      : ['PENDING_APPROVAL', 'APPROVED', 'REVISION_REQUIRED', 'COMPLETED', 'REJECTED'];
   const summary = error ? undefined : data?.summary;
   const options = data?.warehouses ?? [];
   const navigate = useNavigate();
@@ -236,7 +236,7 @@ export function MovementList({
         }
       >
         <div className="space-y-4">
-          {summary && <p className="m-0 text-(length:--font-size-sm) text-text-secondary tabular-nums">{summary.incomplete ?? 0} đơn chưa hoàn thành, {summary.completed ?? 0} đã hoàn thành, {summary.cancelled ?? 0} {mode === 'move' ? 'đã hủy' : 'đã hủy / từ chối'}</p>}
+          {summary && <p className="m-0 text-(length:--font-size-sm) text-text-secondary tabular-nums">{summary.incomplete ?? 0} đơn chưa hoàn thành, {summary.completed ?? 0} đã hoàn thành, {summary.cancelled ?? 0} {mode === 'move' ? 'đã hủy' : 'đã từ chối'}</p>}
           <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Lọc nhanh theo trạng thái">
             <Button
               size="sm"

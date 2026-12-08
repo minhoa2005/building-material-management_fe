@@ -3,15 +3,14 @@ import { Alert, Button } from '@shared/ui';
 import type { PutawayFit } from '@shared/lib/rackFit';
 
 /** Body of a 400 RACK_FIT_WARNING from the BF04 putaway confirm (07/12/2026). */
-type ServerFit = { token: string; changed?: boolean; warnings: { locationId: string; locationCode: string; deficitMm: string;
-  availableMm: string; loadHeightMm: string; rackHeightMm: string; liftMm: string }[] };
+type ServerFit = {token:string;changed?:boolean;warnings:{locationId:string;locationCode:string;excessVolumeMm3:string;message:string}[]};
 
 function rackFitError(cause: unknown): ServerFit | undefined {
   const data = (cause as { data?: { code?: string; details?: ServerFit } })?.data;
   return data?.code === 'RACK_FIT_WARNING' && data.details?.token ? data.details : undefined;
 }
-const signature = (rows: { locationId: string; deficitMm?: number | string }[]) =>
-  rows.map(row => `${row.locationId}:${Number(row.deficitMm)}`).sort().join('|');
+const signature = (rows: { locationId: string; excessVolumeMm3?: number | string }[]) =>
+  rows.map(row => `${row.locationId}:${Number(row.excessVolumeMm3)}`).sort().join('|');
 
 /**
  * Lift-clearance warnings for the chosen bins and the one-click override. The warning is checked once: clicking
@@ -22,8 +21,8 @@ export function usePutawayFit(client: PutawayFit[]) {
   const [server, setServer] = useState<ServerFit>();
   const [changed, setChanged] = useState(false);
   const fromServer: PutawayFit[] = (server?.warnings ?? []).map(row => ({ kind: 'lift', locationId: row.locationId, code: row.locationCode,
-    deficitMm: Number(row.deficitMm),
-    text: `Tầng cao ${row.rackHeightMm} mm, chừa ${row.liftMm} mm cho xe nâng, còn ${row.availableMm} mm. Pallet cao ${row.loadHeightMm} mm gồm cả đế.` }));
+    excessVolumeMm3: Number(row.excessVolumeMm3),
+    text: row.message }));
   const base = client.filter(row => row.kind === 'base');
   const lift = server ? fromServer : client.filter(row => row.kind === 'lift');
   const reset = () => { setServer(undefined); setChanged(false); };
@@ -55,7 +54,7 @@ export function PutawayFitAlerts({ fit, onPickOther }: { fit: ReturnType<typeof 
       action={<Button size="sm" variant="outline" onClick={() => onPickOther(row.locationId)}>Chọn ô khác</Button>} />)}
     {fit.changed && <Alert type="warning" showIcon title="Điều kiện thực tế đã thay đổi. Kiểm tra lại cảnh báo trước khi cất hàng." />}
     {fit.lift.map(row => <Alert key={`lift-${row.locationId}`} type="warning" showIcon
-      title={`Ô ${row.code}: Thiếu ${row.deficitMm} mm khoảng nâng`} description={row.text}
+      title={`Ô ${row.code}: Vượt dung lượng vị trí`} description={row.text}
       action={<Button size="sm" variant="outline" onClick={() => onPickOther(row.locationId)}>Chọn ô khác</Button>} />)}
   </div>;
 }

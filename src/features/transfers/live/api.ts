@@ -1,4 +1,4 @@
-import type { Stacking, SlotDimensions } from '@shared/lib/rackFit';
+import type { ProductDimensions, SlotDimensions } from '@shared/lib/rackFit';
 import type { MovementListData, MovementQuery } from '@shared/hooks/useMovementFilters';
 import type { CommandReceipt } from '@shared/lib/commandReceipt';
 import { presentTransfer,presentTransferSummary } from './presentation';
@@ -49,7 +49,7 @@ type CreateTransferBody = { idempotencyKey: string; sourceWarehouseId: string; d
 type Versioned = { idempotencyKey: string; expectedVersion: number };
 export type PutawaySummary = { id: string; documentNo: string; requirementNo?: string; status: string; warehouse?: string; receiptNo?: string; sourceKind?: string };
 export type TransferPutawayTask = {id:string;documentNo:string;status:string;version:number;warehouseId:string;warehouseLabel:string|null;sourceKind?:string;requestId:string|null;requestStatus:string;receiptId:string;receiptNo:string;
-  lines:{stacking?:Stacking;receiptLineId:string;productId?:string;lotId?:string|null;receivingLocationId?:string|null;placements?:{locationId:string;locationLabel:string|null;qtyBase:string}[];productName:string;lotLabel:string|null;fromLocationLabel:string|null;qtyBase:string;baseUnit:string;piecesPerCarton?:string|null;toLocationId:string|null;toLocationLabel:string|null}[]};
+  lines:{productDimensions?:ProductDimensions;receiptLineId:string;productId?:string;lotId?:string|null;receivingLocationId?:string|null;placements?:{locationId:string;locationLabel:string|null;qtyBase:string}[];productName:string;lotLabel:string|null;fromLocationLabel:string|null;qtyBase:string;baseUnit:string;piecesPerCarton?:string|null;toLocationId:string|null;toLocationLabel:string|null}[]};
 
 const api = baseApi.injectEndpoints({ endpoints: (b) => ({
   putawayList: b.query<{ items: PutawaySummary[]; total: number }, { status: string; page: number; q?: string }>({

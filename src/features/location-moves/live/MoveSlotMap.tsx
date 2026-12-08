@@ -20,13 +20,13 @@ export default function MoveSlotMap({warehouse,current,field,allowed,warning,rea
   const layout=data?.layout3dApplied ?? data?.layout3d;
   const slot=data?.locations.find(row=>row.id===id);
   const occupied = (candidate:string) => !!data?.locations.find(row=>row.id===candidate)?.contents;
-  const available = (candidate:string) => allowed(candidate) && (!pickEmptyOnClick || !occupied(candidate));
-  const blocked = slot && !available(id) ? (pickEmptyOnClick && occupied(id) ? `Ô ${slot.code} đã có pallet.` : reason?.(id) || `Ô ${slot.code} không dùng được cho lần chuyển này.`) : '';
+  const available = (candidate:string) => allowed(candidate);
+  const blocked = slot && !available(id) ? (pickEmptyOnClick && occupied(id) ? `Ô ${slot.code} đang chứa hàng không phù hợp.` : reason?.(id) || `Ô ${slot.code} không dùng được cho lần chuyển này.`) : '';
   const message=slot && !blocked && warning?.(slot.id);
   return <Dialog open onClose={onClose} width={960} title={field==='source'?'Chọn vị trí nguồn trên bản đồ':'Chọn vị trí đích trên bản đồ'}>
     {isError ? <Alert type="error" title="Không tải được bản đồ kho."/> : !data ? <p role="status">Đang tải bản đồ kho…</p> :
       !layout ? <p>Kho này chưa có sơ đồ 3D. Hãy chọn vị trí từ danh sách.</p> :
-      <>{pickEmptyOnClick && <p className="move-map-hint">Bấm vào một ô trống để chọn. Ô có pallet hoặc đang khóa không chọn được.</p>}
+      <>{pickEmptyOnClick && <p className="move-map-hint">Bấm ô phù hợp để chọn vị trí cất hàng.</p>}
       <div className="move-map"><Scene layout={layout} locations={data.locations} selectedLocationId={id} rackViewer showWalls={false}
         isAvailable={pickEmptyOnClick ? available : undefined}
         onSelectSlot={(zoneId,slotId,locationId)=>{

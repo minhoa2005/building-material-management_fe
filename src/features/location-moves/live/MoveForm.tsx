@@ -1,5 +1,5 @@
 import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
-import { fitsSlot, slotSizeWarning } from '@shared/lib/rackFit';
+import { fitsSlot, slotCapacity, slotSizeWarning } from '@shared/lib/rackFit';
 import { lazy, Suspense, useState, type FormEvent } from 'react';
 import {
   CheckSquareOutlined,
@@ -112,16 +112,16 @@ export function MoveForm({
     if (!slot) return '';
     return rows.filter(row=>selected[row.id]).map(row=>{
       const qty=selectedQuantity(row);
-      return slotSizeWarning(slot,qty,Number(row.piecesPerCarton),row.stacking,qty===Number(row.qtyBase)?row.measuredLoad:undefined);
+      return slotSizeWarning(slot,qty,Number(row.piecesPerCarton),row.productDimensions,qty===Number(row.qtyBase)?row.measuredLoad:undefined);
     }).filter(Boolean).join(' ');
   }
   const destinationFits = (slot:LocationMoveOptions['locations'][number], allowSizeWarning = false) => {
-    if (slot.id === source || slot.rackOccupied || slot.rackSetupPending) return false;
+    if (slot.id === source || slot.rackSetupPending) return false;
     const picked = rows.filter(row=>selected[row.id]);
-    if (slot.rack && new Set(picked.map(row=>row.id)).size>1) return false;
+    if (slot.rack && new Set(picked.map(row=>row.batchId)).size>1) return false;
     return picked.every(row=>{
       const qty=selectedQuantity(row), per=Number(row.piecesPerCarton);
-      return fitsSlot(slot,qty,per,row.stacking,qty === Number(row.qtyBase) ? row.measuredLoad : undefined,allowSizeWarning);
+      return fitsSlot({...slot,rackOccupied:slot.rackOccupied && slot.occupiedBatchId!==row.batchId},qty,per,row.productDimensions,qty === Number(row.qtyBase) ? row.measuredLoad : undefined,allowSizeWarning);
     });
   };
   function chooseSource(next:string) {
@@ -187,7 +187,7 @@ export function MoveForm({
         throw Error('Vị trí đích phải khác vị trí nguồn.');
       }
       const target=locations.find(slot=>slot.id===destination);
-      if (!target || target.lockedByStocktake || !destinationFits(target)) throw Error(warningFor(destination) || 'Ô đích không khả dụng. Hãy chọn lại vị trí.');
+      if (!target || target.lockedByStocktake || !destinationFits(target,true)) throw Error(warningFor(destination) || 'Ô đích không khả dụng. Hãy chọn lại vị trí.');
       const entries = Object.entries(selected);
       if (!entries.length) {
         throw Error('Vui lòng chọn ít nhất 1 dòng hàng cần chuyển.');
@@ -495,10 +495,11 @@ export function MoveForm({
                 onChange={(value) => setDestination((value as string) ?? '')}
                 options={locations.filter(slot => destinationFits(slot, true)).map(slot => {
                   const option = locationOption(slot);
-                  return (slot.id===destination || destinationFits(slot)) ? option : {...option, label: option.label + " · Có thể không vừa pallet"};
+                  return (slot.id===destination || destinationFits(slot)) ? option : {...option, label: option.label + " · Có thể vượt sức chứa"};
                 })}
               />
               <Button htmlType="button" variant="link" disabled={formDisabled || !source || query.isFetching} onClick={()=>setMapField('destination')}>Chọn vị trí đích bằng bản đồ</Button>
+              {destination && rows.filter(row=>selected[row.id]).map(row=>{const capacity=slotCapacity(locations.find(slot=>slot.id===destination)??{},row.productDimensions,Number(row.piecesPerCarton));return capacity?<p key={row.id} className="text-sm text-text-secondary">{row.productName}: tối đa theo thể tích {capacity.max} {row.baseUnit} · {capacity.maxCartons??0} {packagingName} nguyên.</p>:null;})}
               {!mapField && warningFor(destination) && <Alert type="warning" title={warningFor(destination)} showIcon/>}
             </div>
           </div>

@@ -1,5 +1,6 @@
+import { usePutawayFit, PutawayFitAlerts } from '../../transfers/live/PutawayFit';
 import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
-import { MeasuredLoadFields, type MeasuredLoad } from '@shared/components/MeasuredLoadFields';
+import { type MeasuredLoad } from '@shared/components/MeasuredLoadFields';
 import { useState } from 'react';
 import { ArrowRightOutlined, CheckCircleOutlined, CloseCircleOutlined } from '@ant-design/icons';
 import { Alert, Button, Dialog, Input, Tag } from '@shared/ui';
@@ -37,6 +38,7 @@ export function MoveActions({
   const [confirm, confirmState] = useConfirmLiveLocationMoveMutation();
   const [cancel, cancelState] = useCancelLiveLocationMoveMutation();
   const retry = useRetryableCommand();
+  const fit=usePutawayFit([]);
 
   const busy = confirmState.isLoading || cancelState.isLoading;
   const locked = busy || retry.uncertain;
@@ -79,7 +81,7 @@ export function MoveActions({
     else document.getElementById('move-line-' + Object.keys(next)[0])?.querySelector('input')?.focus();
   };
 
-  const submit = async (mode: 'confirm' | 'cancel') => {
+  const submit = async (mode: 'confirm' | 'cancel', override=false) => {
     if (mode === 'cancel' && !reason.trim()) {
       setError('Nhập lý do hủy phần còn lại.');
       return;
@@ -87,11 +89,12 @@ export function MoveActions({
     setError('');
     try {
       if (mode === 'confirm') {
-        await retry.run(
+        const done=await fit.confirm(acceptedRackFit=>retry.run(
           'confirm',
-          { id: doc.id, body: { expectedVersion: doc.version, idempotencyKey: crypto.randomUUID(), lines } },
+          { id: doc.id, body: { expectedVersion: doc.version, idempotencyKey: crypto.randomUUID(), lines, acceptedRackFit } },
           (payload) => confirm(payload).unwrap(),
-        );
+        ),override);
+        if(!done)return;
       } else {
         await retry.run(
           'cancel',
@@ -112,6 +115,8 @@ export function MoveActions({
 
   const lineCards = canConfirm ? (
     <div className="space-y-3">
+      <PutawayFitAlerts fit={fit} onPickOther={()=>fit.reset()}/>
+      {fit.lift.length>0 && <Button disabled={locked} onClick={()=>void submit('confirm',true)}>Bỏ qua cảnh báo và chuyển hàng</Button>}
       {remaining.map((line) => (
         <fieldset
           key={line.id}
@@ -146,7 +151,6 @@ export function MoveActions({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <MeasuredLoadFields value={loads[line.id]} disabled={locked} onChange={v=>setLoads({...loads,[line.id]:v})}/>
               <CartonQtyInput
                 value={quantities[line.id] || ''}
                 perCarton={line.packagingState==='LOOSE'?undefined:line.perCarton}

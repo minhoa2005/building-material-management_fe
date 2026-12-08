@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from 'react';
 import { Button, Select } from '@shared/ui';
-import { fitsSlot, type Stacking } from '@shared/lib/rackFit';
+import { slotCapacity, fitsSlot, type ProductDimensions } from '@shared/lib/rackFit';
 import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import type { MeasuredLoad } from '@shared/components/MeasuredLoadFields';
 import type { TransferOptions } from './api';
@@ -14,7 +14,7 @@ type Props = {
   value?: string;
   quantity: string;
   perCarton?: string | null;
-  stacking?: Stacking;
+  productDimensions?: ProductDimensions;
   measured?: MeasuredLoad;
   disabled: boolean;
   reserved: string[];
@@ -25,34 +25,36 @@ type Props = {
 };
 
 /** Why a bin cannot take this putaway line; '' when it can. Occupied and locked bins are never selectable. */
-function unavailable(packaging: string, slot: TransferOptions['locations'][number] | undefined, reserved: string[], quantity: string, perCarton?: string | null, stacking?: Stacking, measured?: MeasuredLoad) {
+function unavailable(_packaging: string, slot: TransferOptions['locations'][number] | undefined, reserved: string[], quantity: string, perCarton?: string | null, productDimensions?: ProductDimensions, measured?: MeasuredLoad) {
   if (!slot || slot.locationType !== 'STORAGE' || !slot.isActive) return 'Ô này không phải ô lưu trữ đang hoạt động.';
-  if (slot.rackOccupied) return `Ô ${slot.code} đã có pallet.`;
+  if (slot.rackOccupied) return `Ô ${slot.code} đã có hàng.`;
   if (slot.lockedByStocktake) return `Ô ${slot.code} đang khóa kiểm kê.`;
   if (slot.rack && reserved.includes(slot.id)) return `Ô ${slot.code} đã chọn cho dòng khác.`;
   if (slot.rackSetupPending) return `Ô ${slot.code} chưa cấu hình kệ.`;
-  if (!fitsSlot(slot, Number(quantity), Number(perCarton), stacking, measured, true)) return `Số ${packaging} vượt quy cách một pallet.`;
+  if (!fitsSlot(slot, Number(quantity), Number(perCarton), productDimensions, measured, true)) return `Ô chưa sẵn sàng để cất hàng.`;
   return '';
 }
 
-export function PutawayLocationField({warehouse, locations, label, value, quantity, perCarton, stacking, measured, disabled, reserved, onChange, mapOpen, onMapOpenChange}: Props) {
+export function PutawayLocationField({warehouse, locations, label, value, quantity, perCarton, productDimensions, measured, disabled, reserved, onChange, mapOpen, onMapOpenChange}: Props) {
   const packaging = usePackagingUnit().name.toLocaleLowerCase('vi');
   const [ownOpen, setOwnOpen] = useState(false);
   const open = mapOpen ?? ownOpen;
   const setOpen = (next: boolean) => { setOwnOpen(next); onMapOpenChange?.(next); };
-  const reason = (id: string) => unavailable(packaging, locations.find(slot => slot.id === id), reserved, quantity, perCarton, stacking, measured);
-  const options = locations.filter(slot => !slot.rackOccupied && fitsSlot(slot, Number(quantity), Number(perCarton), stacking, measured, true)).map(slot => {
+  const reason = (id: string) => unavailable(packaging, locations.find(slot => slot.id === id), reserved, quantity, perCarton, productDimensions, measured);
+  const capacity=value?slotCapacity(locations.find(row=>row.id===value)??{},productDimensions,Number(perCarton)):undefined;
+  const options = locations.filter(slot => !slot.rackOccupied && fitsSlot(slot, Number(quantity), Number(perCarton), productDimensions, measured, true)).map(slot => {
     const why = reason(slot.id);
     const suffix = slot.lockedByStocktake ? ' · Đang khóa kiểm kê' : why ? ' · Đã chọn cho dòng khác' :
-      slot.id !== value && !fitsSlot(slot, Number(quantity), Number(perCarton), stacking, measured) ? ' · Có thể không vừa pallet' : '';
+      slot.id !== value && !fitsSlot(slot, Number(quantity), Number(perCarton), productDimensions, measured) ? ' · Có thể vượt sức chứa' : '';
     return {value:slot.id, label:slot.code + suffix, disabled:!!why};
   });
-  return <>
+  return <div className="w-80 space-y-2">
     <Select aria-label={label} className="min-w-40" showSearch optionFilterProp="label" placeholder="Chọn ô lưu trữ"
       disabled={disabled} value={value || undefined} onChange={id=>onChange(String(id))} options={options}/>
     <Button htmlType="button" variant="link" disabled={disabled} onClick={()=>setOpen(true)}>Chọn vị trí bằng bản đồ 3D</Button>
+    {value && <span className="block basis-full max-w-72 whitespace-normal text-sm text-text-secondary">{capacity ? 'Tối đa theo thể tích: '+capacity.max+' '+(productDimensions?.baseUnit??'đơn vị')+(capacity.maxCartons!==undefined?' · '+capacity.maxCartons+' '+packaging+' nguyên':'')+'. Còn '+capacity.remaining+' '+(productDimensions?.baseUnit??'đơn vị') : 'Thiếu kích thước để tính sức chứa'}</span>}
     {open && !disabled && <Suspense fallback={<p role="status">Đang mở bản đồ…</p>}><SlotMap warehouse={warehouse} field="destination"
       current={value || ''} pickEmptyOnClick allowed={id=>!reason(id)} reason={reason}
       onPick={id=>{onChange(id);setOpen(false);}} onClose={()=>setOpen(false)}/></Suspense>}
-  </>;
+  </div>;
 }

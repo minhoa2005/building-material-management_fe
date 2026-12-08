@@ -112,6 +112,8 @@ export function TransferFlowPage() {
   const canCreate = useHasPermission('stock_transfer:create');
   const canUpdate = useHasPermission('stock_transfer:update');
   const canApprove = useHasPermission('stock_transfer:approve');
+  const canReviewRequest = (status: string, createdBy: string) =>
+    status === 'PENDING_APPROVAL' && canApprove && createdBy !== user?.id;
   const user = getCurrentUser();
   const owner = user?.role === 'owner' && canApprove;
   const [listAction, setListAction] = useState<{id:string; decision:ListDecision} | null>(null);
@@ -120,7 +122,10 @@ export function TransferFlowPage() {
 
   const detail = useLiveTransferQuery(id ?? '', { skip: !id });
   const controls = useMovementFilters();
-  const list = useLiveTransfersQuery(controls.query, { skip: Boolean(id) || controls.invalidDates });
+  const list = useLiveTransfersQuery({
+    ...controls.query,
+    status: controls.query.status === 'REJECTED' ? 'REJECTED,CANCELLED' : controls.query.status,
+  }, { skip: Boolean(id) || controls.invalidDates });
   const catalogue = useTransferOptionsQuery(undefined);
 
   const sourceAccess = !id || Boolean(catalogue.data?.sourceWarehouseIds.includes(detail.data?.sourceWarehouseId ?? ''));
@@ -223,18 +228,18 @@ export function TransferFlowPage() {
             documentNo: item.documentNo,
             warehouse: item.sourceWarehouseName,
             destination: item.destinationWarehouseName,
-            status: item.status,
+            status: item.status === 'CANCELLED' ? 'REJECTED' : item.status,
             createdAt: item.createdAt,
             products: item.products,
             actions: <>
-              {item.status === 'PENDING_APPROVAL' && canApprove && user?.id !== item.createdBy && <>
+              {canReviewRequest(item.status, item.createdBy) && <>
                 <Button variant="primary" size="sm" onClick={()=>setListAction({id:item.id,decision:'APPROVE'})}>Duyệt</Button>
                 <Button variant="outline" size="sm" onClick={()=>setListAction({id:item.id,decision:'REJECT'})}>Từ chối</Button>
               </>}
               {!item.hasDispatch && (owner || (canUpdate && user?.id === item.createdBy)) &&
                 ['PENDING_APPROVAL','REVISION_REQUIRED','APPROVED'].includes(item.status) && <>
                   {(owner || item.status !== 'APPROVED') && <Button size="sm" variant="outline" to={'/transfers/'+encodeURIComponent(item.id)+'/edit'}>Cập nhật</Button>}
-                  <Button size="sm" variant="outline" onClick={()=>setListAction({id:item.id,decision:'CANCEL'})}>Hủy</Button>
+                  {!canReviewRequest(item.status, item.createdBy) && <Button size="sm" variant="outline" onClick={()=>setListAction({id:item.id,decision:'CANCEL'})}>Hủy yêu cầu</Button>}
                 </>}
             </>,
           }))}
@@ -287,7 +292,7 @@ export function TransferFlowPage() {
   const hasWrittenOff = (transfer.lineProgress ?? []).some((line) => Number(line.writtenOffQtyBase ?? 0) > 0);
   const stepInfo = getTransferStep(transfer);
   // The owner reviews in the item table itself: approved quantities in "SL duyệt", Duyệt / Từ chối under it (30/11/2026).
-  const reviewing = transfer.status === 'PENDING_APPROVAL' && canApprove && transfer.createdBy !== user?.id;
+  const reviewing = canReviewRequest(transfer.status, transfer.createdBy);
   const approvalError = approveTried ? reviewLinesError(transfer, approvedEdits) : '';
   const approve = () => {
     setApproveTried(true);
@@ -620,7 +625,7 @@ export function TransferFlowPage() {
             <div className="mt-4 space-y-3">
               {approvalError && <Alert type="warning" showIcon title={approvalError} />}
               <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-                {canCancelRequest && (
+                {canCancelRequest && !reviewing && (
                   <Button
                     variant="danger-outline"
                     disabled={commandBusy}
