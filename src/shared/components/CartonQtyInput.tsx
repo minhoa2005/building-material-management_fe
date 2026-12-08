@@ -125,7 +125,8 @@ export function CartonQtyField({
       onChange(total, invalid);
       return;
     }
-    const total = hasCarton ? joinCartons(next.cartons, next.loose, perCarton, allowFractionalCartons) : next.loose;
+    const loose = cartonOnly && next.loose === '0' ? '' : next.loose;
+    const total = hasCarton ? joinCartons(next.cartons, loose, perCarton, allowFractionalCartons) : next.loose;
     emitted.current = total;
     onChange(total, total === "" && Boolean(next.cartons.trim() || next.loose.trim()));
   };

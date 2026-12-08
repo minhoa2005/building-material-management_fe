@@ -729,9 +729,15 @@ export const routesConfig: AppRouteItem[] = [
     },
   },
   {
-    path: '/transfers/:id/edit', lazyComponent: lazy(() => import('@features/transfers/live/TransferCreatePage').then(m=>({default:m.TransferCreatePage}))),meta:{title:'Cập nhật yêu cầu điều chuyển',requiresAuth:true,requiredPermission:'stock_transfer:update'},
+    path: '/transfers/:id/edit', lazyComponent: lazy(() => import('@features/transfers/live/TransferCreatePage').then(m=>({default:m.TransferCreatePage}))),meta:{title:'Cập nhật yêu cầu điều chuyển',requiresAuth:true,anyPermissions:['stock_transfer:update','stock_transfer:approve']},
   },
-  {path:'/transfer-tasks/:id',lazyComponent:lazy(()=>import('@features/transfers/live/TransferPutawayPage').then(m=>({default:m.TransferPutawayPage}))),meta:{title:'TO cất hàng điều chuyển',requiresAuth:true,requiredPermission:'stock_transfer:read',anyPermissions:['stock_transfer:receive']}},
+  {
+    path: '/putaways',
+    lazyComponent: lazy(() => import('@features/transfers/live/PutawayListPage')),
+    meta: { title: 'Yêu cầu cất hàng', requiresAuth: true, requiredPermission: 'stock_transfer:read',
+      anyPermissions: ['stock_transfer:receive'], sidebar: { label: 'Cất hàng', key: '/putaways', order: 18 } },
+  },
+  {path:'/transfer-tasks/:id',lazyComponent:lazy(()=>import('@features/transfers/live/TransferPutawayPage').then(m=>({default:m.TransferPutawayPage}))),meta:{title:'Chi tiết yêu cầu cất hàng',requiresAuth:true,requiredPermission:'stock_transfer:read',anyPermissions:['stock_transfer:receive']}},
   {path:'/receipts/:id/putaway',lazyComponent:lazy(()=>import('@features/transfers/live/TransferPutawayPage').then(m=>({default:m.TransferPutawayStartPage}))),meta:{title:'Mở TO cất hàng điều chuyển',requiresAuth:true,requiredPermission:'stock_transfer:read',anyPermissions:['stock_transfer:receive']}},
   {
     path: '/transfers/:id',

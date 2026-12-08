@@ -79,7 +79,9 @@ const QUICK_TRANSFER_REASONS = [
 ];
 function TransferForm({ initial }: { initial?: TransferDetail }) {
   const navigate = useNavigate();
-  const canCreate = useHasPermission(initial ? 'stock_transfer:update' : 'stock_transfer:create');
+  const canApprove = useHasPermission('stock_transfer:approve');
+  const owner = getCurrentUser()?.role === 'owner' && canApprove;
+  const canCreate = useHasPermission(initial ? 'stock_transfer:update' : 'stock_transfer:create') || Boolean(initial && owner);
   const [form, setForm] = useState({
     sourceWarehouseId: initial?.sourceWarehouseId ?? '',
     destinationWarehouseId: initial?.destinationWarehouseId ?? '',
@@ -277,8 +279,8 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
   const blocked =
     !canCreate ||
     (initial &&
-      (initial.createdBy !== getCurrentUser()?.id ||
-        !['PENDING_APPROVAL', 'REVISION_REQUIRED'].includes(initial.status)));
+      ((!owner && initial.createdBy !== getCurrentUser()?.id) || initial.dispatches.some(d => d.status !== 'CANCELLED') ||
+        !(['PENDING_APPROVAL', 'REVISION_REQUIRED'].includes(initial.status) || (owner && initial.status === 'APPROVED'))));
 
   const lineColumns: ColumnsType<DraftLine> = [
     {
@@ -388,7 +390,7 @@ function TransferForm({ initial }: { initial?: TransferDetail }) {
         return latest ? <Alert type="warning" showIcon title="Nội dung chủ cửa hàng yêu cầu chỉnh sửa" description={latest.reason || 'Không có ghi chú.'} /> : null;
       })()}
       {blocked ? (
-        <Alert type="error" showIcon title={initial ? 'Đơn này không còn được phép cập nhật hoặc bạn không phải người lập.' : 'Bạn không có quyền tạo đơn chuyển kho.'} />
+        <Alert type="error" showIcon title={initial ? 'Không thể cập nhật đơn với quyền hoặc trạng thái hiện tại.' : 'Bạn không có quyền tạo đơn chuyển kho.'} />
       ) : (
         <form className="space-y-6" onSubmit={submit}>
           <fieldset disabled={disabled} className="m-0 min-w-0 space-y-6 border-0 p-0">

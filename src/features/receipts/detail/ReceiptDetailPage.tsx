@@ -128,6 +128,10 @@ function PurchaseReceiptDetail({ receipt, reload }: { receipt: ReceivingDocument
         </Button>
       )}
 
+      {receipt.putawayTaskId && (
+        <Button type="primary" leftIcon={<DragOutlined />} className="w-full md:order-2 md:w-auto"
+          to={'/transfer-tasks/' + encodeURIComponent(receipt.putawayTaskId)}>Yêu cầu cất hàng</Button>
+      )}
       {canCreateRelocation && receipt.capabilities?.relocate && relocationSearch && (
         <Button
           type="primary"

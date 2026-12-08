@@ -4,8 +4,8 @@ import type { TransferDetail, TransferLine } from './api';
 
 export type ApprovedQuantities = Record<string, string>;
 
-/** Quantity the reviewer typed for a line ('' while not filled in). */
-export const approvedFor = (line: TransferLine, edits: ApprovedQuantities) => edits[line.id]?.trim() ?? '';
+/** Start with the requested base quantity. Keep explicit edits, including a cleared field. */
+export const approvedFor = (line: TransferLine, edits: ApprovedQuantities) => edits[line.id]?.trim() ?? line.qtyBase;
 
 /** Base unit label of a line, matching the rest of the transfer page. */
 export const lineBaseUnit = (line: TransferLine) =>
@@ -19,10 +19,7 @@ export const linePackSize = (line: TransferLine) =>
 export const sourceFreeLabel = (line: TransferLine, freeQtyBase: string) =>
   formatCartons(freeQtyBase, linePackSize(line), lineBaseUnit(line), line.enteredUnit || undefined);
 
-/**
- * Returns a message when the approval cannot be sent, otherwise ''. Every line needs a typed quantity
- * (0 declines that line) since 30/11/2026: the owner must enter the approved amount before pressing Duyệt.
- */
+/** Validate the effective approval quantities. Zero declines an individual line. */
 export function reviewLinesError(transfer: TransferDetail, edits: ApprovedQuantities) {
   let any = false;
   for (const line of transfer.lines) {
@@ -47,7 +44,7 @@ export function ApprovalQtyCell({ transfer, line, edits, onChange, disabled, inv
   return (
     <div className="flex flex-col items-end gap-1">
       <CartonQtyInput
-        value={edits[line.id] ?? ''}
+        value={approvedFor(line, edits)}
         perCarton={linePackSize(line)}
         cartonOnly
         cartonUnit={line.enteredUnit || undefined}

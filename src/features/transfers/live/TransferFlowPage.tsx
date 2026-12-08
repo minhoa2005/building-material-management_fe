@@ -46,6 +46,7 @@ import { CancelDispatchDialog } from './CancelDispatchDialog';
 import { PutawayDialog } from './PutawayDialog';
 import { HandoverDialog } from './HandoverDialog';
 import { TransferHandoverInfo } from './TransferHandoverInfo';
+import { TransferListDecision, type ListDecision } from './TransferListDecision';
 import { ApprovalQtyCell, approvedFor, lineBaseUnit, reviewLinesError, type ApprovedQuantities } from './TransferReviewLines';
 import {
   type TransferDetail,
@@ -111,6 +112,9 @@ export function TransferFlowPage() {
   const canCreate = useHasPermission('stock_transfer:create');
   const canUpdate = useHasPermission('stock_transfer:update');
   const canApprove = useHasPermission('stock_transfer:approve');
+  const user = getCurrentUser();
+  const owner = user?.role === 'owner' && canApprove;
+  const [listAction, setListAction] = useState<{id:string; decision:ListDecision} | null>(null);
   const dispatchPermission = useHasPermission('stock_transfer:dispatch');
   const receivePermission = useHasPermission('stock_transfer:receive');
 
@@ -221,12 +225,25 @@ export function TransferFlowPage() {
             destination: item.destinationWarehouseName,
             status: item.status,
             createdAt: item.createdAt,
+            products: item.products,
+            actions: <>
+              {item.status === 'PENDING_APPROVAL' && canApprove && user?.id !== item.createdBy && <>
+                <Button variant="primary" size="sm" onClick={()=>setListAction({id:item.id,decision:'APPROVE'})}>Duyệt</Button>
+                <Button variant="outline" size="sm" onClick={()=>setListAction({id:item.id,decision:'REJECT'})}>Từ chối</Button>
+              </>}
+              {!item.hasDispatch && (owner || (canUpdate && user?.id === item.createdBy)) &&
+                ['PENDING_APPROVAL','REVISION_REQUIRED','APPROVED'].includes(item.status) && <>
+                  {(owner || item.status !== 'APPROVED') && <Button size="sm" variant="outline" to={'/transfers/'+encodeURIComponent(item.id)+'/edit'}>Cập nhật</Button>}
+                  <Button size="sm" variant="outline" onClick={()=>setListAction({id:item.id,decision:'CANCEL'})}>Hủy</Button>
+                </>}
+            </>,
           }))}
           loading={list.isFetching && !list.currentData}
           refreshing={list.isFetching}
           error={list.error ? errorText(list.error) : undefined}
           onRefresh={() => void list.refetch()}
         />
+        {listAction && <TransferListDecision key={listAction.id+listAction.decision} {...listAction} onClose={()=>setListAction(null)}/>}
       </PageContainer>
     );
   }
@@ -270,7 +287,7 @@ export function TransferFlowPage() {
   const hasWrittenOff = (transfer.lineProgress ?? []).some((line) => Number(line.writtenOffQtyBase ?? 0) > 0);
   const stepInfo = getTransferStep(transfer);
   // The owner reviews in the item table itself: approved quantities in "SL duyệt", Duyệt / Từ chối under it (30/11/2026).
-  const reviewing = transfer.status === 'PENDING_APPROVAL' && canApprove;
+  const reviewing = transfer.status === 'PENDING_APPROVAL' && canApprove && transfer.createdBy !== user?.id;
   const approvalError = approveTried ? reviewLinesError(transfer, approvedEdits) : '';
   const approve = () => {
     setApproveTried(true);
@@ -290,8 +307,8 @@ export function TransferFlowPage() {
     );
   };
   // Bottom-right actions of the item card (30/11/2026): cancelling the request and creating a dispatch live here.
-  const canCancelRequest = canUpdate && transfer.createdBy === getCurrentUser()?.id &&
-    ['PENDING_APPROVAL', 'REVISION_REQUIRED', 'APPROVED'].includes(transfer.status) && !transfer.dispatches.length;
+  const canCancelRequest = (owner || (canUpdate && transfer.createdBy === user?.id)) &&
+    ['PENDING_APPROVAL', 'REVISION_REQUIRED', 'APPROVED'].includes(transfer.status) && !transfer.dispatches.some(doc=>doc.status !== 'CANCELLED');
   // The button stays while some approved quantity is not yet on a dispatch. Draft dispatches count too (they already reserve the goods),
   // so it hides once every approved line is fully issued, and returns after a cancelled draft or a short pick.
   const issuedBase = (line: TransferLine) => {
@@ -515,8 +532,7 @@ export function TransferFlowPage() {
         status={transfer.status !== 'APPROVED' ? transfer.status : inTransit ? 'IN_TRANSIT' : hasPostedReceipt ? 'RECEIVED' : transfer.status}
         actions={
           <>
-            {canUpdate && ['PENDING_APPROVAL', 'REVISION_REQUIRED'].includes(transfer.status) &&
-              transfer.createdBy === getCurrentUser()?.id && (
+            {canCancelRequest && (owner || transfer.status !== 'APPROVED') && (
                 <Button
                   to={'/transfers/' + id + '/edit'}
                   variant="primary"

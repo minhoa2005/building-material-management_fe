@@ -77,6 +77,7 @@ export interface ReceivingDocumentCapabilities {
 }
 
 export interface ReceivingDocument {
+  putawayTaskId?: string;
   _id: string;
   documentNo: string;
   workflowStatus: string;
