@@ -139,12 +139,12 @@ export function lineQuantities(context: Ctx, line: LineRef) {
   };
 }
 
-/** Non-blocking D26/R4-15 warning when a base-unit quantity reaches at least one whole carton. */
-export function looseCartonWarning(
+/** Non-blocking D26/R4-15 hint when a base-unit quantity reaches at least one whole carton. */
+export function looseCartonHint(
   context: Ctx,
   line: LineRef,
   unitName: UnitName,
-): string | undefined {
+) {
   if (!context || !line.lotId) return undefined;
   const { isBase, isCarton, baseUnit, piecesPerCarton } = countingUnit(context, line);
   if (isCarton || !isBase || !baseUnit || !piecesPerCarton?.gt(0)) return undefined;
@@ -154,10 +154,10 @@ export function looseCartonWarning(
   if (!base) return undefined;
   const baseQty = exactOrZero(base);
   if (baseQty.lt(piecesPerCarton)) return undefined;
-  const cartons = baseQty.divToInt(piecesPerCarton).toFixed();
-  const baseLabel = unitName(baseUnit);
-  const cartonLabelText = unitName(cartonCode);
-  return `${formatQty(base, 6)} ${baseLabel} đủ ${cartons} ${cartonLabelText}; nếu là hàng nguyên thùng hãy chọn đơn vị ${cartonLabelText}`;
+  return {
+    cartons: formatQty(baseQty.divToInt(piecesPerCarton).toFixed(), 0),
+    cartonName: unitName(cartonCode),
+  };
 }
 
 function inspectionLineQuantity(

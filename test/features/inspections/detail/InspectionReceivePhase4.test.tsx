@@ -150,7 +150,7 @@ describe('Phiếu nhập kho — form (4.D)', { timeout: 30000 }, () => {
     await waitFor(() => expect(allowed).toBeEnabled());
   });
 
-  it('D26: warns when loose pieces make up whole boxes, not below one box', async () => {
+  it('D26: shows a compact hint and tooltip when loose pieces make up whole boxes', async () => {
     loginAs(PERMS_RECEIVE);
     server.use(...baseHandlers());
     renderPage(routes, '/inspections/create?poId=po');
@@ -159,22 +159,25 @@ describe('Phiếu nhập kho — form (4.D)', { timeout: 30000 }, () => {
     const qty = screen.getByLabelText('Thực nhận');
 
     fireEvent.change(qty, { target: { value: '20' } });
-    expect(await screen.findByText(/20 Viên đủ 2 Hộp/)).toBeInTheDocument();
-    expect(screen.getByText(/chọn đơn vị Hộp/)).toBeInTheDocument();
+    expect(await screen.findByText('Đủ 2 Hộp')).toBeInTheDocument();
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Hướng dẫn chọn đơn vị' }));
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Nếu là hàng nguyên thùng, chọn đơn vị Hộp.');
 
     fireEvent.change(qty, { target: { value: '5' } });
-    await waitFor(() => expect(screen.queryByText(/Viên đủ \d+ Hộp/)).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Hướng dẫn chọn đơn vị' })).not.toBeInTheDocument());
   });
 });
 
 describe('Phiếu nhập kho — saved states (4.D, D21)', () => {
-  it('RECEIVED: tag "Đã nhập kho", button opens the GR, no reopen or correction', async () => {
+  it('RECEIVED: tag "Hoàn tất", button opens the GR, no reopen or correction', async () => {
     loginAs(PERMS_RECEIVE);
     server.use(...baseHandlers(), http.get('*/goods-inspections/ins1', () => wrap(inspectionDoc({
       version: 2, workflowStatus: 'CONFIRMED', displayStatus: 'RECEIVED', receiptCode: 'GR-1', receiptId: 'gr1', capabilities: {},
     }))));
     renderPage({ ...routes, '/receipts/:id': <p>GR page</p> }, '/inspections/ins1');
-    expect((await screen.findAllByText('Đã nhập kho')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('Hoàn tất')).length).toBeGreaterThan(0);
+    expect(screen.queryByText('Đã nhập kho')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Mở lại/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Sửa kết quả kiểm/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Mở phiếu nhập/ }));

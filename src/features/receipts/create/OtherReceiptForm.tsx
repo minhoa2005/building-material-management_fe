@@ -283,7 +283,7 @@ export function OtherReceiptForm({ receipt, onVersionConflict }: {
           </div>
         </div>
       </Card>
-      <Card title="Theo dõi tình trạng" className="lg:col-span-4"><Tag color="warning">Bản nháp</Tag></Card>
+      <Card title="Theo dõi tình trạng" className="lg:col-span-4"><Tag color="warning">Nháp</Tag></Card>
     </div>
     {warehouseId && locationQuery.isError && <Alert type="error" message="Không tải được vị trí kho" />}
     <Card title="Hàng hóa">

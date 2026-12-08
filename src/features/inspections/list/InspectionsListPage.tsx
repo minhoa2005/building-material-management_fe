@@ -14,7 +14,7 @@ import type { InspectionDocument } from '@shared/types/inspections/inspection.ty
 
 const INSPECTION_STATUS_TABS: readonly StatusTabDefinition[] = [
   { key: 'all', label: 'Tất cả' },
-  { key: 'confirmed', label: 'Đã nhập kho', status: 'CONFIRMED' },
+  { key: 'confirmed', label: 'Hoàn tất', status: 'CONFIRMED' },
   { key: 'draft', label: 'Nháp', status: 'DRAFT' },
   { key: 'cancelled', label: 'Đã hủy', status: 'CANCELLED' },
 ];

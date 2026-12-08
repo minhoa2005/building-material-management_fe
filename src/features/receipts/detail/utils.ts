@@ -19,15 +19,15 @@ export function getReceiptStatusTag(status: string): {
 } {
   switch (status) {
     case 'DRAFT':
-      return { label: 'Bản nháp', color: 'warning' };
+      return { label: 'Nháp', color: 'warning' };
     case 'PENDING_APPROVAL':
       return { label: 'Chờ duyệt', color: 'warning' };
     case 'APPROVED':
-      return { label: 'Đã duyệt', color: 'success' };
+      return { label: 'Sẵn sàng', color: 'success' };
     case 'POSTED':
-      return { label: 'Đã nhập kho', color: 'success' };
+      return { label: 'Hoàn tất', color: 'success' };
     case 'REVERSED':
-      return { label: 'Đã hoàn tác', color: 'error' };
+      return { label: 'Đã đảo', color: 'error' };
     case 'CANCELLED':
       return { label: 'Đã hủy', color: 'error' };
     default:

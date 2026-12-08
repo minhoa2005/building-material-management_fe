@@ -19,6 +19,7 @@ import { FieldError } from "@shared/components/FieldError";
 import { useHasPermission, useIsMobile } from "@shared/hooks";
 import { ProductSpecificationCell, formatProductSpecSummary } from "@shared/components";
 import { InspectionLinesMobileCards } from "./InspectionLinesMobileCards";
+import { LooseCartonHint } from "./LooseCartonHint";
 import { LotPickerModal } from "./LotPickerModal";
 import type { LotListItem } from "@features/lots/api/lotsApi";
 import type {
@@ -39,7 +40,7 @@ import {
   inspectionUnitOptions,
   lineQuantities,
   lineUnit,
-  looseCartonWarning,
+  looseCartonHint,
   splitInspectionUnit,
   sumQuantities,
   unitFactor,
@@ -328,7 +329,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
         const hasLot = Boolean(line.lotId);
         const quantityError = readOnly ? undefined : quantityErrors?.[inspectionRowKey(line, idx)];
         const q = lineQuantities(context, line);
-        const looseWarning = !readOnly && !quantityError ? looseCartonWarning(context, line, unitName) : undefined;
+        const cartonHint = !readOnly && !quantityError ? looseCartonHint(context, line, unitName) : undefined;
         return (
           <div className="space-y-1 text-right">
             {readOnly ? (
@@ -359,14 +360,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
                 {describeQuantities(sumQuantities(context, [line]), unitName)}
               </div>
             )}
-            {looseWarning && (
-              <div
-                role="status"
-                className="mt-1 rounded-sm border border-status-warning-border bg-status-warning-light px-2 py-1 text-left text-(length:--font-size-sm) text-text-main leading-snug"
-              >
-                {looseWarning}
-              </div>
-            )}
+            {cartonHint && <LooseCartonHint {...cartonHint} />}
           </div>
         );
       },
