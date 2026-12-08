@@ -1,5 +1,4 @@
 import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
-import { useStackingFields } from '../components/StackingFields';
 import React, { useState } from 'react';
 import { Alert, Button, Input } from '@shared/ui';
 import { FieldError, focusFirstFieldError } from '@shared/components/FieldError';
@@ -39,7 +38,6 @@ const CARTON_FIELDS = [
 export const LotFormFields: React.FC<LotFormFieldsProps> = ({ productId, manufacturerLot, defaults, saving, onSavingChange, onCreated }) => {
   const {name: packagingName} = usePackagingUnit();
 
-  const stacking = useStackingFields(defaults?.stacking);
   const [values, setValues] = useState(() => ({
     manufacturedOn: '', tone: '', calibre: '',
     piecesPerCarton: defaults?.piecesPerCarton ? String(defaults.piecesPerCarton) : '',
@@ -100,7 +98,6 @@ export const LotFormFields: React.FC<LotFormFieldsProps> = ({ productId, manufac
         tone: values.tone.trim(),
         calibre: values.calibre.trim(),
         manufacturedOn: values.manufacturedOn || undefined,
-        stacking: stacking.read(),
         piecesPerCarton: Number(values.piecesPerCarton),
         cartonLengthMm: mToMm(values.cartonLengthMm) ?? '',
         cartonWidthMm: mToMm(values.cartonWidthMm) ?? '',
@@ -137,7 +134,6 @@ export const LotFormFields: React.FC<LotFormFieldsProps> = ({ productId, manufac
         </p>
       </div>
 
-      {stacking.fields}
       <div className="flex justify-end">
         <Button type="primary" loading={saving} onClick={handleSubmit}>
           Lưu lô và chọn

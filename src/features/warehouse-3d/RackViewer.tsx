@@ -51,13 +51,13 @@ export function RackViewer({warehouse,layout,refresh}:{refresh:()=>void;warehous
           <Button variant="outline" onClick={()=>{setSource(undefined);setMessage('');}}>Hủy chọn nguồn</Button></div>}
         {message && <Alert type="warning" showIcon title={message}/>}
         {bin ? <RackPanel warehouse={warehouse} location={bin} cellSelected onSelect={pick} hideAddTier={!!source}>
-          {load && move && canConfirm && !source && <Button variant="primary" onClick={()=>{setSource(bin);setCompleted('');setMessage('');}}>Chọn pallet nguồn</Button>}
+          {load && move && canConfirm && !source && <Button variant="primary" onClick={()=>{setSource(bin);setCompleted('');setMessage('');}}>Chọn hàng nguồn</Button>}
           {load && move && !source && <Link className="movement-create-link" to={'/location-moves/create?'+params}>Lập phiếu chuyển theo số lượng</Link>}
         </RackPanel> : <p>Bấm vào một kệ trên sơ đồ để xem ô và tầng.</p>}
         <details className="design-disclosure"><summary>Cách xem 3D</summary>
           <p className="rack-guide">Kéo để xoay, cuộn hoặc chụm hai ngón để phóng to. Giữ Shift và kéo (hoặc kéo hai ngón) để dời góc nhìn. Bấm hoặc chạm một lần vào ô để chọn.</p></details>
       </aside></div>
       {source && destination && <RackMoveDialog warehouseId={warehouse.id} source={source} destination={destination} onClose={()=>setDestination(undefined)}
-        onDone={doc=>{setCompleted(`Đã chuyển pallet từ ${source.code} tới ${destination.code} · ${doc}`);setSource(undefined);setDestination(undefined);refresh();}}/>}
+        onDone={doc=>{setCompleted(`Đã chuyển hàng từ ${source.code} tới ${destination.code} · ${doc}`);setSource(undefined);setDestination(undefined);refresh();}}/>}
     </main>;
 }

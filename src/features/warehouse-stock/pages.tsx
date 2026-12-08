@@ -1,5 +1,5 @@
 import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
-import { MeasuredLoadFields, type MeasuredLoad } from '@shared/components/MeasuredLoadFields';
+import { type MeasuredLoad } from '@shared/components/MeasuredLoadFields';
 import { ExcelDocumentExportButton, ExcelExportButton } from '@shared/components/ExcelExportButton';
 import { useId, useState, type ReactNode } from 'react';
 import { BankOutlined, EnvironmentOutlined, AppstoreOutlined, RightOutlined, SearchOutlined } from '@ant-design/icons';
@@ -129,11 +129,10 @@ export function NativeLocationEditor(){
 function LocationForm({initial,target}:{initial?:LocationDetail;target?:SlotTarget}) {
   const [searchParams]=useSearchParams(), navigate=useNavigate(), options=useWarehouseOptionsQuery('locations'), [save,state]=useSaveNativeLocationMutation(), retry=useRetryableCommand(), [error,setError]=useState('');
   const [form,setForm]=useState({warehouseId:initial?.warehouseId??searchParams.get('warehouseId')??'',code:initial?.code??'',name:initial?.name??target?.slot.name??'',areaCode:initial?.areaCode??'',locationType:initial?.locationType??'STORAGE',description:initial?.description??'',isPickable:initial?.isPickable??false,isActive:initial?.isActive??true});
-  const [adopt,setAdopt]=useState(false), [adoptSize,setAdoptSize]=useState<MeasuredLoad>();
+  const [adopt,setAdopt]=useState(false), [adoptSize]=useState<MeasuredLoad>();
   const [rackCode,setRackCode]=useState(initial?.rack?.code??'');
   const [level,setLevel]=useState(initial?.rack?.level??1), [bay,setBay]=useState(initial?.rack?.bay??1);
   const [tierHeight,setTierHeight]=useState(dimensionInMetres(initial?.rack?.heightMm));
-  const [lift,setLift]=useState(dimensionInMetres(initial?.rack?.liftMm));
   const [length,setLength]=useState(target?String(target.slot.length):dimensionInMetres(initial?.usableLengthMm)), [width,setWidth]=useState(target?String(target.slot.width):dimensionInMetres(initial?.usableWidthMm));
   const set=<K extends keyof typeof form>(key:K,value:(typeof form)[K])=>setForm(old=>({...old,[key]:value}));
   const canLink=useHasPermission('warehouse_location:update');
@@ -151,7 +150,7 @@ function LocationForm({initial,target}:{initial?:LocationDetail;target?:SlotTarg
     e.preventDefault();setError('');
     try {
       const rack = isStorage && rackCode.trim() ? {code:rackCode.trim(),level,bay,
-        heightMm:dimensionInMillimetres(heightForSave,'Chiều cao tầng'),liftMm:dimensionInMillimetres(lift,'Khoảng nâng')} : undefined;
+        heightMm:dimensionInMillimetres(heightForSave,'Chiều cao tầng'),liftMm:'0'} : undefined;
       const body:LocationInput={...form,rack,...(rack && adopt && {adoptLoad:{measuredLoad:adoptSize}}),...(layoutBinding&&{layoutBinding}),usableLengthMm:dimensionInMillimetres(length,'Chiều dài sử dụng'),usableWidthMm:dimensionInMillimetres(width,'Chiều rộng sử dụng'),idempotencyKey:crypto.randomUUID(),...(initial&&{expectedVersion:initial.version})};
       const result=await retry.run('location',body,payload=>save({id:initial?.id,body:payload}).unwrap()) as {id:string};
       if(target)await drawing.refetch?.();
@@ -186,14 +185,12 @@ function LocationForm({initial,target}:{initial?:LocationDetail;target?:SlotTarg
         <label>Mã kệ<input maxLength={50} required={!initial || !!initial.rack} value={rackCode} onChange={e=>setRackCode(e.target.value)}/></label>
         {rackCode.trim() && <>
           {initial && !initial.rack && initial.stock.length>0 && <>
-            <label><input type="checkbox" checked={adopt} onChange={e=>setAdopt(e.target.checked)}/>Đã kiểm đếm đúng một pallet của một lô tại ô này</label>
-            {adopt && <MeasuredLoadFields value={adoptSize} onChange={setAdoptSize}/>}
+            <label><input type="checkbox" checked={adopt} onChange={e=>setAdopt(e.target.checked)}/>Đã kiểm đếm đúng một lô tại ô này</label>
           </>}
           <label>Tầng<input type="number" min="1" required value={level} onChange={e=>setLevel(Number(e.target.value))}/></label>
           <label>Ô ngang trên tầng<input type="number" min="1" required value={bay} onChange={e=>setBay(Number(e.target.value))}/></label>
           {existingTier ? <label>Chiều cao thông thủy tầng (m)<Input readOnly value={heightForSave}/></label> :
             <DimensionField label="Chiều cao thông thủy tầng" value={tierHeight} onChange={setTierHeight}/>}
-          <DimensionField label="Khoảng chừa nâng" value={lift} onChange={setLift}/>
         </>}
       </>}
       {(!isStorage || !rackCode.trim()) && <label>Chiều cao thông thủy (m)<Input readOnly value={dimensionInMetres(warehouse?.clearHeightMm)} placeholder={warehouse?'Chưa cấu hình':'Chọn kho để xem chiều cao'}/><span className="font-normal">Lấy theo chiều cao thông thủy của kho.</span></label>}

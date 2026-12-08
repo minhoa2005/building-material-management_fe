@@ -713,7 +713,7 @@ function Editor({
           </div>
         </div>
         <div className="design-topbar-actions">
-          {warehouse.locations.some(row=>row.rack) && <Button onClick={()=>navigate('/warehouses/'+warehouse.id+'/design?view=rack')}>Xem kệ và pallet</Button>}
+          {warehouse.locations.some(row=>row.rack) && <Button onClick={()=>navigate('/warehouses/'+warehouse.id+'/design?view=rack')}>Xem kệ và hàng</Button>}
           <span className="design-save-state" role="status">{saveState}</span>
           {editable && <Button variant="outline" leftIcon={<UndoOutlined aria-hidden />} disabled={!history.length || isLoading} onClick={undo}>Hoàn tác</Button>}
           {editable && <Button className="warehouse3d-save" leftIcon={<SaveOutlined aria-hidden />} loading={isLoading} disabled={!canSave} onClick={() => void submit()}>Lưu bản nháp</Button>}

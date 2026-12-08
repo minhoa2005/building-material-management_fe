@@ -27,7 +27,7 @@ function serverErrors(text: string): Errors {
  */
 export function AddRackTier({ warehouse, rackCode, onCreated }: Props) {
   const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState<Draft>({ height: '', lift: '', count: '' });
+  const [draft, setDraft] = useState<Draft>({ height: '', lift: '0', count: '' });
   const [errors, setErrors] = useState<Errors>({});
   const [save, state] = useCreateRackTierMutation();
   const retry = useRetryableCommand();
@@ -40,12 +40,10 @@ export function AddRackTier({ warehouse, rackCode, onCreated }: Props) {
   const canAdd = warehouse.isActive && bays > 0 && remaining > 1;
 
   const check = (): Errors => {
-    const height = whole(draft.height), lift = whole(draft.lift), count = whole(draft.count);
+    const height = whole(draft.height), count = whole(draft.count);
     const next: Errors = {};
     if (!(height > 0)) next.height = 'Nhập chiều cao tầng là số nguyên dương (mm).';
     else if (height > remaining) next.height = `Kho còn ${remaining} mm chiều cao cho tầng mới.`;
-    if (!(lift > 0)) next.lift = 'Nhập khoảng nâng là số nguyên dương (mm).';
-    else if (height > 0 && lift >= height) next.lift = 'Khoảng nâng phải nhỏ hơn chiều cao tầng.';
     if (!(count > 0)) next.count = 'Nhập số ô là số nguyên dương.';
     else if (count > bays) next.count = `Kệ ${rackCode} có ${bays} khoang, nhập tối đa ${bays} ô.`;
     return next;
@@ -56,7 +54,7 @@ export function AddRackTier({ warehouse, rackCode, onCreated }: Props) {
     if (Object.keys(found).length) return;
     try {
       const result = await retry.run('create-tier', () => ({ warehouseId: warehouse.id, rackCode, level, heightMm: whole(draft.height),
-        liftMm: whole(draft.lift), bayCount: whole(draft.count), idempotencyKey: crypto.randomUUID() }), body => save(body).unwrap()) as { id: string };
+        liftMm: 0, bayCount: whole(draft.count), idempotencyKey: crypto.randomUUID() }), body => save(body).unwrap()) as { id: string };
       message.success(`Đã thêm tầng ${level} với ${whole(draft.count)} ô cho kệ ${rackCode}.`);
       setOpen(false);
       onCreated(result.id);
@@ -88,8 +86,7 @@ export function AddRackTier({ warehouse, rackCode, onCreated }: Props) {
       </div>}>
       <form id="add-rack-tier" className="tier-form" noValidate onSubmit={event => { event.preventDefault(); void submit(); }}>
         {field('height', 'Chiều cao tầng (mm)', `Còn tối đa ${remaining} mm trong chiều cao kho.`)}
-        {field('lift', 'Khoảng nâng (mm)', 'Phần chừa cho xe nâng, nhỏ hơn chiều cao tầng.')}
-        {field('count', 'Số ô', `Mỗi ô chứa tối đa một pallet của một lô. Kệ có ${bays} khoang.`)}
+        {field('count', 'Số ô', `Mỗi ô chứa một lô, sức chứa tính theo thể tích. Kệ có ${bays} khoang.`)}
         {errors.form && <Alert type="error" showIcon title={errors.form} />}
         {retry.uncertain && <Alert type="warning" showIcon title="Chưa rõ kết quả. Thử lại giữ nguyên số liệu và mã thao tác đã gửi." />}
       </form>

@@ -1,59 +1,35 @@
+import Decimal from 'decimal.js';
+const Exact=Decimal.clone({precision:80});
 import type { MeasuredLoad } from '../components/MeasuredLoadFields';
-
+// Historical lot fields remain readable; placement no longer uses them.
 export type Stacking = { cartonsPerLayer:number; maxLayers:number; lengthMm:string; widthMm:string; baseHeightMm:string; layerHeightMm:string };
-export type SlotDimensions = { rack?: { heightMm:string; liftMm:string }; usableWidthMm?:string; usableLengthMm?:string; rackSetupPending?:boolean; rackOccupied?:boolean };
-function loadSize(qty:number, perCarton:number, spec?:Stacking, measured?:MeasuredLoad) {
-  if (measured) return measured;
-  if (!spec || !(perCarton > 0)) return undefined;
-  const layers = Math.ceil(qty / perCarton / spec.cartonsPerLayer);
-  return {lengthMm:spec.lengthMm, widthMm:spec.widthMm, heightMm:Number(spec.baseHeightMm)+layers*Number(spec.layerHeightMm)};
+export type ProductDimensions = {baseUnit?:string;lengthMm?:string; widthMm?:string; heightMm?:string};
+export type SlotDimensions = {rack?:{heightMm:string;liftMm:string};clearHeightMm?:string;usableWidthMm?:string;usableLengthMm?:string;rackSetupPending?:boolean;rackOccupied?:boolean;occupiedBatchId?:string;occupiedVolumeMm3?:string};
+export function slotCapacity(slot:SlotDimensions,product?:ProductDimensions,perCarton=1) {
+ const dims=[product?.lengthMm,product?.widthMm,product?.heightMm,slot.usableLengthMm,slot.usableWidthMm,slot.rack?.heightMm??slot.clearHeightMm];
+ if(dims.some(n=>n==null||!Number.isFinite(Number(n))||Number(n)<=0))return;
+ const [l,w,h,L,W,H]=dims.map(n=>new Exact(n!)),unit=l.mul(w).mul(h),volume=L.mul(W).mul(H),occupied=new Exact(slot.occupiedVolumeMm3??0);
+ return {volume:volume.toNumber(),unit:unit.toNumber(),occupied:occupied.toNumber(),max:volume.div(unit).floor().toNumber(),remaining:Exact.max(0,volume.minus(occupied).div(unit).floor()).toNumber(),maxCartons:perCarton>0?volume.div(unit).div(perCarton).floor().toNumber():undefined,
+ excess:(qty:number)=>unit.mul(qty).plus(occupied).minus(volume).toFixed()};
 }
-
-export function slotSizeWarning(slot:SlotDimensions & {code:string}, qty:number, perCarton:number, spec?:Stacking, measured?:MeasuredLoad) {
-  const size = loadSize(qty, perCarton, spec, measured);
-  if (!slot.rack || !size || !(qty > 0)) return '';
-  const available = Number(slot.rack.heightMm) - Number(slot.rack.liftMm);
-  const deficit = Number((Number(size.heightMm) - available).toFixed(3));
-  if (deficit > 0) return `Ô ${slot.code} thiếu ${deficit} mm khoảng nâng. Pallet cao ${size.heightMm} mm, ô còn ${available} mm sau khi trừ ${slot.rack.liftMm} mm cho xe nâng.`;
-  const w=Number(size.widthMm), l=Number(size.lengthMm), width=Number(slot.usableWidthMm), length=Number(slot.usableLengthMm);
-  return ((w<=width && l<=length)||(w<=length && l<=width)) ? '' : `Đáy pallet ${l} × ${w} mm vượt kích thước ô ${slot.code} (${length} × ${width} mm).`;
+export function slotSizeWarning(slot:SlotDimensions & {code:string},qty:number,perCarton:number,product?:ProductDimensions,_measured?:MeasuredLoad) {
+ if(!(qty>0))return '';
+ const capacity=slotCapacity(slot,product,perCarton);
+ if(!capacity)return 'Thiếu kích thước sản phẩm hoặc ô để tính sức chứa.';
+ return qty>capacity.remaining?'Ô '+slot.code+': vượt dung lượng vị trí; tối đa theo thể tích '+capacity.max+' '+(product?.baseUnit??'đơn vị cơ sở')+', còn chỗ cho '+capacity.remaining+'.':'';
 }
-
-export function putawayFitWarning(slot:(SlotDimensions & {code:string}) | undefined, qty:number, perCarton:number, spec?:Stacking, measured?:MeasuredLoad) {
-  if (!slot?.rack) return;
-  const text = slotSizeWarning(slot, qty, perCarton, spec, measured);
-  return text || undefined;
+export function putawayFitWarning(slot:(SlotDimensions & {code:string})|undefined,qty:number,perCarton:number,product?:ProductDimensions,measured?:MeasuredLoad){return slot?slotSizeWarning(slot,qty,perCarton,product,measured)||undefined:undefined;}
+export type PutawayFit={kind:'lift'|'base';locationId:string;code:string;excessVolumeMm3?:number|string;text:string};
+export function putawayFit(slot:(SlotDimensions & {id:string;code:string})|undefined,qty:number,perCarton:number,product?:ProductDimensions,_measured?:MeasuredLoad):PutawayFit|undefined {
+ if(!slot||!(qty>0))return;
+ const capacity=slotCapacity(slot,product,perCarton);
+ if(!capacity)return {kind:'base',locationId:slot.id,code:slot.code,text:'Thiếu kích thước sản phẩm hoặc ô để tính sức chứa.'};
+ const excess=capacity.excess(qty);
+ if(Number(excess)<=0)return;
+ return {kind:'lift',locationId:slot.id,code:slot.code,excessVolumeMm3:excess,text:'Tối đa theo thể tích '+capacity.max+' '+(product?.baseUnit??'đơn vị cơ sở')+'. Dự kiến '+qty+'. Vượt '+(Number(excess)/1e9).toLocaleString('vi-VN',{maximumFractionDigits:9})+' m³.'};
 }
-
-/**
- * 07/12/2026 BF04 putaway: a pallet whose footprint fits but that eats into the forklift lift clearance is a
- * warning the user may accept ("lift"); a footprint that does not fit cannot be accepted ("base").
- */
-export type PutawayFit = { kind:'lift'|'base'; locationId:string; code:string; deficitMm?:number; text:string };
-export function putawayFit(slot:(SlotDimensions & {id:string; code:string}) | undefined, qty:number, perCarton:number, spec?:Stacking, measured?:MeasuredLoad): PutawayFit | undefined {
-  if (!slot?.rack || !(qty > 0)) return;
-  const size = loadSize(qty, perCarton, spec, measured);
-  if (!size) return;
-  const w=Number(size.widthMm), l=Number(size.lengthMm), width=Number(slot.usableWidthMm), length=Number(slot.usableLengthMm);
-  if (!((w<=width && l<=length)||(w<=length && l<=width)))
-    return {kind:'base', locationId:slot.id, code:slot.code, text:`Đáy pallet ${l} × ${w} mm vượt kích thước ô ${slot.code} (${length} × ${width} mm). Chọn ô khác.`};
-  const height = Number(slot.rack.heightMm), lift = Number(slot.rack.liftMm), available = height - lift;
-  const deficitMm = Number((Number(size.heightMm) - available).toFixed(3));
-  if (deficitMm <= 0) return;
-  return {kind:'lift', locationId:slot.id, code:slot.code, deficitMm,
-    text:`Tầng cao ${height} mm, chừa ${lift} mm cho xe nâng, còn ${available} mm. Pallet cao ${size.heightMm} mm gồm cả đế.`};
-}
-
-export function fitsSlot(slot:SlotDimensions, qty:number, perCarton:number, spec?:Stacking, measured?:MeasuredLoad, allowSizeWarning = false) {
-  if (slot.rackSetupPending || slot.rackOccupied) return false;
-  if (!slot.rack || qty<=0) return true;
-  const layers = spec ? Math.ceil(qty / perCarton / spec.cartonsPerLayer) : 0;
-  if (spec && layers>spec.maxLayers) return false;
-  if (allowSizeWarning) return true;
-  const size = loadSize(qty, perCarton, spec, measured);
-  if (!size) return true; // The worker can enter a measured load at confirmation.
-  const width=Number(slot.usableWidthMm), length=Number(slot.usableLengthMm);
-  const w=Number(size.widthMm), l=Number(size.lengthMm);
-  return ((w<=width && l<=length)||(w<=length && l<=width)) &&
-    Number(size.heightMm)+Number(slot.rack.liftMm)<=Number(slot.rack.heightMm);
+export function fitsSlot(slot:SlotDimensions,qty:number,perCarton:number,product?:ProductDimensions,_measured?:MeasuredLoad,allowSizeWarning=false){
+ if(slot.rackSetupPending||slot.rackOccupied)return false;
+ if(qty<=0||allowSizeWarning)return true;
+ const capacity=slotCapacity(slot,product,perCarton);return !!capacity&&qty<=capacity.remaining;
 }

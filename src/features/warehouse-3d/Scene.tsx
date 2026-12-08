@@ -518,7 +518,7 @@ function SceneCanvas({
   return (
     <div className="warehouse-scene" ref={container}>
       {focus && <div ref={feedback} className={'rack-slot-feedback' + (blocked ? ' is-blocked' : '')} role="status">
-        <strong>{focus.code}</strong> · {focus.contents ? 'Có pallet' : 'Ô trống'}{blocked ? ' · Không chọn được' : ''}
+        <strong>{focus.code}</strong> · {focus.contents ? 'Có hàng' : 'Ô trống'}{blocked ? ' · Không chọn được' : ''}
       </div>}
       {failed && <p role="alert">{WEBGL_FAILURE}</p>}
     </div>

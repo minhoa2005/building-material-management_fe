@@ -38,18 +38,20 @@ export function RackPanel({ warehouse, location, cellSelected, onSelect, hideAdd
         options={tiers.map(row => ({ value: row.id, label: `Tầng ${row.rack!.level}` }))} />
     </label>
     {cellSelected && <div className="rack-cell" aria-live="polite">
-      <div className="rack-cell-head"><strong>{location.code}</strong><Tag>{load ? 'Có pallet' : 'Ô trống'}</Tag></div>
+      <div className="rack-cell-head"><strong>{location.code}</strong><Tag>{load ? 'Có hàng' : 'Ô trống'}</Tag></div>
       <dl>
         {load ? <>
           <dt>Lô</dt><dd>{load.lot}</dd>
           <dt>Số {packaging} nguyên</dt><dd>{load.cartons}</dd>
-          {!!load.cartonsPerLayer && <><dt>Cách xếp</dt><dd>{Math.ceil(load.cartons / load.cartonsPerLayer)} lớp × {load.cartonsPerLayer} {packaging}</dd></>}
-          <dt>Pallet gồm đế</dt><dd>{load.lengthMm} × {load.widthMm} × {load.heightMm} mm</dd>
+          <dt>Đã dùng</dt><dd>{load.occupiedVolumeMm3 ? (Number(load.occupiedVolumeMm3)/1e9).toLocaleString('vi-VN',{maximumFractionDigits:6})+' m³' : 'Chưa rõ kích thước'}</dd>
+          <dt>Tối đa theo thể tích</dt><dd>{load.maxQuantityBase ?? '—'} {load.baseUnit}</dd>
+          <dt>Còn chứa được</dt><dd>{load.remainingQuantityBase ?? '—'} {load.baseUnit}</dd>
         </> : <>
-          <dt>Cao dùng được</dt><dd>{Number(rack.heightMm) - Number(rack.liftMm)} mm</dd>
+          <dt>Cao dùng được</dt><dd>{Number(rack.heightMm)} mm</dd>
           <dt>Mặt đáy ô</dt><dd>{location.usableLengthMm} × {location.usableWidthMm} mm</dd>
         </>}
       </dl>
+      <p className="text-sm text-text-secondary">Thể tích ô {(Number(location.usableLengthMm)*Number(location.usableWidthMm)*Number(rack.heightMm)/1e9).toLocaleString('vi-VN',{maximumFractionDigits:6})} m³. Sức chứa lý thuyết, cần kiểm tra cách xếp thực tế.</p>
       {children}
     </div>}
   </section>;

@@ -35,7 +35,7 @@ export function CreateRack({ warehouse, layout, slotIds, disabled, prepare, onCr
   const racks = [...new Set(warehouse.locations.filter(row => row.rack).map(row => row.rack!.code))];
   const nextCode = () => { for (let n = 1; ; n++) if (!racks.includes(`K${pad(n)}`)) return `K${pad(n)}`; };
   const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState({ code: '', height: '', lift: '' });
+  const [draft, setDraft] = useState({ code: '', height: '', lift: '0' });
   const [errors, setErrors] = useState<Errors>({});
   const [save, state] = useCreateRackMutation();
   const retry = useRetryableCommand();
@@ -58,14 +58,12 @@ export function CreateRack({ warehouse, layout, slotIds, disabled, prepare, onCr
   if (!bays.length) return <span className="tier-help" role="note">Không tạo được kệ từ ô đã chọn: {skipped.join('; ')}.</span>;
 
   const check = (): Errors => {
-    const height = whole(draft.height), lift = whole(draft.lift), next: Errors = {};
+    const height = whole(draft.height), next: Errors = {};
     if (!/^[A-Za-z0-9_.]{1,40}$/.test(draft.code.trim())) next.code = 'Nhập mã kệ gồm chữ, số, dấu chấm hoặc gạch dưới (tối đa 40 ký tự).';
     if (!(Number(warehouse.clearHeightMm) > 0)) next.form = 'Kho chưa có chiều cao thông thủy. Hãy nhập chiều cao kho trước khi tạo kệ.';
     if (!(height > 0)) next.height = 'Nhập chiều cao tầng 1 là số nguyên dương (mm).';
     else if (fixedHeight && height !== Number(fixedHeight)) next.height = `Kệ ${code} đang dùng tầng 1 cao ${fixedHeight} mm.`;
     else if (height > room) next.height = `Kho còn ${room} mm chiều cao cho tầng 1.`;
-    if (!(lift > 0)) next.lift = 'Nhập khoảng nâng là số nguyên dương (mm).';
-    else if (height > 0 && lift >= height) next.lift = 'Khoảng nâng phải nhỏ hơn chiều cao tầng.';
     return next;
   };
   const submit = async () => {
@@ -84,7 +82,7 @@ export function CreateRack({ warehouse, layout, slotIds, disabled, prepare, onCr
         if (ids.some(id => !id)) { setErrors({ form: 'Bản nháp đã lưu nhưng có ô chưa được tạo vị trí. Tải lại trang rồi thử lại.' }); return; }
       }
       const body = await retry.run('create-rack', () => ({ warehouseId: warehouse.id, rackCode: draft.code.trim(), locationIds: ids,
-        heightMm: whole(draft.height), liftMm: whole(draft.lift), idempotencyKey: crypto.randomUUID() }), next => save(next).unwrap().then(() => next)) as { locationIds: string[] };
+        heightMm: whole(draft.height), liftMm: 0, idempotencyKey: crypto.randomUUID() }), next => save(next).unwrap().then(() => next)) as { locationIds: string[] };
       const codes = new Map(body.locationIds.map((id, index) => [id, `${code}-T01-O${pad(firstBay + index)}`]));
       message.success(`Đã tạo kệ ${code} với ${body.locationIds.length} khoang. Chọn một ô của kệ để Thêm tầng.`);
       setOpen(false);
@@ -120,7 +118,6 @@ export function CreateRack({ warehouse, layout, slotIds, disabled, prepare, onCr
       <form id="create-rack" className="tier-form" noValidate onSubmit={event => { event.preventDefault(); void submit(); }}>
         {field('code', 'Mã kệ', existing.length ? `Kệ ${code} đã có ${new Set(existing.map(row => row.rack!.bay)).size} khoang; ô đã chọn nối tiếp từ khoang ${firstBay}.` : 'Mã mới; các ô thành khoang 1, 2, 3… của tầng 1.')}
         {field('height', 'Chiều cao tầng 1 (mm)', fixedHeight ? `Phải bằng tầng 1 hiện có: ${fixedHeight} mm.` : `Còn tối đa ${room} mm trong chiều cao kho.`)}
-        {field('lift', 'Khoảng nâng (mm)', 'Phần chừa cho xe nâng, nhỏ hơn chiều cao tầng.')}
         <div className="tier-help">
           <strong>Ô sẽ đổi mã:</strong> {bays.map((slot, index) => `${slot.name} → ${code || '…'}-T01-O${pad(firstBay + index)}`).join(', ')}
         </div>
