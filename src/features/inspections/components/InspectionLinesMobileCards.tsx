@@ -5,6 +5,7 @@ import { DeleteOutlined, ScissorOutlined } from "@ant-design/icons";
 import { Button, EmptyState, Input, Select } from "@shared/ui";
 import { FieldError } from "@shared/components/FieldError";
 import { ProductSpecificationCell, formatProductSpecSummary } from "@shared/components";
+import { LooseCartonHint } from "./LooseCartonHint";
 import type {
   InspectionContextResponse,
   InspectionDraftLine,
@@ -19,7 +20,7 @@ import {
   inspectionUnitOptions,
   lineQuantities,
   lineUnit,
-  looseCartonWarning,
+  looseCartonHint,
   sumQuantities,
 } from "./inspectionQuantities";
 
@@ -98,7 +99,7 @@ export const InspectionLinesMobileCards: React.FC<InspectionLinesMobileCardsProp
         const unit = lineUnit(context, line);
         const baseUnit = baseUnitOf(line.poLineId);
         const unitErr = rowErr?.enteredUnit;
-        const looseWarning = !readOnly && !qtyErr ? looseCartonWarning(context, line, unitName) : undefined;
+        const cartonHint = !readOnly && !qtyErr ? looseCartonHint(context, line, unitName) : undefined;
         const hasLot = Boolean(line.lotId);
         const unitOptions = inspectionUnitOptions(context, line, unitName);
 
@@ -299,14 +300,7 @@ export const InspectionLinesMobileCards: React.FC<InspectionLinesMobileCardsProp
                     {formatQty(q.sqm, 6)} m²
                   </div>
                 )}
-                {looseWarning && (
-                  <div
-                    role="status"
-                    className="mt-1 rounded-sm border border-status-warning-border bg-status-warning-light px-2 py-1 text-left text-(length:--font-size-sm) text-text-main leading-snug"
-                  >
-                    {looseWarning}
-                  </div>
-                )}
+                {cartonHint && <LooseCartonHint {...cartonHint} />}
               </div>
 
               <div>
