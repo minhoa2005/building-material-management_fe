@@ -12,6 +12,9 @@ import { readDocumentDecimal } from '@shared/lib/unitQuantity';
 import { commandConflict, refOf } from '@shared/lib/commandReceipt';
 import { useWorkflowCommandMutation, useWorkflowDetailQuery, useWorkflowListQuery } from '@features/return-workflows/api';
 import { receiptPortions, volumeError } from '@features/return-workflows/quantity';
+import { customerInspectionBatches } from '@features/return-workflows/detail/components/inspectionDocuments';
+import { ReturnConfirmationReferences } from '@features/return-workflows/ReturnConfirmationReferences';
+import { useReturnQuantityDisplay } from '@features/return-workflows/WorkflowQuantity';
 import { useEvidenceCommandVersion } from '@features/return-workflows/workflow-ui';
 import { useDispatchReceiptSourceQuery, useReceivableDispatchesQuery, useReceiveTransferMutation } from '@features/transfers/live/api';
 import { ReceiptEvidence } from '../components/ReceiptEvidence';
@@ -163,6 +166,7 @@ export function SourceReceiptForm({ kind, id, onDone, onCancel, headerActions }:
     return [[row.id, { ...initial, quality, quantity: parseExactDecimal(saved.qtyBase)?.toFixed() ?? saved.qtyBase, locationId: saved.destinationLocationId }]];
   }));
   const visibleEntries = { ...restoredEntries, ...entries };
+  const { format: returnQuantity } = useReturnQuantityDisplay();
   const hasLines = isTransfer ? groups.length > 0 : lines.length > 0;
 
   function validate(action: 'draft' | 'post', activeLines = lines, activeGroups = groups) {
@@ -417,7 +421,27 @@ export function SourceReceiptForm({ kind, id, onDone, onCancel, headerActions }:
     <Modal open={confirmed} title="Xác nhận nhập kho" okText={command.retry ? 'Thử lại' : 'Nhập kho'} cancelText="Quay lại"
       confirmLoading={busy} closable={!busy && !command.retry} keyboard={!busy && !command.retry} maskClosable={false}
       cancelButtonProps={{ disabled: busy || command.retry }} onCancel={() => setConfirmed(false)} onOk={() => void post()}>
-      <p>Thao tác sẽ cộng hàng vào tồn kho ngay.</p>
+      <div className="space-y-3 py-2">
+        <p>Thao tác sẽ ghi sổ phiếu và cộng hàng vào tồn kho ngay.</p>
+        {customerReturn && doc && <>
+          <ReturnConfirmationReferences request={doc} receipt={receiptDraft?.document}
+            inspections={customerInspectionBatches(doc).flatMap(({ batch, sequence }) => {
+              const selected = batch.some(record => lines.some(line => line.id === record.returnLineId
+                && exactOrZero(visibleEntries[line.id]?.quantity).gt(0)));
+              return selected && !doc.inspectionCorrections?.some(row => row.returnVersion === batch[0].returnVersion)
+                ? [{ id: batch[0]._id, sequence }] : [];
+            })} />
+          <ul className="m-0 list-none divide-y divide-border-divider p-0">
+            {lines.filter(row => exactOrZero(visibleEntries[row.id]?.quantity).gt(0)).map(row => {
+              const line = doc.lines?.find(item => item._id === row.id);
+              return <li key={row.id} className="flex flex-wrap justify-between gap-2 py-2 text-sm">
+                <span>{line?.productNameSnapshot || row.id}{line?.lotCode && ` · ${line.lotCode}`}</span>
+                <strong className="tabular-nums">{returnQuantity(visibleEntries[row.id]?.quantity, line)}</strong>
+              </li>;
+            })}
+          </ul>
+        </>}
+      </div>
       {command.retry && <Alert className="mt-2" type="warning" message="Chưa xác định kết quả nhập kho. Hãy thử lại cùng lệnh." />}
     </Modal>
   </div>;

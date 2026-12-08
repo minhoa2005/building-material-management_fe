@@ -54,7 +54,7 @@ export function CustodySupplierReturnAction({ document, line }: { document: Rece
       }}
       footer={(_, { OkBtn, CancelBtn }) => <><CancelBtn />{!review && <Button disabled={isLoading} onClick={() => void form.validateFields().then(values => submit(values, true), () => undefined)}>Lưu nháp</Button>}<OkBtn /></>}
       onOk={() => { if (review) void submit(review.values, review.draft, true); else form.submit(); }}
-      confirmLoading={isLoading} okText={review ? (review.draft ? 'Xác nhận lưu nháp' : 'Xác nhận gửi') : 'Gửi trả'} cancelText={review ? 'Quay lại' : 'Đóng'}>
+      confirmLoading={isLoading} okText={review ? (review.draft ? 'Xác nhận lưu nháp' : 'Xác nhận gửi chủ cửa hàng') : 'Gửi chủ cửa hàng duyệt'} cancelText={review ? 'Quay lại' : 'Đóng'}>
       <Form form={form} layout="vertical" className={review ? 'hidden' : 'min-w-0 space-y-4'} onFinish={values => void submit(values)}>
         <div className="flex flex-wrap gap-x-6 gap-y-2">
           {document.header.supplierName && <div><span className="text-text-secondary">Nhà cung cấp </span><strong>{document.header.supplierName}</strong></div>}

@@ -26,6 +26,8 @@ const historyLabels: Record<string, string> = {
   INSPECT_FD: 'Kiểm tra hàng giao thất bại',
   RECEIVE_FD: 'Nhận hàng giao thất bại',
   CREATE_SR: 'Tạo đề nghị trả nhà cung cấp',
+  SUBMIT_DRAFT_SR: 'Gửi đề nghị trả NCC cho chủ cửa hàng',
+  REVIEW_SR_REQUEST: 'Chủ cửa hàng xét đề nghị trả NCC',
   WITHDRAW_CR: 'Thu hồi đề nghị khách trả',
   SHORT_CLOSE_CR: 'Chốt thiếu lượng khách chưa mang đến',
   WITHDRAW_SR: 'Thu hồi đề nghị trả nhà cung cấp',
@@ -285,7 +287,14 @@ export function WorkflowRecordTabs({ doc, requestItems, agreementHistory, inspec
   const tabs = <Tabs className={requestItems ? 'status-tabs-wrap' : undefined}
     defaultActiveKey={requestItems ? 'items' : 'evidence'} activeKey={activeTab} onChange={onTabChange} items={[
       ...(requestItems ? [{ key: 'items', icon: <AppstoreOutlined aria-hidden />, label: 'Tiến độ mặt hàng',
-        children: <Card {...panelCard}><div className="mb-3 font-semibold">Tiến độ từng dòng hàng</div>{requestItems}</Card> }] : []),
+        children: ['CUSTOMER_RETURN', 'SUPPLIER_RETURN'].includes(doc.documentKind)
+          ? <Card className="rounded-md border border-border-divider bg-bg-card shadow-2xs">
+            <div className="space-y-4">
+              <h2 className="m-0 font-semibold text-text-main text-(length:--font-size-lg)">Tiến độ từng dòng hàng ({doc.lines?.length ?? 0})</h2>
+              {requestItems}
+            </div>
+          </Card>
+          : <Card {...panelCard}><div className="mb-3 font-semibold">Tiến độ từng dòng hàng</div>{requestItems}</Card> }] : []),
       { key: 'documents', icon: <FileTextOutlined aria-hidden />,
         label: `Chứng từ liên quan (${documents.length + (requestItems ? inspectionRows.length : 0)})`,
         children: requestItems && (inspections || inspectionDetails)

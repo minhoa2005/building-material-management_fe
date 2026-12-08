@@ -4,14 +4,14 @@ import { Alert, Button, Card, Checkbox, Form, Input, Modal, Table } from '@share
 import { useLazyReturnDraftReviewQuery, useWorkflowCommandMutation, type Line, type LookupRow, type WorkflowDocument } from '../../api';
 import { useReturnQuantityDisplay } from '../../WorkflowQuantity';
 import { InspectionQuantityInput } from './InspectionQuantityInput';
-import { errorText, required, ReturnPlannedDateField, type Resource } from '../../workflow-ui';
+import { errorText, required, ReturnPlannedDateField, customerLinePlannedDate, type Resource } from '../../workflow-ui';
 import { customerReturnQuantityLimits, normalizeReturnRequestQuantity, quantityError } from '../../quantity';
 import { RecordPicker } from '../../RecordPicker';
 import { ReturnProductCell } from '../../ReturnProductCell';
 import { InlineReturnItems } from '../../InlineReturnItems';
 
 type SupplierDraftLine = { originLineId?: string; balanceId?: string; defectHoldId?: string; enteredQty?: string; enteredUnit?: string };
-type DraftForm = { lines?: SupplierDraftLine[]; note: string; cancelReason?: string; plannedDate?: string; customerPhone?: string; quantities: string[]; reasons: string[]; relatedStocktakeId?: string };
+type DraftForm = { lines?: SupplierDraftLine[]; note: string; cancelReason?: string; plannedDate?: string; plannedDates?: string[]; customerPhone?: string; quantities: string[]; reasons: string[]; relatedStocktakeId?: string };
 type DraftAction = 'edit' | 'submit' | 'cancel';
 
 export function ReturnDraftEditor({ doc, resource, warehouse, canLinkStocktake, onSaved }: {
@@ -81,7 +81,7 @@ export function ReturnDraftEditor({ doc, resource, warehouse, canLinkStocktake, 
       expectedVersion: doc.version, note: action === 'cancel' ? values.cancelReason?.trim() : values.note.trim(),
       ...(action !== 'cancel' && {
         warehouseId: doc.header?.warehouseId,
-        plannedDate: values.plannedDate || null,
+        ...(supplier && { plannedDate: values.plannedDate || null }),
         ...(supplier ? { supplierId: doc.header?.supplierId, relatedStocktakeId: canLinkStocktake ? (hasStoreLine ? values.relatedStocktakeId : undefined) : doc.header?.relatedStocktakeId } : {
           customerName: doc.header?.customerName, customerPhone: values.customerPhone?.trim(),
           salesOrderReference: doc.header?.salesOrderReference,
@@ -96,6 +96,7 @@ export function ReturnDraftEditor({ doc, resource, warehouse, canLinkStocktake, 
             salesIssueLineId: line.details?.originalIssueLineId,
             lotId: doc.header?.intakeMode === 'DIRECT' && line.details?.originalIssueLineId ? line.lotId : undefined,
             reason: values.reasons[index],
+            plannedDate: values.plannedDates?.[index] || null,
           }),
         })),
       }),
@@ -113,6 +114,7 @@ export function ReturnDraftEditor({ doc, resource, warehouse, canLinkStocktake, 
   return <Form form={form} layout="vertical" disabled={isLoading} initialValues={{
       lines: editStockLines ? initialStockLines : undefined,
       plannedDate: doc.header?.plannedDate ?? '',
+      plannedDates: lines.map(line => customerLinePlannedDate(line, doc.header?.plannedDate)),
       customerPhone: doc.header?.customerPhone,
       note: doc.note || '', relatedStocktakeId: doc.header?.relatedStocktakeId, quantities: lines.map(line => line.qtyBase), reasons: lines.map(line => line.details?.reason),
     }} className="space-y-4">
@@ -135,7 +137,7 @@ export function ReturnDraftEditor({ doc, resource, warehouse, canLinkStocktake, 
           />
         </div> : <Card className="min-w-0 border-border-divider xl:col-span-8 2xl:col-span-9">
           <h3 className="mb-4 border-b border-border-divider pb-3 text-base font-semibold">Danh sách sản phẩm</h3>
-          <Table<Line> rowKey="_id" dataSource={lines} pagination={false} bordered tableLayout="fixed" scroll={{ x: supplier ? 640 : 780 }}
+          <Table<Line> rowKey="_id" dataSource={lines} pagination={false} bordered tableLayout="fixed" scroll={{ x: supplier ? 640 : 945 }}
             className={supplier ? undefined : '[&_.ant-table-tbody>tr>td]:align-top'} columns={[
             { title: 'Hàng hóa', render: (_, line) => <ReturnProductCell line={line} /> },
             { title: 'Lô', dataIndex: 'lotCode', width: 120, className: 'break-words' },
@@ -146,7 +148,11 @@ export function ReturnDraftEditor({ doc, resource, warehouse, canLinkStocktake, 
               rules={[...required, {
               validator: async (_, value) => { const error = quantityError(value, undefined, false, line.wholeBaseUnits); if (error) throw new Error(error); },
             }]}><InspectionQuantityInput line={line} label="Số lượng đề nghị" index={index} limit={customerLimits[index]?.available} /></Form.Item> },
-            ...(!supplier ? [{ title: 'Lý do trả', width: 260, render: (_: unknown, _line: Line, index: number) =>
+            ...(!supplier ? [{
+              title: 'Ngày dự kiến mang đến', width: 165, render: (_: unknown, line: Line, index: number) =>
+                <ReturnPlannedDateField supplier={false} fieldName={['plannedDates', index]} index={index}
+                  existingDate={customerLinePlannedDate(line, doc.header?.plannedDate)} />,
+            }, { title: 'Lý do trả', width: 260, render: (_: unknown, _line: Line, index: number) =>
               <Form.Item className="mb-0!" name={['reasons', index]} rules={required}>
                 <Input.TextArea size="small" aria-label="Lý do trả" autoSize={{ minRows: 1, maxRows: 4 }} />
               </Form.Item> }] : []),
@@ -161,7 +167,7 @@ export function ReturnDraftEditor({ doc, resource, warehouse, canLinkStocktake, 
           {!supplier && <Form.Item name="customerPhone" label="Số điện thoại liên hệ cho lần trả hàng (không bắt buộc)" rules={[{ max: 30 }]}>
             <Input type="tel" maxLength={30} />
           </Form.Item>}
-          <ReturnPlannedDateField supplier={supplier} existingDate={doc.header?.plannedDate} />
+          {supplier && <ReturnPlannedDateField supplier existingDate={doc.header?.plannedDate} />}
           {supplier && canLinkStocktake && hasStoreLine && (
             <Form.Item name="relatedStocktakeId" label="Chứng từ kiểm kê liên quan">
               <RecordPicker kind="stocktakes" title="Chứng từ kiểm kê liên quan"
@@ -179,7 +185,7 @@ export function ReturnDraftEditor({ doc, resource, warehouse, canLinkStocktake, 
               setReviewed(false);
               setConfirm('submit');
               void readReview({ resource, id: doc._id });
-            }, () => undefined)}>Gửi đề nghị</Button>
+            }, () => undefined)}>Gửi chủ cửa hàng duyệt</Button>
             <Button variant="outline" onClick={() => setConfirm('cancel')}>Hủy bản nháp</Button>
           </div>
         </Card>

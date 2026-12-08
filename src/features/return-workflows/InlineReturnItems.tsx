@@ -6,7 +6,9 @@ import { ReturnQuantityField, ReturnUnitField } from './ReturnQuantityFields';
 import { ReturnRequestProductCell } from './ReturnProductCell';
 import { quantityLabel, useReturnQuantityDisplay } from './WorkflowQuantity';
 import { quantityUnits, type customerReturnQuantityLimits } from './quantity';
-import { required } from './workflow-ui';
+import { useIsMobile } from '@shared/hooks';
+import { SupplierLineMobileCards, type SupplierLineColumn } from './SupplierLineMobileCards';
+import { required, ReturnPlannedDateField } from './workflow-ui';
 
 export function quantityFromSource(row: LookupRow, quantity: string | undefined, format = quantityLabel) {
   return format(quantity, row);
@@ -57,6 +59,7 @@ export function InlineReturnItems({ filters, supplier, disabled, selectedLines, 
   onSelect: (index: number, row?: LookupRow) => void;
   onRemove: (index: number) => void;
 }) {
+  const isMobile = useIsMobile();
   const { format } = useReturnQuantityDisplay();
   const form = Form.useFormInstance();
   const lines = Form.useWatch('lines', form) ?? [];
@@ -66,17 +69,10 @@ export function InlineReturnItems({ filters, supplier, disabled, selectedLines, 
 
   return <Form.List name="lines" rules={[{ validator: async (_, rows) => {
     if (!rows?.length) throw new Error('Thêm ít nhất một dòng hàng.');
-  } }]}>{(fields, { add, remove }, { errors }) => (
-    <section className="min-w-0 space-y-4 rounded-xl border border-border-divider bg-bg-card p-4 sm:p-6">
-      <Typography.Title level={4} className="m-0! border-b border-border-divider pb-3">Danh sách sản phẩm</Typography.Title>
-      {filters.withoutSalesOrder && <p className="text-sm text-text-secondary">Chỉ hiện phiếu xuất bán độc lập và chứng từ giao ngoài đã xác minh.</p>}
-      {!supplier && Object.values(selectedLines).some(row => row.returnAllowance) &&
-        <p className="text-sm text-text-secondary">Hạn mức đã dùng gồm hàng đã trả và lượng còn giữ trên các đề nghị đã gửi.</p>}
-      <Table bordered size="small" rowKey="key" pagination={false} scroll={{ x: supplier ? 1350 : 1200 }} dataSource={fields}
-        className="[&_tbody>tr>td.ant-table-cell]:align-top!"
-        locale={{ emptyText: 'Chưa có dòng hàng' }} columns={[
+  } }]}>{(fields, { add, remove }, { errors }) => {
+    const columns: SupplierLineColumn<(typeof fields)[number]>[] = [
           {
-            title: 'Sản phẩm', key: 'product', width: 240, render: (_, { name }) => {
+            title: 'Sản phẩm', width: 240, render: (_, { name }) => {
               const row = selectedLines[name];
               const product = row ?? balanceFor(name);
               return <ReturnRequestProductCell sku={product?.productCode} name={product?.name || product?.productNameSnapshot} unit={product?.unit} productImageUrl={product?.productImageUrl} />;
@@ -157,6 +153,8 @@ export function InlineReturnItems({ filters, supplier, disabled, selectedLines, 
             : { title: 'Lý do trả', render: (_, { name }) => <Form.Item className="mb-0" name={[name, 'reason']}>
               <Input.TextArea aria-label={'Lý do phần ' + (name + 1)} placeholder="Lý do của dòng (tùy chọn)" rows={2} disabled={disabled} />
             </Form.Item> },
+          ...(!supplier ? [{ title: 'Ngày dự kiến mang đến', width: 165, render: (_: unknown, { name }: { name: number }) =>
+            <ReturnPlannedDateField supplier={false} fieldName={[name, 'plannedDate']} index={name} disabled={disabled} /> }] : []),
           { title: 'Thao tác', width: supplier ? 80 : 104, render: (_, { name }) => (
             <div className="flex items-center justify-center gap-1">
               {!supplier && selectedLines[name] && <Button variant="ghost" size="small" icon={<BranchesOutlined aria-hidden />}
@@ -172,9 +170,17 @@ export function InlineReturnItems({ filters, supplier, disabled, selectedLines, 
               }} />
             </div>
           ) },
-        ]} />
+    ];
+    return <section className="min-w-0 space-y-4 rounded-md border border-border-divider bg-bg-card p-4 sm:p-6">
+      <Typography.Title level={4} className="m-0! border-b border-border-divider pb-3">Danh sách sản phẩm</Typography.Title>
+      {filters.withoutSalesOrder && <p className="text-sm text-text-secondary">Chỉ hiện phiếu xuất bán độc lập và chứng từ giao ngoài đã xác minh.</p>}
+      {!supplier && Object.values(selectedLines).some(row => row.returnAllowance) &&
+        <p className="text-sm text-text-secondary">Hạn mức đã dùng gồm hàng đã trả và lượng còn giữ trên các đề nghị đã gửi.</p>}
+      {supplier && isMobile ? <SupplierLineMobileCards rows={fields} columns={columns} emptyText="Chưa có dòng hàng" />
+        : <Table bordered size="small" rowKey="key" pagination={false} scroll={{ x: supplier ? 1350 : 1365 }} dataSource={fields}
+            className="[&_tbody>tr>td.ant-table-cell]:align-top!" locale={{ emptyText: 'Chưa có dòng hàng' }} columns={columns} />}
       <Button variant="outline" icon={<PlusOutlined aria-hidden />} disabled={disabled} onClick={() => add({})}>Thêm dòng hàng</Button>
       <Form.ErrorList errors={errors} />
-    </section>
-  )}</Form.List>;
+    </section>;
+  }}</Form.List>;
 }
