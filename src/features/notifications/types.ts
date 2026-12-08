@@ -9,9 +9,7 @@ export interface NotificationDto {
 
 export interface NotificationListDto {
   items: NotificationDto[];
-  total: number;
-  page: number;
-  limit: number;
+  nextCursor: string | null;
 }
 
 export interface NotificationUnreadCountDto {

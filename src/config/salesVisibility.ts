@@ -1,3 +1,5 @@
+export const warehouseTransfersVisible = false;
+
 const salesPaths = [
   '/sales', '/sales-orders', '/outbound-deliveries', '/picking-tasks', '/issue-requests',
   '/warehouse/sales-orders', '/warehouse/outbound-deliveries', '/failed-deliveries',
@@ -9,7 +11,7 @@ function matchesPath(href: string, root: string) {
 }
 
 export function isSalesRouteVisible(href: string) {
-  return !salesPaths.some(root => matchesPath(href, root));
+  return (warehouseTransfersVisible || !matchesPath(href, '/transfers')) && !salesPaths.some(root => matchesPath(href, root));
 }
 
 // 26/11/2026: sales goods issues and the receipts tied to sales (goods brought back as undelivered) are shown again.
@@ -18,7 +20,7 @@ const salesDocumentKinds = new Set<unknown>([
 ]);
 /** Receipt kinds whose old create flow (from a failed-delivery record) stays retired; their receipts are still readable. */
 export function isReceiptCreateKindVisible(kind: unknown) {
-  return isDocumentKindVisible(kind) && kind !== 'FAILED_DELIVERY';
+  return isDocumentKindVisible(kind) && kind !== 'FAILED_DELIVERY' && (kind !== 'TRANSFER' || warehouseTransfersVisible);
 }
 
 export function isDocumentKindVisible(kind: unknown) {

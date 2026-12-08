@@ -1,3 +1,4 @@
+import { warehouseTransfersVisible } from '@config/salesVisibility';
 import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { useState } from 'react';
 import { CheckCircleOutlined, CloseCircleOutlined, EditOutlined, ExportOutlined, ReloadOutlined } from '@ant-design/icons';
@@ -111,7 +112,7 @@ export function TransferDispatchDetail({ id }: { id: string }) {
             { label: 'Kho xuất', value: <span className="font-semibold text-text-main">{doc.sourceWarehouse?.name ?? '—'}</span> },
             { label: 'Kho nhận', value: <span className="font-semibold text-text-brand">{doc.destinationWarehouse?.name ?? '—'}</span> },
             { label: 'Yêu cầu điều chuyển', value: request
-              ? <Button variant="link" className="h-auto p-0" to={'/transfers/' + encodeURIComponent(request.id)}>{request.documentNo}</Button> : '—' },
+              && warehouseTransfersVisible ? <Button variant="link" className="h-auto p-0" to={'/transfers/' + encodeURIComponent(request.id)}>{request.documentNo}</Button> : request?.documentNo ?? '—' },
             { label: 'Ngày lập', value: dateTime(doc.createdAt) },
             ...(doc.cancelReason ? [{ label: 'Lý do hủy', value: doc.cancelReason }] : []),
           ].map(item => (
