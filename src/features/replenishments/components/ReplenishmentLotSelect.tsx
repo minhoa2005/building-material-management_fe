@@ -1,9 +1,11 @@
 import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
+import { useUnitName } from '@shared/lib/useUnitName';
 import { Select } from "@shared/ui";
 import { useGetReplenishmentLotOptionsInfiniteQuery } from "../api/replenishmentsApi";
 
 export interface ReplenishmentLotSelectProps {
   productId?: string;
+  baseUnit?: string;
   warehouseId?: string;
   requestId?: string;
   allowed: boolean;
@@ -19,16 +21,25 @@ export interface ReplenishmentLotSelectProps {
 
 export const ReplenishmentLotSelect: React.FC<ReplenishmentLotSelectProps> = ({
   productId,
+  baseUnit,
   warehouseId,
   requestId,
   allowed,
   placeholder = "Chưa chỉ định lô",
   className,
   onChange,
-  "aria-label": ariaLabel = "Lô và quy cách hộp",
+  "aria-label": ariaLabel,
   ...field
 }) => {
-  const {name: packagingName} = usePackagingUnit();
+  const unitName = useUnitName();
+  const { code: packagingCode } = usePackagingUnit();
+  const cartonLabel = packagingCode ? unitName(packagingCode) : "";
+  const baseLabel = unitName(baseUnit);
+  const resolvedAriaLabel =
+    ariaLabel ??
+    (cartonLabel
+      ? `Lô và quy cách ${cartonLabel.toLocaleLowerCase("vi-VN")}`
+      : "Lô và quy cách đóng gói");
 
   const skip = !allowed || !productId || !warehouseId;
   const lots = useGetReplenishmentLotOptionsInfiniteQuery(
@@ -41,12 +52,16 @@ export const ReplenishmentLotSelect: React.FC<ReplenishmentLotSelectProps> = ({
   );
 
   const items = lots.currentData?.pages?.flatMap((page) => page?.data?.items ?? []) ?? [];
-  const lotOptions = items.map((lot) => ({
-    value: lot.id,
-    label: lot.piecesPerCarton
-      ? `${lot.manufacturerLot} (${lot.piecesPerCarton} viên/${packagingName.toLocaleLowerCase('vi')})`
-      : lot.manufacturerLot,
-  }));
+  const lotOptions = items.map((lot) => {
+    const unitPart = baseLabel ? `${baseLabel.toLocaleLowerCase("vi-VN")}/` : "";
+    const pkgPart = cartonLabel ? cartonLabel.toLocaleLowerCase("vi-VN") : "đóng gói";
+    return {
+      value: lot.id,
+      label: lot.piecesPerCarton
+        ? `${lot.manufacturerLot} (${lot.piecesPerCarton}${unitPart ? ` ${unitPart}` : " "}${pkgPart})`
+        : lot.manufacturerLot,
+    };
+  });
 
   // Thuật ngữ chuyên ngành quản lý kho: khi chưa chọn lô cụ thể hoặc để trống, chọn "Chưa chỉ định lô"
   const options = [{ value: "", label: "Chưa chỉ định lô" }, ...lotOptions];
@@ -57,7 +72,7 @@ export const ReplenishmentLotSelect: React.FC<ReplenishmentLotSelectProps> = ({
   return (
     <Select
       {...field}
-      aria-label={ariaLabel}
+      aria-label={resolvedAriaLabel}
       placeholder={!warehouseId ? "Chọn kho nhận hàng trước" : placeholder}
       className={className}
       allowClear

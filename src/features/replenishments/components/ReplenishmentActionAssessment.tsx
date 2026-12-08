@@ -11,6 +11,7 @@ import type {
 } from '@shared/types/replenishments/replenishment.types';
 import { useEvaluateReplenishmentMutation } from '../api/replenishmentsApi';
 import { formatQuantity } from '@shared/lib/format';
+import { useUnitName } from '@shared/lib/useUnitName';
 import { replenishmentDateInput } from './replenishmentUtils';
 
 export function ReplenishmentActionAssessment({
@@ -28,6 +29,7 @@ export function ReplenishmentActionAssessment({
   onConfirmed?: (value: EvaluationAcknowledgment[]) => void;
   mode?: 'submit' | 'review';
 }) {
+  const unitName = useUnitName();
   const [evaluate, { isLoading }] = useEvaluateReplenishmentMutation();
   const [rows, setRows] = useState<ReplenishmentEvaluation[]>([]);
   const [validated, setValidated] = useState(false);
@@ -121,6 +123,7 @@ export function ReplenishmentActionAssessment({
 
       {rows.map((row, index) => {
         const line = request.lines[index];
+        const baseUnitLabel = unitName(line?.baseUom?.code);
         const errors = validated || validationRequest > 0 ? errorsFor(row, index) : {};
         const hasOpenRequest = row.warnings?.includes('OPEN_REQUEST');
         const hasIncomingPo = row.warnings?.includes('INCOMING_PO');
@@ -143,13 +146,13 @@ export function ReplenishmentActionAssessment({
                   <span>Có yêu cầu bổ sung khác đang mở hoặc đã duyệt:</span>
                 </div>
                 <p className="text-xs text-text-secondary pl-2 tabular-nums">
-                  Tổng lượng đang đề nghị / chờ đặt mua: <strong className="text-text-main">{row.pendingRequestQtyBase}</strong> {line?.baseUom?.code}.
+                  Tổng lượng đang đề nghị / chờ đặt mua: <strong className="text-text-main">{row.pendingRequestQtyBase}</strong> {baseUnitLabel}.
                 </p>
                 {row.relatedRequests?.length > 0 && (
                   <ul className="list-disc list-inside pl-2 text-xs text-text-secondary space-y-0.5 tabular-nums">
                     {row.relatedRequests.map((rr) => (
                       <li key={`${rr.id}-${rr.qtyBase}`}>
-                        Số đề nghị: <strong className="text-text-main">{rr.documentNo}</strong> - Số lượng: <strong>{formatQuantity(rr.qtyBase, line?.baseUom?.code)}</strong> ({workflowStatusLabel(rr.workflowStatus)})
+                        Số đề nghị: <strong className="text-text-main">{rr.documentNo}</strong> - Số lượng: <strong>{formatQuantity(rr.qtyBase, baseUnitLabel)}</strong> ({workflowStatusLabel(rr.workflowStatus)})
                       </li>
                     ))}
                   </ul>
@@ -165,13 +168,13 @@ export function ReplenishmentActionAssessment({
                   <span>Có đơn mua hàng đang mở chưa nhận đủ:</span>
                 </div>
                 <p className="text-xs text-text-secondary pl-2 tabular-nums">
-                  Tổng lượng hàng đang về: <strong className="text-text-main">{row.incomingQtyBase}</strong> {line?.baseUom?.code}.
+                  Tổng lượng hàng đang về: <strong className="text-text-main">{row.incomingQtyBase}</strong> {baseUnitLabel}.
                 </p>
                 {row.incomingPurchaseOrders?.length > 0 && (
                   <ul className="list-disc list-inside pl-2 text-xs text-text-secondary space-y-0.5 tabular-nums">
                     {row.incomingPurchaseOrders.map((po) => (
                       <li key={`${po.id}-${po.outstandingQtyBase}`}>
-                        Đơn mua: <strong className="text-text-main">{po.documentNo}</strong> - Còn thiếu: <strong>{formatQuantity(po.outstandingQtyBase, line?.baseUom?.code)}</strong> ({workflowStatusLabel(po.workflowStatus)})
+                        Đơn mua: <strong className="text-text-main">{po.documentNo}</strong> - Còn thiếu: <strong>{formatQuantity(po.outstandingQtyBase, baseUnitLabel)}</strong> ({workflowStatusLabel(po.workflowStatus)})
                         {po.expectedOn ? ` - Dự kiến: ${po.expectedOn.slice(0, 10)}` : ' - Chưa có ngày dự kiến'}
                       </li>
                     ))}
@@ -188,9 +191,9 @@ export function ReplenishmentActionAssessment({
                   <span>Tồn kho khả dụng hiện tại đủ đáp ứng:</span>
                 </div>
                 <p className="text-xs text-text-secondary pl-2 tabular-nums">
-                  Tồn kho khả dụng: <strong className="text-text-main">{row.availableQtyBase}</strong> {line?.baseUom?.code}.
+                  Tồn kho khả dụng: <strong className="text-text-main">{row.availableQtyBase}</strong> {baseUnitLabel}.
                   {row.minimumQtyBase != null && exactOrZero(row.minimumQtyBase).gt(0) ? (
-                    <> (Ngưỡng tối thiểu: <strong>{row.minimumQtyBase}</strong> {line?.baseUom?.code})</>
+                    <> (Ngưỡng tối thiểu: <strong>{row.minimumQtyBase}</strong> {baseUnitLabel})</>
                   ) : null}
                 </p>
               </div>
@@ -205,7 +208,7 @@ export function ReplenishmentActionAssessment({
 
             {exactOrZero(row.otherWarehouseAvailableQtyBase).gt(0) && (
               <p className="text-xs text-text-secondary pl-2 pt-1 border-t border-border-divider tabular-nums">
-                Kho khác có sẵn: <strong className="text-brand">{row.otherWarehouseAvailableQtyBase}</strong> {line?.baseUom?.code}.
+                Kho khác có sẵn: <strong className="text-brand">{row.otherWarehouseAvailableQtyBase}</strong> {baseUnitLabel}.
               </p>
             )}
 

@@ -225,7 +225,6 @@ export const routesConfig: AppRouteItem[] = [
       title: 'Đề nghị nhập hàng',
       requiresAuth: true,
       requiredPermission: 'replenishment_request:read',
-      allowedRoles: ['owner', 'accountant', 'sales', 'warehouse'],
       sidebar: {
         label: 'Đề nghị nhập hàng',
         key: '/replenishments',
@@ -242,7 +241,6 @@ export const routesConfig: AppRouteItem[] = [
       title: 'Chi tiết đề nghị nhập',
       requiresAuth: true,
       requiredPermission: 'replenishment_request:read',
-      allowedRoles: ['owner', 'accountant', 'sales', 'warehouse'],
     },
   },
   {
@@ -490,12 +488,11 @@ export const routesConfig: AppRouteItem[] = [
       })),
     ),
     meta: {
-      title: 'Kiểm hàng đến',
+      title: 'Tạo phiếu nhập kho',
       requiresAuth: true,
       requiredPermission: 'goods_receipt_inspection:read',
-      allowedRoles: ['owner', 'warehouse', 'accountant'],
       sidebar: {
-        label: 'Kiểm hàng',
+        label: 'Tạo phiếu nhập kho',
         key: '/inspections',
         order: 15.5,
       },
@@ -509,10 +506,9 @@ export const routesConfig: AppRouteItem[] = [
       })),
     ),
     meta: {
-      title: 'Tạo phiếu kiểm hàng',
+      title: 'Tạo phiếu nhập kho',
       requiresAuth: true,
       requiredPermission: 'goods_receipt_inspection:read',
-      allowedRoles: ['owner', 'warehouse', 'accountant'],
     },
   },
   {
@@ -523,10 +519,9 @@ export const routesConfig: AppRouteItem[] = [
       })),
     ),
     meta: {
-      title: 'Chi tiết phiếu kiểm',
+      title: 'Chi tiết phiếu nhập kho',
       requiresAuth: true,
       requiredPermission: 'goods_receipt_inspection:read',
-      allowedRoles: ['owner', 'warehouse', 'accountant'],
     },
   },
   {
@@ -837,7 +832,6 @@ export const routesConfig: AppRouteItem[] = [
       title: 'Đơn mua hàng',
       requiresAuth: true,
       requiredPermission: 'purchase_order:read',
-      allowedRoles: ['owner', 'warehouse', 'accountant'],
       sidebar: {
         label: 'Đơn mua hàng',
         key: '/purchase-orders',
@@ -845,9 +839,32 @@ export const routesConfig: AppRouteItem[] = [
       },
     },
   },
-  // A purchase order is drafted from an approved replenishment request; there is no stand-alone create page.
-  // Without this entry "/purchase-orders/create" opened the detail page and showed the raw "params.id" error (25/11/2026).
-  { path: '/purchase-orders/create', redirect: '/replenishments' },
+  {
+    path: '/purchase-orders/create',
+    lazyComponent: lazy(() =>
+      import('@features/purchase-orders/create/DirectPurchaseOrderPage').then((m) => ({
+        default: m.DirectPurchaseOrderPage,
+      })),
+    ),
+    meta: {
+      title: 'Tạo đơn mua hàng không tham chiếu',
+      requiresAuth: true,
+      requiredPermission: 'purchase_order:direct',
+    },
+  },
+  {
+    path: '/purchase-orders/:id/edit',
+    lazyComponent: lazy(() =>
+      import('@features/purchase-orders/create/DirectPurchaseOrderPage').then((m) => ({
+        default: m.DirectPurchaseOrderPage,
+      })),
+    ),
+    meta: {
+      title: 'Cập nhật đơn mua hàng',
+      requiresAuth: true,
+      requiredPermission: 'purchase_order:direct',
+    },
+  },
   {
     path: '/purchase-orders/:id',
     lazyComponent: lazy(() =>
@@ -857,7 +874,6 @@ export const routesConfig: AppRouteItem[] = [
       title: 'Chi tiết đơn mua',
       requiresAuth: true,
       requiredPermission: 'purchase_order:read',
-      allowedRoles: ['owner', 'warehouse', 'accountant'],
     },
   },
   {
@@ -893,7 +909,6 @@ export const routesConfig: AppRouteItem[] = [
       title: 'Tạo đề nghị nhập',
       requiresAuth: true,
       requiredPermission: 'replenishment_request:create',
-      allowedRoles: ['warehouse', 'sales'],
     },
   },
   {
@@ -905,7 +920,6 @@ export const routesConfig: AppRouteItem[] = [
       title: 'Cập nhật đề nghị nhập',
       requiresAuth: true,
       requiredPermission: 'replenishment_request:update',
-      allowedRoles: ['warehouse', 'sales'],
     },
   },
   {

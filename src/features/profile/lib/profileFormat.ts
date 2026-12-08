@@ -26,7 +26,7 @@ const ACTION_LABELS: Record<string, string> = {
   reverse: 'Đảo ngược', inspect: 'Kiểm tra', execute: 'Thực hiện', dispatch: 'Xuất chuyển', approve_exception: 'Duyệt ngoại lệ',
   select: 'Chọn', record_agreement: 'Ghi nhận thoả thuận', reconcile: 'Đối chiếu', receive: 'Tiếp nhận', mark_read: 'Đánh dấu đã đọc',
   export: 'Xuất dữ liệu', evaluate: 'Đánh giá', decide: 'Quyết định', close: 'Đóng', approve_variance: 'Duyệt chênh lệch',
-  activate: 'Kích hoạt', accept: 'Chấp nhận',
+  activate: 'Kích hoạt', accept: 'Chấp nhận', direct: 'Lập đơn không tham chiếu',
 };
 export const permissionActionLabel = (action: string) => ACTION_LABELS[action] ?? action;
 

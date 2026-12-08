@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { CalendarOutlined, CheckOutlined, CloseOutlined, ReloadOutlined } from '@ant-design/icons';
-import { Alert, Button, Dialog, Input, message } from '@shared/ui';
+import { Alert, Button, DatePicker, Dialog, Input, message } from '@shared/ui';
 import { vnToday } from '@shared/lib';
 import {
   useReschedulePurchaseOrderExpectedOnMutation,
@@ -115,14 +115,14 @@ export const RescheduleExpectedOnModal: React.FC<RescheduleExpectedOnModalProps>
           >
             Ngày dự kiến giao mới <span className="text-status-danger">*</span>
           </label>
-          <FieldError error={submitted ? dateError : undefined}>{(aria) => <Input
+          <FieldError error={submitted ? dateError : undefined}>{(aria) => <DatePicker
             {...aria} disabled={locked}
             status={aria["aria-invalid"] ? "error" : undefined}
             id="expected-on-input"
-            type="date"
             value={expectedDate}
-            min={vnToday()}
-            onChange={(e) => setExpectedDate(e.target.value)}
+            minDate={vnToday()}
+            className="w-full"
+            onValueChange={setExpectedDate}
           />}</FieldError>
           <span className="text-(length:--font-size-sm) text-text-secondary mt-1 block">
             Ngày nhà cung cấp hẹn lại thời điểm giao hàng (được gửi kèm múi giờ hệ thống).

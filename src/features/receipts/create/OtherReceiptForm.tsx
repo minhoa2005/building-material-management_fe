@@ -5,7 +5,9 @@ import { CloseOutlined, DeleteOutlined, PlusOutlined, SaveOutlined } from '@ant-
 import { Alert, Button, Card, Input, Select, Table, Tag, message, type ColumnsType } from '@shared/ui';
 import { useGetWarehouseLocationsQuery, useGetWarehouseOptionsQuery } from '@shared/api/warehouseLocationsApi';
 import { useCommandAttempt } from '@shared/hooks/useCommandAttempt';
+import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { useIsMobile, useNavigateBack } from '@shared/hooks';
+import { useUnitName } from '@shared/lib/useUnitName';
 import { CartonQtyField } from '@shared/components/CartonQtyInput';
 import { FieldError, focusFirstFieldError } from '@shared/components/FieldError';
 import { useGetProductsQuery } from '@features/products/api/productsApi';
@@ -34,9 +36,13 @@ function LotSelect({ row, onChange, disabled, error, fullWidth }: { row: FormLin
 
 // Same query args as LotSelect, so RTK Query serves the cached lot list and exposes the lot's carton size.
 function QtyCell({ row, onChange, onBlur, disabled, error, fullWidth }: { row: FormLine; onChange: (qty: string, invalidText: boolean) => void; onBlur: () => void; disabled: boolean; error?: string; fullWidth?: boolean }) {
+  const unitName = useUnitName();
+  const { code: packagingCode } = usePackagingUnit();
   const lots = useGetLotsQuery({ productId: row.productId, identificationStatus: 'VERIFIED', limit: 100 }, { skip: !row.productId });
   const perCarton = lots.currentData?.data.items.find(lot => lot.id === row.lotId)?.piecesPerCarton;
-  return <FieldError error={error} compact={!fullWidth}>{(aria) => <CartonQtyField {...aria} label="Số lượng nhập" value={row.enteredQty} perCarton={perCarton} baseUnit={row.enteredUnit || '(thiếu ĐVT)'}
+  const baseUnit = unitName(row.enteredUnit);
+  const cartonUnit = packagingCode ? unitName(packagingCode) : '';
+  return <FieldError error={error} compact={!fullWidth}>{(aria) => <CartonQtyField {...aria} label="Số lượng nhập" value={row.enteredQty} perCarton={perCarton} baseUnit={baseUnit || '(thiếu ĐVT)'} cartonUnit={cartonUnit}
     disabled={disabled} size={fullWidth ? 'middle' : 'small'} fullWidth={fullWidth} documentQuantity={{ whole: row.wholeBaseUnits }} onQuantityBlur={onBlur} onChange={onChange} />}</FieldError>;
 }
 
@@ -45,6 +51,7 @@ export function OtherReceiptForm({ receipt, onVersionConflict }: {
   onVersionConflict?: () => void;
 }) {
   const isMobile = useIsMobile();
+  const unitName = useUnitName();
   const navigate = useNavigate();
   const [warehouseId, setWarehouseId] = useState(receipt?.header.warehouseId ?? '');
   const [reason, setReason] = useState(receipt?.header.reason ?? '');
@@ -175,7 +182,7 @@ export function OtherReceiptForm({ receipt, onVersionConflict }: {
       title: 'Đơn vị nhập',
       key: 'uom',
       width: 90,
-      render: (_, row) => <>{row.enteredUnit || '—'}<FieldError error={errors?.lineErrors[row.key]?.enteredUnit} /></>,
+      render: (_, row) => <>{unitName(row.enteredUnit) || '—'}<FieldError error={errors?.lineErrors[row.key]?.enteredUnit} /></>,
     },
     {
       title: 'Số lượng',
@@ -334,7 +341,7 @@ export function OtherReceiptForm({ receipt, onVersionConflict }: {
                     <div>
                       <div className="mb-1 text-(length:--font-size-sm) font-medium text-text-secondary">Đơn vị nhập</div>
                       <div className="min-h-10 flex items-center rounded-md border border-border-divider bg-bg-app px-3 text-(length:--font-size-md) text-text-main">
-                        {row.enteredUnit || '—'}
+                        {unitName(row.enteredUnit) || '—'}
                       </div>
                       <FieldError error={errors?.lineErrors[row.key]?.enteredUnit} />
                     </div>

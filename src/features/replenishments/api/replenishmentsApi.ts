@@ -17,8 +17,6 @@ import type {
   ReplenishmentSourceInput,
   SuggestReplenishmentInput,
   ReplenishmentLotOption,
-  GetReplenishmentSourceOptionsParams,
-  ReplenishmentSourceOptionsResponse,
 } from '@shared/types/replenishments/replenishment.types';
 import type { ApiResponse } from '@shared/api/apiResponse';
 
@@ -93,6 +91,7 @@ export const replenishmentsApi = baseApi.injectEndpoints({
         url: '/replenishments/options',
         params: params || {},
       }),
+      providesTags: ['Uom'],
     }),
     searchReplenishmentProducts: builder.query<
       ApiResponse<{ items: Pick<ReplenishmentOptionProduct, 'id' | 'sku' | 'name' | 'baseUnit' | 'lengthMm' | 'widthMm' | 'imageUrls'>[] }>,
@@ -102,15 +101,7 @@ export const replenishmentsApi = baseApi.injectEndpoints({
     }),
     getReplenishmentProductOptions: builder.query<ApiResponse<ReplenishmentOptionProduct>, string>({
       query: (productId) => `/replenishments/options/products/${productId}`,
-    }),
-    getReplenishmentSourceOptions: builder.query<
-      ApiResponse<ReplenishmentSourceOptionsResponse>,
-      GetReplenishmentSourceOptionsParams
-    >({
-      query: (params) => ({
-        url: '/replenishments/options/sources',
-        params,
-      }),
+      providesTags: ['Uom'],
     }),
     getReplenishmentLotOptions: builder.infiniteQuery<
       ApiResponse<{ items: ReplenishmentLotOption[]; total: number; page: number; limit: number }>,
@@ -248,8 +239,6 @@ export const {
   useGetReplenishmentOptionsQuery,
   useSearchReplenishmentProductsQuery,
   useLazyGetReplenishmentProductOptionsQuery,
-  useGetReplenishmentSourceOptionsQuery,
-  useLazyGetReplenishmentSourceOptionsQuery,
   useGetReplenishmentLotOptionsInfiniteQuery,
   useCreateReplenishmentMutation,
   useUpdateReplenishmentMutation,

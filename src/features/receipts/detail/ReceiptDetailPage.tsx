@@ -1,11 +1,12 @@
 import { isDocumentKindVisible } from '@config/salesVisibility';
-import { useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeftOutlined,
   CheckOutlined,
   CloseOutlined,
   FileTextOutlined,
   DragOutlined,
+  PlusOutlined,
   ReloadOutlined,
   RollbackOutlined,
 } from '@ant-design/icons';
@@ -52,9 +53,16 @@ export function ReceiptDetailPage() {
 }
 
 function PurchaseReceiptDetail({ receipt, reload }: { receipt: ReceivingDocument; reload: () => void }) {
+  const navigate = useNavigate();
   const goBack = useNavigateBack('/receipts');
+  const canCreateInspection = useHasPermission('goods_receipt_inspection:create');
   const canCreateRelocation = useHasPermission('stock_relocation:create');
   const actions = useReceiptActions(receipt, reload);
+  const canRecreateFromPo =
+    receipt.workflowStatus === 'REVERSED' &&
+    canCreateInspection &&
+    Boolean(receipt.header?.purchaseOrderId) &&
+    ['OPEN', 'PARTIAL'].includes(actions.source.data?.data?.workflowStatus ?? '');
   const receivingLines = receipt.lines?.filter(line => line.details.qualityCode === 'GOOD' && line.receivingBalanceId) ?? [];
   // shortcut: one source per move, offer separate links if receipts need multiple moves from this page.
   const fromLocationId = receivingLines.find(line => line.details.receivingLocationId)?.details.receivingLocationId;
@@ -141,6 +149,17 @@ function PurchaseReceiptDetail({ receipt, reload }: { receipt: ReceivingDocument
           to={`/location-moves/create?${relocationSearch}`}
         >
           Chuyển vị trí
+        </Button>
+      )}
+
+      {canRecreateFromPo && (
+        <Button
+          type="primary"
+          leftIcon={<PlusOutlined />}
+          className="w-full md:order-2 md:w-auto"
+          onClick={() => navigate(`/inspections/create?poId=${encodeURIComponent(receipt.header.purchaseOrderId)}`)}
+        >
+          Tạo phiếu nhập kho mới từ PO
         </Button>
       )}
 

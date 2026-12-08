@@ -822,6 +822,13 @@ body,
   }
 }
 
+/* Tabular figures for aligned dates/times inside DatePicker inputs and calendar/time cells. */
+.ant-picker-input > input,
+.ant-picker-cell-inner,
+.ant-picker-time-panel-cell-inner {
+  font-variant-numeric: tabular-nums;
+}
+
 /* Touch targets & mobile viewport adaptation (<= 767px). */
 .mobile-sticky-bar {
   padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
@@ -855,6 +862,34 @@ body,
 
   .ant-drawer-content-wrapper {
     max-width: 100vw !important;
+  }
+
+  /* Keep DatePicker / RangePicker popups inside 390px mobile viewports. */
+  .ant-picker-dropdown {
+    max-width: calc(100vw - 16px);
+  }
+
+  .ant-picker-dropdown .ant-picker-panel-layout {
+    flex-direction: column;
+    max-height: calc(100dvh - 32px);
+    overflow-y: auto;
+  }
+
+  .ant-picker-dropdown .ant-picker-panels {
+    flex-direction: column;
+  }
+
+  .ant-picker-dropdown .ant-picker-presets {
+    max-width: 100%;
+    border-inline-end: none;
+    border-bottom: 1px solid var(--color-border-divider);
+  }
+
+  .ant-picker-dropdown .ant-picker-presets > ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 8px;
   }
 
   /* Avoid double 24px+24px padding inside PageContainer on 390px screens. */
