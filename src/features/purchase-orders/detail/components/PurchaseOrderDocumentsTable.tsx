@@ -41,11 +41,11 @@ const documentKinds = {
 
 export function getDocumentStatusTag(kind: ReceivingSummaryDocument['kind'], status: string) {
   const statuses: Record<string, string> = {
-    DRAFT: kind === 'CUSTODY_RECEIPT' ? 'Chờ cất giữ' : 'Bản nháp',
-    POSTED: kind === 'CUSTODY_RECEIPT' ? 'Đang tạm giữ' : 'Đã nhập kho',
+    DRAFT: kind === 'CUSTODY_RECEIPT' ? 'Chờ cất giữ' : 'Nháp',
+    POSTED: kind === 'CUSTODY_RECEIPT' ? 'Đang tạm giữ' : 'Hoàn tất',
     CLOSED: 'Đã đóng',
-    CONFIRMED: 'Đã chốt',
-    CANCELLED: 'Đã hủy', REVERSED: 'Đã hoàn tác',
+    CONFIRMED: 'Sẵn sàng',
+    CANCELLED: 'Đã hủy', REVERSED: 'Đã đảo',
   };
   return <Tag color={status === 'CANCELLED' || status === 'REVERSED' ? 'error'
     : status === 'POSTED' || status === 'CONFIRMED' ? 'success' : 'default'}>{statuses[status] ?? '—'}</Tag>;

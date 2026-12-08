@@ -274,7 +274,7 @@ export function SourceReceiptForm({ kind, id, onDone, onCancel, headerActions }:
         return result;
       });
       const receiptId = isTransfer ? response.data.id : refOf(response.data, 'goods_receipts');
-      message.success('Đã nhập kho');
+      message.success('Nhập kho thành công');
       if (onDone) { setConfirmed(false); onDone(receiptId); return; }
       navigate(receiptId ? `/receipts/${encodeURIComponent(receiptId)}?kind=${kind}` : `/receipts?kind=${kind}`, { replace: true });
     } catch (failure) {
@@ -352,7 +352,7 @@ export function SourceReceiptForm({ kind, id, onDone, onCancel, headerActions }:
         </div>}
       </Card>
       <Card title="Theo dõi tình trạng" className="lg:col-span-4">
-        <Tag color="warning">{receiptDraft ? `Bản nháp · ${receiptDraft.document?.documentNo}` : 'Chờ nhập kho'}</Tag>
+        <Tag color="warning">{receiptDraft ? `Nháp · ${receiptDraft.document?.documentNo}` : 'Chờ nhập kho'}</Tag>
         {sourceDoc && <p className="mt-2"><span className="text-text-secondary">Tham chiếu </span>{customerReturn
           ? <Link to={`/returns/${encodeURIComponent(sourceDoc._id)}`}>{sourceDoc.documentNo}</Link> : sourceDoc.documentNo}</p>}
       </Card>

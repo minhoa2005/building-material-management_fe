@@ -315,7 +315,7 @@ export function EditPurchaseOrderDraftModal({ order: initialOrder, onClose }: {
     try {
       await update(payload).unwrap();
       pending.current = null;
-      message.success('Đã lưu nháp đơn mua. Bạn có thể mở đơn khi thông tin đã đúng.');
+      message.success('Đã lưu nháp đơn mua. Bạn có thể xác nhận đơn khi thông tin đã đúng.');
       onClose();
     } catch (failure) {
       const unknown = commandResultUncertain(failure);

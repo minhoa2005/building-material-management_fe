@@ -7,6 +7,7 @@ import {
   ReloadOutlined,
   ClearOutlined,
   PlusOutlined,
+  DownOutlined,
 } from "@ant-design/icons";
 import { useHasPermission, useIsMobile, useStatusTabParam, type StatusTabDefinition } from "@shared/hooks";
 import { useDebounce } from "@shared/hooks/useDebounce";
@@ -14,6 +15,7 @@ import {
   Alert,
   Button,
   CollapsibleFilters,
+  Dropdown,
   Input,
   PageContainer,
   PageHeader,
@@ -24,6 +26,7 @@ import {
   Tabs,
   Tag,
   EmptyState,
+  type MenuProps,
 } from "@shared/ui";
 import type { ColumnsType } from "@shared/ui/Table";
 import {
@@ -34,13 +37,14 @@ import type { PurchaseOrderListItem } from "@shared/types/purchase-orders/purcha
 import { CreatePurchaseOrderModal } from "../components/CreatePurchaseOrderModal";
 import { formatCartons } from "@shared/components/CartonQtyInput";
 import { cartonLabel, useUnitName } from "@shared/lib/useUnitName";
+import { purchaseOrderStatus } from "../purchaseOrderStatus";
 
 const PURCHASE_ORDER_STATUS_TABS: readonly StatusTabDefinition[] = [
   { key: "all", label: "Tất cả" },
   { key: "open", label: "Chờ nhận", status: "OPEN" },
   { key: "partial", label: "Nhận một phần", status: "PARTIAL" },
-  { key: "completed", label: "Đã nhận đủ", status: "COMPLETED" },
-  { key: "closed", label: "Đã đóng", status: "CLOSED" },
+  // COMPLETED and CLOSED both read "Hoàn thành"; the API takes a comma-separated status list.
+  { key: "done", label: "Hoàn thành", status: "COMPLETED,CLOSED", aliases: ["completed", "closed"] },
   { key: "cancelled", label: "Đã hủy", status: "CANCELLED" },
   { key: "draft", label: "Bản nháp", status: "DRAFT" },
 ];
@@ -56,6 +60,24 @@ export const PurchaseOrdersListPage: React.FC = () => {
   const canReadRequests = useHasPermission("replenishment_request:read");
   const showCreateFromRr = canCreate && canReadSuppliers && canReadRequests;
   const showCreateDirect = canDirect && canReadSuppliers;
+  const createMenuItems = useMemo<MenuProps["items"]>(() => {
+    const items: NonNullable<MenuProps["items"]> = [];
+    if (showCreateDirect) {
+      items.push({
+        key: "direct",
+        label: "Tạo PO không tham chiếu",
+        onClick: () => navigate("/purchase-orders/create"),
+      });
+    }
+    if (showCreateFromRr) {
+      items.push({
+        key: "from-rr",
+        label: "Tạo PO từ RR",
+        onClick: () => setCreateModalOpen(true),
+      });
+    }
+    return items;
+  }, [showCreateDirect, showCreateFromRr, navigate]);
 
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [page, setPage] = useState(1);
@@ -251,15 +273,7 @@ export const PurchaseOrdersListPage: React.FC = () => {
         key: "status",
         width: 140,
         render: (st: string) => {
-          const map: Record<string, { label: string; color: string }> = {
-            DRAFT: { label: "Bản nháp", color: "orange" },
-            OPEN: { label: "Chờ nhận", color: "blue" },
-            PARTIAL: { label: "Nhận một phần", color: "cyan" },
-            COMPLETED: { label: "Đã nhận đủ", color: "green" },
-            CLOSED: { label: "Đã đóng", color: "default" },
-            CANCELLED: { label: "Đã hủy", color: "red" },
-          };
-          const info = map[st] ?? { label: st, color: "default" };
+          const info = purchaseOrderStatus(st);
           return <Tag color={info.color} className="text-(length:--font-size-sm) text-text-main!">{info.label}</Tag>;
         },
       },
@@ -347,26 +361,21 @@ export const PurchaseOrdersListPage: React.FC = () => {
           >
             Làm mới
           </Button>
-          {showCreateDirect ? (
-            <Button
-              type={showCreateFromRr ? undefined : "primary"}
-              variant={showCreateFromRr ? "outline" : undefined}
-              icon={<PlusOutlined />}
-              onClick={() => navigate("/purchase-orders/create")}
-              className="w-full min-[769px]:w-auto font-bold shadow-xs"
+          {(createMenuItems?.length ?? 0) > 0 ? (
+            <Dropdown
+              trigger={["click"]}
+              placement="bottomRight"
+              menu={{ items: createMenuItems }}
             >
-              Tạo PO không tham chiếu
-            </Button>
-          ) : null}
-          {showCreateFromRr ? (
-            <Button
-              type="primary"
-              icon={<PlusOutlined />}
-              onClick={() => setCreateModalOpen(true)}
-              className="w-full min-[769px]:w-auto font-bold shadow-xs"
-            >
-              Tạo PO từ RR
-            </Button>
+              <Button
+                type="primary"
+                icon={<PlusOutlined />}
+                rightIcon={<DownOutlined />}
+                className="w-full min-[769px]:w-auto font-bold shadow-xs"
+              >
+                Tạo đơn mới
+              </Button>
+            </Dropdown>
           ) : null}
           <div className="flex-1 min-[769px]:flex-none [&_button]:w-full min-[769px]:[&_button]:w-auto">
             <ExcelExportButton
@@ -430,18 +439,7 @@ export const PurchaseOrdersListPage: React.FC = () => {
           ) : (
             <div className="space-y-3">
               {orders.map((order) => {
-                const statusMap: Record<string, { label: string; color: string }> = {
-                  DRAFT: { label: "Bản nháp", color: "orange" },
-                  OPEN: { label: "Chờ nhận", color: "blue" },
-                  PARTIAL: { label: "Nhận một phần", color: "cyan" },
-                  COMPLETED: { label: "Đã nhận đủ", color: "green" },
-                  CLOSED: { label: "Đã đóng", color: "default" },
-                  CANCELLED: { label: "Đã hủy", color: "red" },
-                };
-                const statusInfo = statusMap[order.workflowStatus] ?? {
-                  label: order.workflowStatus,
-                  color: "default",
-                };
+                const statusInfo = purchaseOrderStatus(order.workflowStatus);
                 const preview = order.linePreview || [];
                 return (
                   <article

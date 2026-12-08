@@ -27,11 +27,8 @@ import { PurchaseOrderReceivingHistoryTab } from './components/PurchaseOrderRece
 import { RescheduleExpectedOnModal } from './components/RescheduleExpectedOnModal';
 import { ExcelDocumentExportButton } from '@shared/components/ExcelExportButton';
 import { formatDayVi } from '@shared/lib/format';
+import { purchaseOrderStatus } from '../purchaseOrderStatus';
 
-const orderLabels: Record<string, string> = {
-  DRAFT: 'Bản nháp', OPEN: 'Chờ nhận hàng', PARTIAL: 'Đã nhận một phần', COMPLETED: 'Đã nhận đủ',
-  CLOSED: 'Đã đóng', CANCELLED: 'Đã hủy',
-};
 
 export const PurchaseOrderDetailPage: React.FC = () => {
   const { id } = useParams();
@@ -173,7 +170,7 @@ export const PurchaseOrderDetailPage: React.FC = () => {
             Kho nhận: <strong>{order.warehouse?.name || order.warehouse?.code || '—'}</strong>
           </div>
           <div>
-            Trạng thái: <Tag>{orderLabels[order.workflowStatus] ?? '—'}</Tag>
+            Trạng thái: <Tag>{purchaseOrderStatus(order.workflowStatus).label}</Tag>
           </div>
           {order.sourceMode === 'DIRECT' && (
             <div>
@@ -232,7 +229,7 @@ export const PurchaseOrderDetailPage: React.FC = () => {
         <Alert
           type="info"
           showIcon
-          message="Đơn đang ở trạng thái Nháp. Cần mở đơn trước khi nhân viên kho tiếp nhận hàng."
+          message="Đơn đang ở trạng thái Nháp. Cần xác nhận đơn trước khi nhân viên kho tiếp nhận hàng."
         />
       )}
       {order.outstandingStatus === 'UNKNOWN' && (

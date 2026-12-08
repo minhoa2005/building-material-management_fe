@@ -62,7 +62,7 @@ export function PurchaseOrderDraftActions({ order }: { order: PurchaseOrderDetai
       pending.current = null;
       setUncertain(false);
       setConfirming(null);
-      message.success('Đã mở đơn mua. Nhân viên kho có thể tiếp nhận hàng.');
+      message.success('Đã xác nhận đơn mua. Nhân viên kho có thể tiếp nhận hàng.');
     } catch (failure) {
       const unknown = commandResultUncertain(failure);
       setUncertain(unknown);
@@ -90,7 +90,7 @@ export function PurchaseOrderDraftActions({ order }: { order: PurchaseOrderDetai
           Sửa nháp
         </Button>
       )}
-      <Button className="w-full md:w-auto" type="primary" leftIcon={<CheckOutlined aria-hidden />} disabled={!!editing} onClick={openConfirm}>Mở đơn</Button>
+      <Button className="w-full md:w-auto" type="primary" leftIcon={<CheckOutlined aria-hidden />} disabled={!!editing} onClick={openConfirm}>Xác nhận</Button>
     </div>}
     {canReschedule && (
       <div className="flex w-full flex-col gap-3 md:w-auto md:flex-row">
@@ -123,20 +123,20 @@ export function PurchaseOrderDraftActions({ order }: { order: PurchaseOrderDetai
         onClose={() => setRescheduling(false)}
       />
     )}
-    {canManage && confirming && <Dialog open title={`Mở đơn mua ${confirming.documentNo}`}
+    {canManage && confirming && <Dialog open title={`Xác nhận đơn mua ${confirming.documentNo}`}
       onClose={closeConfirm}
       footer={<div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
         <Button variant="outline" leftIcon={<ArrowLeftOutlined aria-hidden />} disabled={isLoading} onClick={closeConfirm}>Quay lại</Button>
         <Button type="primary" leftIcon={uncertain ? <ReloadOutlined aria-hidden /> : <CheckOutlined aria-hidden />} loading={isLoading}
-          aria-label={uncertain ? 'Thử lại' : 'Mở đơn'} onClick={() => void handleConfirm()}>
-          {uncertain ? 'Thử lại' : 'Mở đơn'}
+          aria-label={uncertain ? 'Thử lại' : 'Xác nhận'} onClick={() => void handleConfirm()}>
+          {uncertain ? 'Thử lại' : 'Xác nhận'}
         </Button>
       </div>}>
       <div className="space-y-4 py-4">
         <p>Nhà cung cấp: <strong>{confirming.supplier?.name}</strong></p>
         <p>Kho nhận: <strong>{confirming.warehouse?.name}</strong>, {confirming.lines.length} mặt hàng.</p>
-        <p>Đơn mua sẽ chuyển từ Nháp sang Chờ nhận để kho tiếp nhận hàng. Sau khi mở đơn, chỉ thu hồi đơn về nháp để sửa được khi chưa có hàng đến. Thao tác này chưa tăng tồn kho.</p>
-        {uncertain && <Alert type="warning" showIcon message="Chưa xác định kết quả mở đơn. Hãy thử lại cùng yêu cầu." />}
+        <p>Đơn mua sẽ chuyển từ Nháp sang Chờ nhận để kho tiếp nhận hàng. Sau khi xác nhận, chỉ thu hồi đơn về nháp để sửa được khi chưa có hàng đến. Thao tác này chưa tăng tồn kho.</p>
+        {uncertain && <Alert type="warning" showIcon message="Chưa xác định kết quả xác nhận đơn. Hãy thử lại cùng yêu cầu." />}
       </div>
     </Dialog>}
   </>;
