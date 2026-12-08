@@ -78,17 +78,35 @@ export const ReplenishmentCreatePage: React.FC = () => {
     );
   }
 
-  // Only the creator may edit a request that waits for approval.
-  const resubmit = Boolean(
-    detailData?.workflowStatus === 'SUBMITTED' &&
-      detailData.createdBy?.id === getCurrentUser()?.id,
+  // Only the creator may edit a draft, submitted, or approved request without active POs.
+  const isCreator = Boolean(
+    detailData && detailData.createdBy?.id === getCurrentUser()?.id,
   );
-  if (isEdit && detailData && detailData.workflowStatus !== 'DRAFT' && !resubmit) {
+  const hasActivePurchaseOrder = Boolean(
+    detailData?.purchaseReferences?.some(
+      (po) => po.workflowStatus?.toUpperCase() !== 'CANCELLED',
+    ),
+  );
+  const resubmit = Boolean(
+    isCreator &&
+      detailData &&
+      ['SUBMITTED', 'APPROVED'].includes(detailData.workflowStatus),
+  );
+  const approvedEdit = Boolean(
+    isCreator && detailData?.workflowStatus === 'APPROVED',
+  );
+  if (
+    isEdit &&
+    detailData &&
+    (!isCreator ||
+      !['DRAFT', 'SUBMITTED', 'APPROVED'].includes(detailData.workflowStatus) ||
+      (detailData.workflowStatus === 'APPROVED' && hasActivePurchaseOrder))
+  ) {
     return (
       <Result
         status="403"
         title="Không thể chỉnh sửa đề nghị này"
-        subTitle="Chỉ sửa được đề nghị Bản nháp, hoặc đề nghị Chờ duyệt do chính bạn lập."
+        subTitle="Chỉ người lập mới sửa được đề nghị Bản nháp, Chờ duyệt, hoặc Đã duyệt chưa có đơn mua."
         extra={
           <Button
             variant="outline"
@@ -108,6 +126,7 @@ export const ReplenishmentCreatePage: React.FC = () => {
           id: detailData.id,
           version: detailData.version,
           resubmit,
+          approvedEdit,
           warehouseId: detailData.warehouse?.id || '',
           neededOn: detailData.neededOn || '',
           triggerReason: detailData.triggerReason || '',
@@ -117,7 +136,6 @@ export const ReplenishmentCreatePage: React.FC = () => {
             productId: l.product.id,
             enteredUnit: l.enteredUnit || l.enteredUom?.code || '',
             lotId: l.lotId,
-            source: l.sourceInput,
             enteredQty: parseExactDecimal(l.enteredQty)?.toFixed() ?? l.enteredQty,
             ...(l.conversionSnapshot && {
               savedConversion: {
@@ -163,9 +181,10 @@ export const ReplenishmentCreatePage: React.FC = () => {
         </Button>
       </div>
       <ReplenishmentDraftEditor
-        key={initialData ? initialData.id : 'create'}
+        key={initialData ? `${initialData.id}:${initialData.version}` : 'create'}
         initialData={initialData}
         onVersionConflict={isEdit ? () => { void refetch(); } : undefined}
+        onReturnToDetail={(targetId) => navigate(`/replenishments/${targetId}`)}
         onCancel={goBack}
         onSaved={({ id: savedId }) => {
           navigate(`/replenishments/${savedId}`);

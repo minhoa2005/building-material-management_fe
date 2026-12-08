@@ -55,6 +55,8 @@ export interface ReceivingDocumentLine {
   qtyBase: string;
   lotId: string;
   packagingSnapshot?: PackagingSnapshot;
+  fallbackPiecesPerCarton?: string | null;
+  fallbackPackageUnit?: string | null;
   details: IntakeLine & {
     qualityCode: IntakeLine['qualityCode'];
     ownershipDecision?: 'ACCEPT' | 'CUSTODY' | 'REJECT';
@@ -67,9 +69,8 @@ export interface ReceivingDocumentCapabilities {
   createSupplierReturn?: boolean;
   writeWarehouse?: boolean;
   edit?: boolean;
-  confirm?: boolean;
-  correct?: boolean;
-  reopen?: boolean;
+  update?: boolean;
+  receive?: boolean;
   post?: boolean;
   cancel?: boolean;
   reversePreflight?: boolean;
@@ -81,12 +82,14 @@ export interface ReceivingDocument {
   _id: string;
   documentNo: string;
   workflowStatus: string;
+  displayStatus?: string;
+  receiptCode?: string | null;
+  receiptId?: string | null;
   version: number;
   createdAt?: string;
   updatedAt?: string;
   reversed?: boolean;
   sourceInspection?: { id: string; documentNo: string };
-  replacedBy?: { _id: string; documentNo: string; workflowStatus: string } | null;
   capabilities?: ReceivingDocumentCapabilities;
   header: {
     arrivedAt?: string;
@@ -180,7 +183,7 @@ export type NativeReceivingDocument = ReceivingDocument & {
     header?: { arrivedAt?: string; deliveredBy?: string; deliveryReference?: string; purchaseOrderId?: string };
     items?: Array<{ _id: string; purchaseOrderItemId: string }>;
   };
-  receipts?: Array<{ _id: string }>;
+  receipts?: Array<{ _id: string; documentNo?: string; workflowStatus?: string }>;
   custodyReceipts?: Array<{ _id: string }>;
   items?: Array<Omit<ReceivingDocumentLine, 'details'> & {
     purchaseOrderItemId?: string;

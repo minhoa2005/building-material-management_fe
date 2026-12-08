@@ -26,7 +26,7 @@ import {
   Tag,
 } from "@shared/ui";
 import type { ColumnsType } from "@shared/ui/Table";
-import { useCurrentRole, useIsMobile, useStatusTabParam, type StatusTabDefinition } from "@shared/hooks";
+import { useCurrentRole, useHasPermission, useIsMobile, useStatusTabParam, type StatusTabDefinition } from "@shared/hooks";
 import { useDebounce } from "@shared/hooks/useDebounce";
 import {
   workflowStatusMeta,
@@ -53,6 +53,7 @@ export const ReplenishmentsListPage: React.FC = () => {
   const isMobile = useIsMobile();
   const navigate = useNavigate();
   const role = useCurrentRole();
+  const canCreate = useHasPermission("replenishment_request:create");
   const unitName = useUnitName();
 
   // Default tab based on role
@@ -339,7 +340,7 @@ export const ReplenishmentsListPage: React.FC = () => {
           >
             Làm mới
           </Button>
-          {(role === 'warehouse' || role === 'sales') && (
+          {canCreate && (
             <Button
               type="primary"
               icon={<PlusOutlined />}

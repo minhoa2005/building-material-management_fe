@@ -11,7 +11,6 @@ import {
   Input,
   Select,
   Table,
-  Tag,
   Tooltip,
   message,
 } from "@shared/ui";
@@ -33,7 +32,6 @@ import {
   defaultInspectionUnit,
   describeQuantities,
   formatPoLineQty,
-  packagingLabels,
   piecesPerCartonLabel,
   formatQty,
   inspectionRowKey,
@@ -41,7 +39,7 @@ import {
   inspectionUnitOptions,
   lineQuantities,
   lineUnit,
-  looseUnitError,
+  looseCartonWarning,
   splitInspectionUnit,
   sumQuantities,
   unitFactor,
@@ -63,39 +61,6 @@ export interface InspectionLinesGridProps {
   quantityErrors?: Record<string, string>;
 }
 
-const QUALITY_LABELS: Record<InspectionLineItem["qualityCode"], string> = {
-  GOOD: "Đạt chuẩn",
-  DAMAGED: "Hư hỏng - Lỗi",
-  PENDING: "Cần xử lý",
-  BLOCKED: "Cách ly",
-};
-
-const QUALITY_OPTIONS = [
-  { value: "GOOD", label: QUALITY_LABELS.GOOD },
-  { value: "PENDING", label: QUALITY_LABELS.PENDING },
-];
-
-// Decision 3: carton labels follow the carton unit's catalogue name ("Hộp nguyên", "Hộp mở/rách").
-const packagingLabelsFor = (cartonName: string): Record<InspectionLineItem["packagingCondition"], string> => ({
-  ...packagingLabels(cartonName),
-  TORN: "Rách vỡ bao bì",
-  UNKNOWN: "Chưa rõ",
-});
-const packagingOptionsFor = (labels: ReturnType<typeof packagingLabelsFor>) =>
-  (["SEALED", "OPENED", "LOOSE"] as const).map((value) => ({ value, label: labels[value] }));
-
-const DECISION_LABELS: Record<InspectionLineItem["ownershipDecision"], string> = {
-  ACCEPT: "Nhận hàng",
-  CUSTODY: "Tạm giữ",
-  REJECT: "Từ chối",
-};
-
-const CUSTODY_OPTION = { value: "CUSTODY", label: DECISION_LABELS.CUSTODY };
-const DECISION_OPTIONS = [
-  { value: "ACCEPT", label: DECISION_LABELS.ACCEPT },
-  CUSTODY_OPTION,
-];
-
 export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
   lines,
   context,
@@ -110,25 +75,12 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
   const unitName = useUnitName();
   // shortcut: one carton unit per catalogue (plan decision 6); name labels per line once a second carton unit exists.
   const packagingName = unitName(cartonUnitOf(context, "")) || "Bao bì";
-  const PACKAGING_LABELS = packagingLabelsFor(packagingName);
-  const PACKAGING_OPTIONS = packagingOptionsFor(PACKAGING_LABELS);
   const isCompactViewport = useIsMobile(1023);
   const [lotDialogKey, setLotDialogKey] = useState<string | null>(null);
   const latestLines = useRef(lines);
   useEffect(() => { latestLines.current = lines; }, [lines]);
   const latestContext = useRef(context);
   useEffect(() => { latestContext.current = context; }, [context]);
-  const receivingLocations = (context?.locations ?? [])
-    .filter((location): location is NonNullable<typeof location> =>
-      Boolean(location && location.kind === "RECEIVING"),
-    )
-    .map((location) => ({
-      value: location._id,
-      label: location.name
-        ? `${location.name}, ${location.code}`
-        : location.code,
-    }));
-  const defaultReceivingLocationId = receivingLocations[0]?.value || "";
   // Each line is counted in one unit (carton or base); loose pieces live on their own line.
   const baseUnitOf = (poLineId: string) =>
     lineQuantities(context, { poLineId, lotId: "", enteredQty: "0" }).baseUnit;
@@ -166,31 +118,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
     const current = updated[index];
     if (!current) return;
 
-    const next = { ...current, ...patch };
-
-    // Smart logic: if quality changed
-    if (patch.qualityCode) {
-      if (patch.qualityCode === "GOOD") {
-        next.ownershipDecision = "ACCEPT";
-        if (!next.destinationLocationId) {
-          next.destinationLocationId = defaultReceivingLocationId;
-        }
-      } else {
-        next.ownershipDecision = "CUSTODY";
-        next.destinationLocationId = undefined;
-      }
-    }
-
-    // Smart logic: if decision changed
-    if (patch.ownershipDecision) {
-      if (patch.ownershipDecision === "ACCEPT" && !next.destinationLocationId) {
-        next.destinationLocationId = defaultReceivingLocationId;
-      } else if (patch.ownershipDecision === "CUSTODY") {
-        next.destinationLocationId = undefined;
-      }
-    }
-
-    updated[index] = next;
+    updated[index] = { ...current, ...patch };
     onChange(updated);
   };
 
@@ -248,10 +176,6 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
       lotId: "",
       enteredQty: "",
       enteredUnit: defaultInspectionUnit(context, firstPoLine._id),
-      qualityCode: "GOOD",
-      ownershipDecision: "ACCEPT",
-      packagingCondition: "SEALED",
-      destinationLocationId: defaultReceivingLocationId,
     };
 
     onChange([...lines, newLine]);
@@ -404,6 +328,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
         const hasLot = Boolean(line.lotId);
         const quantityError = readOnly ? undefined : quantityErrors?.[inspectionRowKey(line, idx)];
         const q = lineQuantities(context, line);
+        const looseWarning = !readOnly && !quantityError ? looseCartonWarning(context, line, unitName) : undefined;
         return (
           <div className="space-y-1 text-right">
             {readOnly ? (
@@ -434,6 +359,14 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
                 {describeQuantities(sumQuantities(context, [line]), unitName)}
               </div>
             )}
+            {looseWarning && (
+              <div
+                role="status"
+                className="mt-1 rounded-sm border border-status-warning-border bg-status-warning-light px-2 py-1 text-left text-(length:--font-size-sm) text-text-main leading-snug"
+              >
+                {looseWarning}
+              </div>
+            )}
           </div>
         );
       },
@@ -446,7 +379,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
         const unit = lineUnit(context, line);
         if (readOnly)
           return <span className="text-(length:--font-size-sm) text-text-main">{unitName(unit) || "—"}</span>;
-        const unitError = looseUnitError(context, line) ?? errors[inspectionRowKey(line, idx)]?.enteredUnit;
+        const unitError = errors[inspectionRowKey(line, idx)]?.enteredUnit;
         const hasLot = Boolean(line.lotId);
         return (
           <FieldError error={unitError} compact>{(aria) => <Select
@@ -460,6 +393,33 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
               className="w-full text-(length:--font-size-md)"
               options={inspectionUnitOptions(context, line, unitName)}
             />}</FieldError>
+        );
+      },
+    },
+    {
+      title: "Đã nhận",
+      key: "receivedQty",
+      width: 140,
+      align: "right",
+      render: (_, line, idx) => {
+        const firstIdx = lines.findIndex((l) => l.poLineId === line.poLineId);
+        if (firstIdx !== idx) {
+          return (
+            <span className="text-(length:--font-size-sm) text-text-secondary">
+              —
+            </span>
+          );
+        }
+        const poQty = context?.quantities?.find(
+          (row) => row?.lineId === line.poLineId,
+        );
+        if (poQty?.receivedQtyBase == null) {
+          return <span className="text-(length:--font-size-sm) text-text-secondary">—</span>;
+        }
+        return (
+          <span className="tabular-nums text-(length:--font-size-md) text-text-main">
+            {formatPoLineQty(context, line.poLineId, poQty.receivedQtyBase, unitName)}
+          </span>
         );
       },
     },
@@ -489,15 +449,13 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
               const poQty = context?.quantities?.find(
                 (row) => row?.lineId === line.poLineId,
               );
-              // Same limit the server applies on confirm: ordered − received − short-closed − other inspections' draft receipts.
+              // Same limit the server applies on receive: ordered − received − short-closed − other drafts' receipts.
               const remaining = parseExactDecimal(poQty?.acceptanceHeadroomQtyBase);
               const received = exactOrZero(poQty?.receivedQtyBase);
               const draft = exactOrZero(poQty?.openDraftCommitmentQtyBase);
               const cancelled = exactOrZero(poQty?.cancelledQtyBase);
               const matchingLines = lines.filter(
-                (l) =>
-                  l.poLineId === line.poLineId &&
-                  l.ownershipDecision === "ACCEPT",
+                (l) => l.poLineId === line.poLineId,
               );
               const current = matchingLines.every(
                 (l) => lineQuantities(context, l).base !== undefined,
@@ -535,161 +493,9 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
         ]
       : []),
     {
-      title: "Chất lượng",
-      key: "qualityCode",
-      width: 140,
-      render: (_, line, idx) => {
-        if (readOnly) {
-          const qualityLabel = QUALITY_LABELS[line.qualityCode] ?? line.qualityCode;
-          const color =
-            line.qualityCode === "GOOD"
-              ? "success"
-              : line.qualityCode === "DAMAGED"
-                ? "error"
-                : line.qualityCode === "BLOCKED"
-                  ? "purple"
-                  : "warning";
-          return <Tag color={color} className="text-(length:--font-size-sm) text-text-main!">{qualityLabel}</Tag>;
-        }
-        return (
-          <Select
-            aria-label="Chất lượng"
-            disabled={!line.lotId}
-            size="small"
-            value={line.qualityCode}
-            labelRender={({ label }) => label ?? QUALITY_LABELS[line.qualityCode]}
-            onChange={(val) =>
-              handleUpdateLine(idx, {
-                qualityCode: val as InspectionLineItem["qualityCode"],
-              })
-            }
-            className="w-full text-(length:--font-size-md)"
-            options={QUALITY_OPTIONS}
-          />
-        );
-      },
-    },
-    {
-      title: "Bao bì",
-      key: "packagingCondition",
-      width: 140,
-      render: (_, line, idx) =>
-        readOnly ? (
-          <span className="text-text-main text-(length:--font-size-md)">
-            {PACKAGING_LABELS[line.packagingCondition] ?? line.packagingCondition}
-          </span>
-        ) : (
-          <Select
-            aria-label="Tình trạng bao bì"
-            disabled={!line.lotId}
-            size="small"
-            value={line.packagingCondition}
-            labelRender={({ label }) => label ?? PACKAGING_LABELS[line.packagingCondition]}
-            onChange={(val) =>
-              handleUpdateLine(idx, {
-                packagingCondition:
-                  val as InspectionLineItem["packagingCondition"],
-              })
-            }
-            className="w-full text-(length:--font-size-md)"
-            options={PACKAGING_OPTIONS}
-          />
-        ),
-    },
-    {
-      title: "Quyết định",
-      key: "ownershipDecision",
-      width: 150,
-      render: (_, line, idx) => {
-        const isAccept = line.ownershipDecision === "ACCEPT";
-        const decisionLabel = DECISION_LABELS[line.ownershipDecision] ?? line.ownershipDecision;
-        const hasInvalidDecision =
-          line.ownershipDecision === "REJECT" ||
-          (line.qualityCode !== "GOOD" && line.ownershipDecision !== "CUSTODY");
-        const decisionError = hasInvalidDecision
-          ? errors[inspectionRowKey(line, idx)]?.ownershipDecision
-          : undefined;
-        const decisionColor = isAccept
-          ? "success"
-          : line.ownershipDecision === "CUSTODY"
-            ? "warning"
-            : "error";
-        return readOnly ? (
-          <Tag color={decisionColor} className="text-(length:--font-size-sm) text-text-main!">{decisionLabel}</Tag>
-        ) : (
-          <FieldError error={decisionError} compact>{(aria) => <Select
-              {...aria}
-              aria-label="Quyết định xử lý"
-              disabled={!line.lotId}
-              size="small"
-              value={line.ownershipDecision}
-              labelRender={({ label }) => label ?? decisionLabel}
-              onChange={(val) =>
-                handleUpdateLine(idx, {
-                  ownershipDecision: val as InspectionLineItem["ownershipDecision"],
-                })
-              }
-              status={decisionError ? "error" : undefined}
-              className="w-full text-(length:--font-size-md) font-semibold"
-              options={line.qualityCode === "GOOD" ? DECISION_OPTIONS : [CUSTODY_OPTION]}
-            />}</FieldError>
-        );
-      },
-    },
-    {
-      title: "Bãi tiếp nhận",
-      key: "destinationLocationId",
-      width: 170,
-      render: (_, line, idx) => {
-        const isAccept = line.ownershipDecision === "ACCEPT";
-        const isCustody = line.ownershipDecision === "CUSTODY";
-        const lineErr = errors[inspectionRowKey(line, idx)];
-
-        return !isAccept ? (
-          <div className={readOnly ? undefined : "flex h-8 items-center"}>
-            {isCustody ? (
-              <Tag color="warning" className="text-(length:--font-size-sm) text-text-main!">
-                Kho tạm giữ
-              </Tag>
-            ) : (
-              <span className="text-text-secondary text-(length:--font-size-sm)">
-                —
-              </span>
-            )}
-          </div>
-        ) : readOnly ? (
-          <div className="text-text-main font-medium text-(length:--font-size-sm)">
-            {context?.locations?.find((l) =>
-              Boolean(l && l._id === line.destinationLocationId),
-            )?.code ||
-              line.destinationLocationId ||
-              "—"}
-          </div>
-        ) : (
-          <FieldError error={lineErr?.destinationLocationId} compact>{(aria) => <Select
-              {...aria}
-              aria-label="Vị trí tiếp nhận"
-              disabled={!line.lotId}
-              size="small"
-              value={line.destinationLocationId || undefined}
-              placeholder="-- Chọn bãi tiếp nhận --"
-              onChange={(val) =>
-                handleUpdateLine(idx, {
-                  destinationLocationId: (val as string) || undefined,
-                })
-              }
-              status={lineErr?.destinationLocationId ? "error" : undefined}
-              className="w-full text-(length:--font-size-md)"
-              options={receivingLocations}
-              allowClear
-            />}</FieldError>
-        );
-      },
-    },
-    {
       title: "Ghi chú",
       key: "handlingNote",
-      width: 140,
+      width: 160,
       render: (_, line, idx) => {
         if (readOnly) {
           return (
@@ -702,11 +508,11 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
           <FieldError error={errors[inspectionRowKey(line, idx)]?.handlingNote} compact>{(aria) => <Input
             {...aria}
             status={aria["aria-invalid"] ? "error" : undefined}
-            aria-label="Ghi chú dòng kiểm"
+            aria-label="Ghi chú dòng nhập kho"
             size="small"
             maxLength={2000}
             value={line.handlingNote ?? ""}
-            placeholder="Ghi chú..."
+            placeholder="Ghi chú hàng hỏng/thiếu..."
             onChange={(e) =>
               handleUpdateLine(idx, { handlingNote: e.target.value })
             }
@@ -730,11 +536,8 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
       width: 90,
       align: "center",
       fixed: "right",
-      render: (_, line, idx) => {
-        const splitLabel =
-          line.ownershipDecision === "REJECT"
-            ? "Chọn lại quyết định trước khi tách dòng"
-            : "Tách dòng hàng";
+      render: (_, _line, idx) => {
+        const splitLabel = "Tách dòng hàng";
         return (
           <div className="flex items-center justify-center gap-1">
             <Tooltip title={splitLabel}>
@@ -743,7 +546,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
                 variant="outline"
                 title={splitLabel}
                 icon={<ScissorOutlined />}
-                disabled={line.ownershipDecision === "REJECT" || lines.length >= MAX_INSPECTION_LINES}
+                disabled={lines.length >= MAX_INSPECTION_LINES}
                 onClick={() => handleSplitLine(idx)}
                 className="text-text-secondary hover:text-brand"
               />
@@ -768,7 +571,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
     <div className="visible-table-scroll w-full min-w-0 space-y-3">
       {!readOnly && lines.some((line) => !line.lotId) && (
         <p className="m-0 text-(length:--font-size-sm) text-text-secondary">
-          Chọn số lô ở từng dòng để nhập số lượng và thông tin kiểm hàng.
+          Chọn số lô ở từng dòng để nhập số lượng.
         </p>
       )}
       {isCompactViewport ? (
@@ -778,7 +581,6 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
           readOnly={readOnly}
           compareWithPo={compareWithPo}
           maxLines={MAX_INSPECTION_LINES}
-          receivingLocations={receivingLocations}
           errors={errors}
           quantityErrors={quantityErrors}
           onUpdateLine={handleUpdateLine}
@@ -845,6 +647,7 @@ export const InspectionLinesGrid: React.FC<InspectionLinesGridProps> = ({
           batches={lotDialogBatches}
           canCreate={canCreateLot}
           cartonName={packagingName}
+          baseUnitName={unitName(baseUnitOf(lotDialogPoLine._id))}
           piecesLabel={piecesPerCartonLabel(unitName(baseUnitOf(lotDialogPoLine._id)), packagingName)}
           onSelect={(lotId) => {
             const index = lines.findIndex((line, position) => inspectionRowKey(line, position) === lotDialogKey);

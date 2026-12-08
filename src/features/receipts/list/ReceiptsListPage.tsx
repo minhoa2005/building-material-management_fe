@@ -8,6 +8,7 @@ import { useIsMobile, useSessionPermissions, useStatusTabParam, type StatusTabDe
 import { useDebounce } from '@shared/hooks/useDebounce';
 import { useGetWarehouseOptionsQuery } from '@shared/api/warehouseLocationsApi';
 import { formatDate } from '@shared/lib';
+import { useUnitName } from '@shared/lib/useUnitName';
 import { getReceiptStatusTag } from '../detail/utils';
 import { GOODS_RECEIPT_KINDS, receiptCreatePermission, useGetReceiptsListQuery } from '../api/receiptsApi';
 import type { GenericReceiptDocument } from '@shared/types/receipts/receipt.types';
@@ -34,6 +35,7 @@ function monthRange(month: string) {
 
 export function ReceiptsListPage() {
   const isMobile = useIsMobile();
+  const unitName = useUnitName();
   const [params] = useSearchParams();
   const permissions = useSessionPermissions();
   const [page, setPage] = useState(1);
@@ -99,7 +101,7 @@ export function ReceiptsListPage() {
           </Button>
         ) : canCreatePurchase ? (
           <Button type="primary" className="w-full min-[769px]:w-auto" leftIcon={<PlusOutlined aria-hidden />} to="/inspections/create">
-            Kiểm hàng mua
+            Tạo phiếu nhập mua
           </Button>
         ) : null}
         <div className="flex-1 min-[769px]:flex-none [&_button]:w-full min-[769px]:[&_button]:w-auto">
@@ -167,7 +169,7 @@ export function ReceiptsListPage() {
                         <dd className="m-0 tabular-nums font-semibold text-text-main">
                           {row.totalsByBaseUnit?.length
                             ? row.totalsByBaseUnit.map(({ quantity, unit }, index) => (
-                                <div key={unit ?? index}>{quantity} {unit ?? 'Không rõ đơn vị'}</div>
+                                <div key={unit ?? index}>{quantity} {unit ? unitName(unit) : 'Không rõ đơn vị'}</div>
                               ))
                             : '—'}
                         </dd>
@@ -202,7 +204,7 @@ export function ReceiptsListPage() {
             { title: 'Nhà cung cấp', render: (_, row) => row.header.supplierName ?? '—' },
             { title: 'Số dòng', dataIndex: 'lineCount', align: 'right', className: 'tabular-nums' },
             { title: 'Tổng số lượng', align: 'right', className: 'tabular-nums', render: (_, row) => row.totalsByBaseUnit?.length
-              ? row.totalsByBaseUnit.map(({ quantity, unit }, index) => <div key={unit ?? index}>{quantity} {unit ?? 'Không rõ đơn vị'}</div>)
+              ? row.totalsByBaseUnit.map(({ quantity, unit }, index) => <div key={unit ?? index}>{quantity} {unit ? unitName(unit) : 'Không rõ đơn vị'}</div>)
               : '—' },
             { title: 'Trạng thái', render: (_, row) => {
               const status = getReceiptStatusTag(row.workflowStatus);

@@ -14,6 +14,11 @@ export function receivingDocumentDto(document: NativeReceivingDocument): Receivi
   const contactMatch = deliveredBy?.match(/^(?:(.+?) - )?(\+?[\d(). -]+)$/);
   const phone = contactMatch?.[2];
   const delivererContact = phone && /^\+?\d{7,15}$/.test(phone.replace(/[(). -]/g, '')) ? phone : undefined;
+  const primaryReceipt =
+    document.receipts?.find((receipt) => receipt?.workflowStatus === 'POSTED') ??
+    document.receipts?.filter(Boolean)[0];
+  const resolvedReceiptId = document.receiptId ?? document.goodsReceiptId ?? primaryReceipt?._id ?? null;
+  const resolvedReceiptCode = document.receiptCode ?? primaryReceipt?.documentNo ?? null;
   return {
     ...document,
     header: {
@@ -24,7 +29,9 @@ export function receivingDocumentDto(document: NativeReceivingDocument): Receivi
       delivererContact: document.header?.delivererContact ?? delivererContact,
       deliveryReference: document.header?.deliveryReference ?? arrival?.deliveryReference,
     },
-    goodsReceiptId: document.goodsReceiptId ?? document.receipts?.filter(Boolean)[0]?._id,
+    receiptId: resolvedReceiptId,
+    receiptCode: resolvedReceiptCode,
+    goodsReceiptId: resolvedReceiptId,
     custodyReceiptIds: document.custodyReceiptIds ?? document.custodyReceipts?.filter(Boolean).map(receipt => receipt._id),
     lines: document.lines ?? document.items?.filter(Boolean).map(item => ({
       ...item,

@@ -1,4 +1,5 @@
 import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
+import { useUnitName } from '@shared/lib/useUnitName';
 import { useStackingFields } from '../components/StackingFields';
 import React, { useState } from 'react';
 import { Alert, Button, Input } from '@shared/ui';
@@ -24,6 +25,8 @@ export interface LotFormFieldsProps {
   saving: boolean;
   onSavingChange: (saving: boolean) => void;
   onCreated: (lot: LotListItem) => Promise<unknown> | void;
+  baseUnitLabel?: string;
+  cartonUnitLabel?: string;
 }
 
 const CARTON_FIELDS = [
@@ -36,8 +39,24 @@ const CARTON_FIELDS = [
  * Registers a lot for one product without leaving the current document.
  * Always VERIFIED: receiving only offers verified lots, and the carton spec is read from the delivered packaging.
  */
-export const LotFormFields: React.FC<LotFormFieldsProps> = ({ productId, manufacturerLot, defaults, saving, onSavingChange, onCreated }) => {
-  const {name: packagingName} = usePackagingUnit();
+export const LotFormFields: React.FC<LotFormFieldsProps> = ({
+  productId,
+  manufacturerLot,
+  defaults,
+  saving,
+  onSavingChange,
+  onCreated,
+  baseUnitLabel,
+  cartonUnitLabel,
+}) => {
+  const unitName = useUnitName();
+  const { code: packagingCode } = usePackagingUnit();
+  const effectiveCartonName =
+    cartonUnitLabel?.trim() || (packagingCode ? unitName(packagingCode) : '');
+  const cartonLower = effectiveCartonName
+    ? effectiveCartonName.toLocaleLowerCase('vi-VN')
+    : 'bao bì';
+  const effectiveBaseLabel = baseUnitLabel?.trim() || 'Đơn vị gốc';
 
   const stacking = useStackingFields(defaults?.stacking);
   const [values, setValues] = useState(() => ({
@@ -55,7 +74,7 @@ export const LotFormFields: React.FC<LotFormFieldsProps> = ({ productId, manufac
   function validate() {
     const errors: Partial<Record<Field, string>> = {};
     const textFields = [
-      ['tone', 20, 'Nhập mã tone in trên vỏ hộp.'],
+      ['tone', 20, `Nhập mã tone in trên ${effectiveCartonName ? `vỏ ${cartonLower}` : 'bao bì'}.`],
       ['calibre', 20, 'Nhập mã cỡ gạch thực tế.'],
     ] as const;
     for (const [key, max, required] of textFields) {
@@ -124,9 +143,11 @@ export const LotFormFields: React.FC<LotFormFieldsProps> = ({ productId, manufac
       </div>
 
       <div className="space-y-2">
-        <div className="text-sm font-semibold text-text-main">Quy cách {packagingName.toLocaleLowerCase('vi')}</div>
+        <div className="text-sm font-semibold text-text-main">
+          Quy cách {effectiveCartonName ? cartonLower : 'đóng gói'}
+        </div>
         <div className="grid gap-4 sm:grid-cols-4">
-          {input('piecesPerCarton', `Viên / ${packagingName.toLocaleLowerCase('vi')} *`, { inputMode: 'numeric', placeholder: '4' })}
+          {input('piecesPerCarton', `${effectiveBaseLabel} / ${effectiveCartonName ? cartonLower : 'đóng gói'} *`, { inputMode: 'numeric', placeholder: '4' })}
           {CARTON_FIELDS.map(([name, label]) => input(name, `${label} *`, { inputMode: 'decimal', placeholder: '0,62' }))}
         </div>
         <p className="text-xs text-text-secondary">

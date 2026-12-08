@@ -1,12 +1,13 @@
 import { commandConflict } from "@shared/lib/commandReceipt";
-import { cartonLabel, useUnitName } from '@shared/lib/useUnitName';
+import { cartonLabel, useUomCatalog } from '@shared/lib/useUnitName';
 import { formatViQty, isSavedCarton } from '@shared/lib/unitQuantity';
 import { ExactDecimal, exactOrZero, parseExactDecimal } from '@shared/lib/exactDecimal';
 import { useMemo, useRef, useState } from 'react';
+import { useDispatch } from 'react-redux';
 import { CheckOutlined, CloseOutlined, DeleteOutlined, ReloadOutlined } from '@ant-design/icons';
 import { Alert, Button, DatePicker, Dialog, Input, Select, Tag, message } from '@shared/ui';
 import { FieldError, focusFirstFieldError } from '@shared/components/FieldError';
-import { formatCurrency, vnToday, VND_ONLY } from '@shared/lib';
+import { baseApi, formatCurrency, vnToday, VND_ONLY } from '@shared/lib';
 import { useGetSupplierNamesQuery } from '@features/suppliers';
 import { useGetReplenishmentByIdQuery, useGetReplenishmentOptionsQuery } from '@features/replenishments';
 import {
@@ -19,6 +20,7 @@ import {
   formatLineAmount,
   formatPricingQuantity,
   formatUomLabel,
+  isReplenishmentStalePurchaseError,
   MAX_LINE_NOTE_LENGTH,
   maxEnteredQty,
   maxEnteredQtyInGroup,
@@ -64,6 +66,7 @@ export function EditPurchaseOrderDraftModal({ order: initialOrder, onClose }: {
   order: PurchaseOrderDetail;
   onClose: () => void;
 }) {
+  const dispatch = useDispatch();
   const [refreshOrder, latest] = purchaseOrdersApi.useLazyGetPurchaseOrderQuery();
   const order = latest.currentData?.data ?? initialOrder;
   const formRef = useRef<HTMLDivElement>(null);
@@ -117,7 +120,7 @@ export function EditPurchaseOrderDraftModal({ order: initialOrder, onClose }: {
     options.unshift({ value: order.supplier.id, label: order.supplier.name });
   }
 
-  const nameOf = useUnitName();
+  const { unitName: nameOf, lookupName } = useUomCatalog();
   const unitsFor = (line: DraftLineState) => unitOptions.data?.data?.products?.find((p) => p.id === line.productId)?.units ?? [];
   const priceUnitsFor = (line: DraftLineState) => unitOptions.data?.data?.products?.find((p) => p.id === line.productId)?.priceUnits ?? [];
   const priceUnitFor = (line: DraftLineState) => priceUnitsFor(line).find((unit) => unit.code === line.priceUnit);
@@ -126,7 +129,7 @@ export function EditPurchaseOrderDraftModal({ order: initialOrder, onClose }: {
   const unitNameFor = (line: DraftLineState) => {
     const code = unitCodeFor(line);
     const matched = unitsFor(line).find((unit) => unit.code === code);
-    if (matched) return formatUomLabel(matched, code);
+    if (matched) return formatUomLabel(matched, code, lookupName);
     return nameOf(code);
   };
 
@@ -185,7 +188,10 @@ export function EditPurchaseOrderDraftModal({ order: initialOrder, onClose }: {
   }, [draftLines]);
 
   const quantityFor = (line: DraftLineState, context = limitContextFor(line)) => context
-    ? normalizePurchaseQuantity(line.enteredQty, context)
+    ? normalizePurchaseQuantity(line.enteredQty, {
+        ...context,
+        cartonUnit: context.isCarton ? unitNameFor(line) : undefined,
+      })
     : { enteredQty: parsePurchaseDecimal(line.enteredQty)?.toFixed() ?? '', qtyBase: '0', error: 'Chọn đơn vị đặt có quy đổi.' };
 
   const pricingFor = (line: DraftLineState) => {
@@ -315,6 +321,11 @@ export function EditPurchaseOrderDraftModal({ order: initialOrder, onClose }: {
       const unknown = commandResultUncertain(failure);
       setUncertain(unknown);
       if (!unknown) pending.current = null;
+      if (isReplenishmentStalePurchaseError(failure)) {
+        dispatch(baseApi.util.invalidateTags(['Replenishments']));
+        onClose();
+        return;
+      }
       if (commandConflict(failure)) {
         void refreshOrder(order.id);
         if (order.replenishmentRequestId) void refreshRr();
@@ -426,13 +437,13 @@ export function EditPurchaseOrderDraftModal({ order: initialOrder, onClose }: {
             const unitCode = unitCodeFor(line);
             const unitName = unitNameFor(line);
             const hintId = `po-edit-quantity-${line.localKey}`;
-            const unitChoices = unitsFor(line).map((unit) => ({ value: unit.code, label: formatUomLabel(unit) }));
+            const unitChoices = unitsFor(line).map((unit) => ({ value: unit.code, label: formatUomLabel(unit, '', lookupName) }));
             if (!unitChoices.some((option) => option.value === unitCode)) {
               unitChoices.unshift({ value: unitCode, label: nameOf(unitCode) || 'Đơn vị trên phiếu đề nghị' });
             }
             const limit = limitFor(line);
             const priceUnit = priceUnitFor(line);
-            const priceUnitLabel = formatUomLabel(priceUnit, line.priceUnit);
+            const priceUnitLabel = formatUomLabel(priceUnit, nameOf(line.priceUnit), lookupName);
             const { qtyError, noteError, priceError, priceUnitError, orderUnitError, sourceError } = getLineValidation(line);
             const qtyAria =
               pos > 1 ? `Số lượng đặt mua ${line.productLabel} (dòng ${pos})` : `Số lượng đặt mua ${line.productLabel}`;
@@ -494,7 +505,7 @@ export function EditPurchaseOrderDraftModal({ order: initialOrder, onClose }: {
                     <PriceUnitInput
                       price={line.unitPurchasePrice}
                       priceUnitCode={line.priceUnit || undefined}
-                      unitOptions={priceUnitsFor(line).map((unit) => ({ code: unit.code, label: formatUomLabel(unit) }))}
+                      unitOptions={priceUnitsFor(line).map((unit) => ({ code: unit.code, label: formatUomLabel(unit, '', lookupName) }))}
                       priceAriaLabel={`Đơn giá mua ${line.productLabel}${pos > 1 ? ` (dòng ${pos})` : ''}`}
                       unitAriaLabel={`Tính giá theo ${line.productLabel}`}
                       priceDisabled={locked || !priceUnit}

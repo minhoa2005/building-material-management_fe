@@ -1,7 +1,24 @@
-import React from 'react';
-import { useId } from 'react';
+import React, { useId, useLayoutEffect, useRef } from 'react';
 import { FieldError } from '@shared/components/FieldError';
-import { Input, Select, Space } from '@shared/ui';
+import { Input, Select, Space, type InputRef } from '@shared/ui';
+
+export function formatPriceDisplay(raw: string): string {
+  if (!raw) return '';
+  const match = /^(\d+)(?:\.(\d*))?$/.exec(raw);
+  if (!match) return raw;
+  const [, whole, fraction] = match;
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return raw.includes('.') ? `${grouped},${fraction ?? ''}` : grouped;
+}
+
+export function parsePriceInput(display: string): string {
+  const stripped = display.replace(/[\s.]/g, '');
+  if (!stripped) return '';
+  if (/^\d+(?:,\d*)?$/.test(stripped)) {
+    return stripped.replace(',', '.');
+  }
+  return stripped;
+}
 
 export interface PriceUnitOption {
   code: string;
@@ -17,6 +34,7 @@ export interface PriceUnitInputProps {
   unitOptions: PriceUnitOption[];
   priceAriaLabel: string;
   unitAriaLabel: string;
+  priceRole?: React.AriaRole;
   priceDisabled?: boolean;
   unitDisabled?: boolean;
   loading?: boolean;
@@ -39,6 +57,7 @@ export const PriceUnitInput: React.FC<PriceUnitInputProps> = ({
   unitOptions,
   priceAriaLabel,
   unitAriaLabel,
+  priceRole,
   priceDisabled,
   unitDisabled,
   loading,
@@ -53,6 +72,26 @@ export const PriceUnitInput: React.FC<PriceUnitInputProps> = ({
 }) => {
   const priceId = useId();
   const unitId = useId();
+  const inputRef = useRef<InputRef>(null);
+  const pendingCaretTokens = useRef<number | null>(null);
+  const displayValue = formatPriceDisplay(price);
+
+  useLayoutEffect(() => {
+    const targetTokens = pendingCaretTokens.current;
+    if (targetTokens === null) return;
+    pendingCaretTokens.current = null;
+    const el = inputRef.current?.input;
+    if (!el || document.activeElement !== el) return;
+    let seen = 0;
+    let pos = 0;
+    while (pos < displayValue.length && seen < targetTokens) {
+      const ch = displayValue[pos];
+      if (ch !== '.' && ch !== ' ') seen += 1;
+      pos += 1;
+    }
+    el.setSelectionRange(pos, pos);
+  }, [displayValue]);
+
   const selectOptions = unitOptions.map((unit) => ({
     value: unit.code,
     label: unit.label,
@@ -62,15 +101,28 @@ export const PriceUnitInput: React.FC<PriceUnitInputProps> = ({
     <div data-invalid-field={priceError || unitError ? "" : undefined}>
     <Space.Compact className="w-full">
       <Input
+        ref={inputRef}
         aria-label={priceAriaLabel}
+        role={priceRole}
         inputMode="decimal"
         placeholder="Nhập giá..."
         status={priceError ? "error" : priceStatus}
         aria-invalid={Boolean(priceError) || undefined}
         aria-describedby={priceError ? priceId : undefined}
-        value={price}
+        value={displayValue}
         disabled={priceDisabled}
-        onChange={(e) => onPriceChange(e.target.value)}
+        onChange={(e) => {
+          const selectionStart = e.target.selectionStart;
+          if (selectionStart !== null) {
+            let count = 0;
+            for (let i = 0; i < selectionStart; i += 1) {
+              const ch = e.target.value[i];
+              if (ch !== '.' && ch !== ' ') count += 1;
+            }
+            pendingCaretTokens.current = count;
+          }
+          onPriceChange(parsePriceInput(e.target.value));
+        }}
         onBlur={onPriceBlur}
         className="min-w-0 flex-1 text-right font-medium tabular-nums"
       />

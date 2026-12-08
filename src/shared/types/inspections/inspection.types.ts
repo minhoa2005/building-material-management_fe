@@ -9,10 +9,6 @@ export interface InspectionLineItem {
   enteredQty: string;
   enteredUnit?: string;
   qtyBase?: string;
-  qualityCode: 'GOOD' | 'DAMAGED' | 'PENDING' | 'BLOCKED';
-  ownershipDecision: 'ACCEPT' | 'CUSTODY' | 'REJECT';
-  packagingCondition: 'SEALED' | 'OPENED' | 'TORN' | 'UNKNOWN' | 'LOOSE';
-  destinationLocationId?: string;
   handlingNote?: string;
   productSkuSnapshot?: string;
   productNameSnapshot?: string;
@@ -37,33 +33,13 @@ export interface InspectionListParams {
 
 export type InspectionContextResponse = ReceivingContext;
 
-export interface CorrectionBlocker {
-  documentType: string;
-  documentId: string;
-  documentNo: string;
-  workflowStatus: string;
-  action: string | null;
-  message: string;
-}
-
-export interface CorrectionPreflight {
-  eligible: boolean;
-  blockers: CorrectionBlocker[];
-  inspectionVersion: number;
-  reason?: string;
-}
-
 export interface InspectionCommandLinePayload {
   id?: string;
   poLineId: string;
   lotId: string;
   enteredQty: string;
   enteredUnit?: string;
-  qualityCode: 'GOOD' | 'DAMAGED' | 'PENDING' | 'BLOCKED';
-  ownershipDecision: 'ACCEPT' | 'CUSTODY' | 'REJECT';
-  packagingCondition: 'SEALED' | 'OPENED' | 'TORN' | 'UNKNOWN' | 'LOOSE';
   handlingNote?: string;
-  receivingLocationId?: string;
 }
 
 export type InspectionDraftLine = InspectionLineItem & {
@@ -80,14 +56,6 @@ export type InspectionDraftLine = InspectionLineItem & {
   uiKey?: string;
 };
 
-export interface CorrectionFormSnapshot {
-  expectedPoVersion: number;
-  arrivedAt: string;
-  deliveryReference?: string;
-  deliveredBy?: string;
-  lines: Array<Omit<InspectionCommandLinePayload, 'id'>>;
-}
-
 export type InspectionRowErrors = Record<
   string,
   {
@@ -95,7 +63,5 @@ export type InspectionRowErrors = Record<
     handlingNote?: string;
     lotId?: string;
     enteredUnit?: string;
-    destinationLocationId?: string;
-    ownershipDecision?: string;
   }
 >;

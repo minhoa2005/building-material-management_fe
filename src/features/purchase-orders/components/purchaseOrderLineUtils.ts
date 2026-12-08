@@ -137,12 +137,13 @@ export function validateUnitPrice(raw: string): string | undefined {
     : undefined;
 }
 
-/** Unit label for display: the catalogue name, else the code (plan "Đơn vị tính lấy từ danh mục", rule 5). */
+/** Unit label for display: lookup catalogue name first, else option name, else code (plan "Đơn vị tính lấy từ danh mục", rule 5). */
 export function formatUomLabel(
   uom?: { code?: string | null; name?: string | null } | null,
   fallback = '',
+  lookupName?: (code?: string | null) => string | undefined,
 ): string {
-  return uom?.name?.trim() || uom?.code?.trim() || fallback;
+  return lookupName?.(uom?.code)?.trim() || uom?.name?.trim() || uom?.code?.trim() || fallback;
 }
 
 interface PricingQuantity {
@@ -180,14 +181,14 @@ export function purchaseTotalError(total: string) {
 }
 
 export function normalizePurchaseQuantity(enteredQty: string, options: {
-  factor: string | number; roundArea: boolean; isCarton: boolean; isBase: boolean; wholeBaseUnits: boolean;
+  factor: string | number; roundArea: boolean; isCarton: boolean; isBase: boolean; wholeBaseUnits: boolean; cartonUnit?: string;
 }) {
   return normalizeQuantity(enteredQty, {
     basePerUnit: options.factor,
     areaMm2: options.roundArea ? '1' : null,
     isCarton: options.isCarton,
     isBase: options.isBase,
-  }, options.wholeBaseUnits);
+  }, options.wholeBaseUnits, { cartonUnit: options.cartonUnit });
 }
 
 export function formatPricingQuantity(line: PricingQuantity): string | null {
@@ -212,4 +213,22 @@ export function validateLineNote(note: string | undefined | null): string | unde
     return `Ghi chú tối đa ${MAX_LINE_NOTE_LENGTH} ký tự`;
   }
   return undefined;
+}
+
+/**
+ * Matches BE 400 errors indicating the source replenishment request was edited
+ * or is no longer in APPROVED state, requiring modal close + RR refresh.
+ */
+export function isReplenishmentStalePurchaseError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const status = 'status' in error ? error.status : undefined;
+  if (status !== 400) return false;
+  const data = 'data' in error ? (error.data as { message?: unknown } | undefined) : undefined;
+  const msg = typeof data?.message === 'string' ? data.message : '';
+  return (
+    msg.includes('không ở trạng thái Duyệt') ||
+    msg.includes('Đề nghị đã được sửa') ||
+    msg.includes('Một PO phải thuộc một RR đã duyệt') ||
+    msg.includes('Không tìm thấy lượng duyệt cho dòng RR')
+  );
 }

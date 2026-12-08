@@ -51,8 +51,11 @@ export const PurchaseOrdersListPage: React.FC = () => {
   const navigate = useNavigate();
   const canRead = useHasPermission("purchase_order:read");
   const canCreate = useHasPermission("purchase_order:create");
+  const canDirect = useHasPermission("purchase_order:direct");
   const canReadSuppliers = useHasPermission("supplier:read");
   const canReadRequests = useHasPermission("replenishment_request:read");
+  const showCreateFromRr = canCreate && canReadSuppliers && canReadRequests;
+  const showCreateDirect = canDirect && canReadSuppliers;
 
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [page, setPage] = useState(1);
@@ -125,7 +128,7 @@ export const PurchaseOrdersListPage: React.FC = () => {
         key: "documentNo",
         width: 170,
         render: (_, order) => (
-          <div className="flex flex-col">
+          <div className="flex flex-col gap-1">
             <Button
               type="link"
               to={`/purchase-orders/${order.id}`}
@@ -133,7 +136,12 @@ export const PurchaseOrdersListPage: React.FC = () => {
             >
               {order.documentNo}
             </Button>
-            <span className="text-(length:--font-size-xs) text-text-secondary mt-0.5 tabular-nums">
+            {order.sourceMode === "DIRECT" && (
+              <Tag className="w-fit m-0 text-(length:--font-size-sm) text-text-main!">
+                Không tham chiếu
+              </Tag>
+            )}
+            <span className="text-(length:--font-size-xs) text-text-secondary tabular-nums">
               Ngày lập:{" "}
               {order.createdAt
                 ? new Date(order.createdAt).toLocaleDateString("vi-VN")
@@ -339,14 +347,25 @@ export const PurchaseOrdersListPage: React.FC = () => {
           >
             Làm mới
           </Button>
-          {canCreate && canReadSuppliers && canReadRequests ? (
+          {showCreateDirect ? (
+            <Button
+              type={showCreateFromRr ? undefined : "primary"}
+              variant={showCreateFromRr ? "outline" : undefined}
+              icon={<PlusOutlined />}
+              onClick={() => navigate("/purchase-orders/create")}
+              className="w-full min-[769px]:w-auto font-bold shadow-xs"
+            >
+              Tạo PO không tham chiếu
+            </Button>
+          ) : null}
+          {showCreateFromRr ? (
             <Button
               type="primary"
               icon={<PlusOutlined />}
               onClick={() => setCreateModalOpen(true)}
               className="w-full min-[769px]:w-auto font-bold shadow-xs"
             >
-              Tạo đơn
+              Tạo PO từ RR
             </Button>
           ) : null}
           <div className="flex-1 min-[769px]:flex-none [&_button]:w-full min-[769px]:[&_button]:w-auto">
@@ -430,7 +449,7 @@ export const PurchaseOrdersListPage: React.FC = () => {
                     className="rounded-lg border border-border-divider bg-bg-card p-4 space-y-3"
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div className="min-w-0">
+                      <div className="min-w-0 space-y-1">
                         <Button
                           type="link"
                           to={`/purchase-orders/${order.id}`}
@@ -438,7 +457,14 @@ export const PurchaseOrdersListPage: React.FC = () => {
                         >
                           {order.documentNo}
                         </Button>
-                        <div className="text-(length:--font-size-xs) text-text-secondary mt-0.5 tabular-nums">
+                        {order.sourceMode === "DIRECT" && (
+                          <div>
+                            <Tag className="m-0 text-(length:--font-size-sm) text-text-main!">
+                              Không tham chiếu
+                            </Tag>
+                          </div>
+                        )}
+                        <div className="text-(length:--font-size-xs) text-text-secondary tabular-nums">
                           Ngày lập:{" "}
                           {order.createdAt
                             ? new Date(order.createdAt).toLocaleDateString("vi-VN")

@@ -16,8 +16,9 @@ export interface ReplenishmentSidebarInfoProps {
   saving: boolean;
   uncertain: boolean;
   isInitialData: boolean;
-  /** Saving an edit of a waiting request also sends it again. */
+  /** Saving an edit of a waiting or approved request also sends it again. */
   resubmit?: boolean;
+  approvedEdit?: boolean;
   values: Pick<DraftValues, DraftHeaderField>;
   errors?: Partial<Record<DraftHeaderField, string>>;
   disabled: boolean;
@@ -35,6 +36,7 @@ export const ReplenishmentSidebarInfo: React.FC<ReplenishmentSidebarInfoProps> =
   uncertain,
   isInitialData,
   resubmit = false,
+  approvedEdit = false,
   values,
   errors,
   disabled,
@@ -122,9 +124,16 @@ export const ReplenishmentSidebarInfo: React.FC<ReplenishmentSidebarInfoProps> =
         )}
 
         <Button
-          variant="outline"
+          {...(isInitialData && approvedEdit
+            ? {
+                type: 'primary' as const,
+                leftIcon: uncertain ? <ReloadOutlined /> : <SendOutlined />,
+              }
+            : {
+                variant: 'outline' as const,
+                leftIcon: uncertain ? <ReloadOutlined /> : <SaveOutlined />,
+              })}
           className="w-full justify-center"
-          leftIcon={uncertain ? <ReloadOutlined /> : <SaveOutlined />}
           disabled={evaluating || loadingProduct}
           loading={saving}
           onClick={() => onSave(false)}
@@ -132,9 +141,11 @@ export const ReplenishmentSidebarInfo: React.FC<ReplenishmentSidebarInfoProps> =
           {uncertain
             ? 'Thử lại'
             : isInitialData
-            ? resubmit
-              ? 'Lưu và gửi lại'
-              : 'Lưu'
+            ? approvedEdit
+              ? 'Lưu và gửi duyệt lại'
+              : resubmit
+                ? 'Lưu và gửi lại'
+                : 'Lưu'
             : 'Lưu nháp'}
         </Button>
 

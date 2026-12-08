@@ -1,4 +1,5 @@
 import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
+import { useUnitName } from '@shared/lib/useUnitName';
 import { FieldError } from '@shared/components/FieldError';
 import { CartonQtyField } from '@shared/components/CartonQtyInput';
 import { useState } from 'react';
@@ -30,7 +31,7 @@ export function transferGroups(source?: DispatchReceiptSource): TransferGroup[] 
     const key = `${item.productId}:${item.lotId ?? ''}`;
     const group = groups.get(key) ?? {
       key, productId: item.productId, productName: item.productNameSnapshot ?? item.productId,
-      lot: item.lotLabel ?? item.lotLabelSnapshot ?? '—', unit: item.baseUnitSnapshot ?? 'Viên', perPackage: item.piecesPerCarton,
+      lot: item.lotLabel ?? item.lotLabelSnapshot ?? '—', unit: item.baseUnitSnapshot ?? '', perPackage: item.piecesPerCarton,
       wholeBaseUnits: item.wholeBaseUnits, lines: [], remaining: '0',
     };
     group.lines.push({ id: item._id, remaining: available.remainingQtyBase });
@@ -47,12 +48,14 @@ function readingGood(entry: TransferGood, group: TransferGroup) {
   return { ...result, error: result.error ?? (entry.invalidQuantity ? 'Số lượng nhận không hợp lệ.' : undefined) };
 }
 
-function readingDamage(row: DamageRow, group?: TransferGroup) {
+function readingDamage(row: DamageRow, group?: TransferGroup, cartonLabel?: string) {
   const carton = row.unit === 'CARTON';
   const parsed = readDocumentDecimal(row.amount, { ...optionalQuantity, whole: carton || group?.wholeBaseUnits });
   if (!parsed.value?.gt(0) || !group || !carton) return parsed;
   const factor = exactOrZero(group.perPackage);
-  if (!factor.gt(0)) return { error: 'Thiếu quy cách hộp.' };
+  if (!factor.gt(0)) {
+    return { error: cartonLabel ? `Thiếu quy cách ${cartonLabel.toLocaleLowerCase('vi-VN')}.` : 'Thiếu quy cách đóng gói.' };
+  }
   const value = parsed.value.mul(factor);
   if (!isDocumentDecimal(value) || (group.wholeBaseUnits && !value.isInteger())) {
     return { error: 'Số lượng hư hỏng sau quy đổi không hợp lệ.' };
@@ -170,19 +173,21 @@ export function TransferGoodsTable({ groups, good, locations, disabled, errors, 
   onChange: (key: string, next: TransferGood) => void;
 }) {
   const isMobile = useIsMobile();
-  const {name: packagingName} = usePackagingUnit();
+  const unitName = useUnitName();
+  const { code: packagingCode } = usePackagingUnit();
+  const cartonLabel = packagingCode ? unitName(packagingCode) : '';
 
   const entry = (group: TransferGroup) => good[group.key] ?? { quantity: group.remaining };
   const columns: ColumnsType<TransferGroup> = [
     { title: 'Mặt hàng', dataIndex: 'productName' },
     { title: 'Lô', dataIndex: 'lot' },
-    { title: 'Đơn vị', render: (_, group) => (group.perPackage ? packagingName : group.unit) },
+    { title: 'Đơn vị', render: (_, group) => (group.perPackage && cartonLabel ? cartonLabel : unitName(group.unit) || '—') },
     { title: 'Còn được nhập', align: 'right', render: (_, group) =>
-      <span className="tabular-nums">{formatCartons(group.remaining, group.perPackage, group.unit, packagingName)}</span> },
+      <span className="tabular-nums">{formatCartons(group.remaining, group.perPackage, unitName(group.unit), cartonLabel)}</span> },
     { title: 'SL nhận', align: 'right', render: (_, group) => {
       const current = entry(group);
       const quantityError = errors?.[group.key]?.quantity ?? (current.quantityTouched ? readingGood(current, group).error : undefined);
-      return <FieldError error={quantityError} compact>{(aria) => <CartonQtyField {...aria} label={`SL nhận ${group.productName}`} perCarton={group.perPackage} baseUnit={group.unit} cartonOnly disabled={disabled}
+      return <FieldError error={quantityError} compact>{(aria) => <CartonQtyField {...aria} label={`SL nhận ${group.productName}`} perCarton={group.perPackage} baseUnit={unitName(group.unit)} cartonUnit={cartonLabel} cartonOnly disabled={disabled}
         documentQuantity={{ whole: group.wholeBaseUnits }} value={current.quantity}
         onQuantityBlur={() => onChange(group.key, { ...current, quantityTouched: Boolean(readingGood(current, group).error) })}
         onChange={(quantity, invalidQuantity) => {
@@ -211,12 +216,12 @@ export function TransferGoodsTable({ groups, good, locations, disabled, errors, 
                 </div>
                 <div className="text-right">
                   <dt className="text-text-secondary">Còn được nhập</dt>
-                  <dd className="m-0 font-semibold tabular-nums text-brand">{formatCartons(group.remaining, group.perPackage, group.unit)}</dd>
+                  <dd className="m-0 font-semibold tabular-nums text-brand">{formatCartons(group.remaining, group.perPackage, unitName(group.unit), cartonLabel)}</dd>
                 </div>
               </dl>
               <div>
                 <div className="mb-1 text-(length:--font-size-sm) font-medium text-text-secondary">SL nhận</div>
-                <FieldError error={quantityError}>{(aria) => <CartonQtyField {...aria} label={`SL nhận ${group.productName}`} perCarton={group.perPackage} baseUnit={group.unit} cartonOnly disabled={disabled}
+                <FieldError error={quantityError}>{(aria) => <CartonQtyField {...aria} label={`SL nhận ${group.productName}`} perCarton={group.perPackage} baseUnit={unitName(group.unit)} cartonUnit={cartonLabel} cartonOnly disabled={disabled}
                   size="middle" fullWidth documentQuantity={{ whole: group.wholeBaseUnits }} value={current.quantity}
                   onQuantityBlur={() => onChange(group.key, { ...current, quantityTouched: Boolean(readingGood(current, group).error) })}
                   onChange={(quantity, invalidQuantity) => {
@@ -245,7 +250,9 @@ export function TransferDamageSection({ groups, rows, locations, disabled, error
   onChange: (rows: DamageRow[]) => void;
 }) {
   const isMobile = useIsMobile();
-  const {name: packagingName} = usePackagingUnit();
+  const unitName = useUnitName();
+  const { code: packagingCode } = usePackagingUnit();
+  const cartonLabel = packagingCode ? unitName(packagingCode) : '';
 
   const [open, setOpen] = useState(rows.length > 0);
   const products = [...new Map(groups.map(group => [group.productId, group.productName])).entries()];
@@ -269,16 +276,16 @@ export function TransferDamageSection({ groups, rows, locations, disabled, error
         onChange={groupKey => update(row.key, { groupKey })} />}</FieldError> },
     { title: 'Số lượng', render: (_, row) => {
       const group = groups.find(item => item.key === row.groupKey);
-      const quantityError = errors?.[row.key]?.quantity ?? (row.quantityTouched ? readingDamage(row, group).error : undefined);
+      const quantityError = errors?.[row.key]?.quantity ?? (row.quantityTouched ? readingDamage(row, group, cartonLabel).error : undefined);
       return <div className="flex items-center gap-2">
         <FieldError error={quantityError} compact>{(aria) => <Input {...aria} status={aria["aria-invalid"] ? "error" : undefined} aria-label="SL hư hỏng" inputMode="decimal" size="small" className="w-24 text-right tabular-nums" disabled={disabled}
-          value={row.amount} onBlur={() => update(row.key, { quantityTouched: Boolean(readingDamage(row, group).error) })}
+          value={row.amount} onBlur={() => update(row.key, { quantityTouched: Boolean(readingDamage(row, group, cartonLabel).error) })}
           onChange={e => {
             const amount = e.target.value;
-            update(row.key, { amount, quantityTouched: Boolean(quantityError && readingDamage({ ...row, amount }, group).error) });
+            update(row.key, { amount, quantityTouched: Boolean(quantityError && readingDamage({ ...row, amount }, group, cartonLabel).error) });
           }} />}</FieldError>
         <Select aria-label="Đơn vị hư hỏng" size="small" className="w-24" disabled={disabled} value={row.unit}
-          options={[{ value: 'CARTON', label: packagingName, disabled: Boolean(group) && !group?.perPackage }, { value: 'PIECE', label: group?.unit ?? 'Viên' }]}
+          options={[{ value: 'CARTON', label: cartonLabel || 'Đơn vị đóng gói', disabled: Boolean(group) && (!group?.perPackage || !cartonLabel) }, { value: 'PIECE', label: unitName(group?.unit) || 'Đơn vị gốc' }]}
           onChange={unit => update(row.key, { unit })} />
       </div>;
     } },
@@ -303,7 +310,7 @@ export function TransferDamageSection({ groups, rows, locations, disabled, error
           <div className="space-y-4">
             {rows.map((row, idx) => {
               const group = groups.find(item => item.key === row.groupKey);
-              const quantityError = errors?.[row.key]?.quantity ?? (row.quantityTouched ? readingDamage(row, group).error : undefined);
+              const quantityError = errors?.[row.key]?.quantity ?? (row.quantityTouched ? readingDamage(row, group, cartonLabel).error : undefined);
               return (
                 <article key={row.key} className="rounded-lg border border-border-divider bg-bg-card p-3 space-y-3">
                   <div className="flex items-center justify-between gap-2 border-b border-border-divider pb-2">
@@ -332,13 +339,13 @@ export function TransferDamageSection({ groups, rows, locations, disabled, error
                     <div className="mb-1 text-(length:--font-size-sm) font-medium text-text-secondary">Số lượng</div>
                     <div className="grid grid-cols-2 gap-2">
                       <FieldError error={quantityError}>{(aria) => <Input {...aria} status={aria["aria-invalid"] ? "error" : undefined} aria-label="SL hư hỏng" inputMode="decimal" className="w-full text-right tabular-nums" disabled={disabled}
-                        value={row.amount} onBlur={() => update(row.key, { quantityTouched: Boolean(readingDamage(row, group).error) })}
+                        value={row.amount} onBlur={() => update(row.key, { quantityTouched: Boolean(readingDamage(row, group, cartonLabel).error) })}
                         onChange={e => {
                           const amount = e.target.value;
-                          update(row.key, { amount, quantityTouched: Boolean(quantityError && readingDamage({ ...row, amount }, group).error) });
+                          update(row.key, { amount, quantityTouched: Boolean(quantityError && readingDamage({ ...row, amount }, group, cartonLabel).error) });
                         }} />}</FieldError>
                       <Select aria-label="Đơn vị hư hỏng" className="w-full" disabled={disabled} value={row.unit}
-                        options={[{ value: 'CARTON', label: 'Thùng', disabled: Boolean(group) && !group?.perPackage }, { value: 'PIECE', label: group?.unit ?? 'Viên' }]}
+                        options={[{ value: 'CARTON', label: cartonLabel || 'Đơn vị đóng gói', disabled: Boolean(group) && (!group?.perPackage || !cartonLabel) }, { value: 'PIECE', label: unitName(group?.unit) || 'Đơn vị gốc' }]}
                         onChange={unit => update(row.key, { unit })} />
                     </div>
                   </div>

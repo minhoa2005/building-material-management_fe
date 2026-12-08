@@ -1,6 +1,6 @@
 import { formatViQty, isSavedCarton } from '@shared/lib/unitQuantity';
 import type { UnitName } from '@shared/lib/useUnitName';
-import { exactOrZero } from '@shared/lib/exactDecimal';
+import { exactOrZero, parseExactDecimal } from '@shared/lib/exactDecimal';
 import {
   baseToUnitQty,
   isWholeUnit,
@@ -234,6 +234,7 @@ function draftQuantityUnit(
 export function normalizedDraftQuantity(
   line: DraftLine,
   product?: DraftQuantityProduct,
+  unitName?: UnitName,
 ) {
   const unit = draftQuantityUnit(line, product);
   const { isBase, basePerUnit } = unit;
@@ -244,7 +245,90 @@ export function normalizedDraftQuantity(
     line.enteredQty,
     { ...unit, basePerUnit: basePerUnit ?? '1' },
     product?.wholeBaseUnits,
+    { cartonUnit: unit.isCarton && unitName ? unitName(unit.code) : undefined },
   );
+}
+
+/** D11: a new line starts in the packaging unit (Uom.isCarton), else the base unit. */
+export function defaultDraftUnit(product: DraftQuantityProduct): string {
+  return product.units?.find((unit) => unit.isCarton)?.code ?? product.baseUnit ?? '';
+}
+
+/** Fills `selectedLotPiecesPerCarton` from the loaded lot option when not yet set on the draft line (R3-2). */
+export function withLotPiecesPerCarton(
+  line: DraftLine,
+  lot?: { piecesPerCarton?: number | null },
+): DraftLine {
+  if (!lot || line.selectedLotPiecesPerCarton !== undefined) return line;
+  return {
+    ...line,
+    selectedLotPiecesPerCarton: lot.piecesPerCarton ? String(lot.piecesPerCarton) : null,
+  };
+}
+
+export interface SuggestionRoundingNote {
+  suggestedQtyBase: string;
+  enteredQty: string;
+  enteredUnit: string;
+  lotId: string;
+  warehouseId: string;
+  productId: string;
+}
+
+/** Keeps a rounding note visible only while the applied (qty, unit, lot, warehouse, product) tuple matches (R3-4). */
+export function matchesRoundingNote(
+  note: SuggestionRoundingNote | undefined,
+  line: Pick<DraftLine, 'enteredQty' | 'enteredUnit' | 'lotId' | 'productId'>,
+  warehouseId?: string,
+): boolean {
+  if (!note) return false;
+  return (
+    (line.enteredQty ?? '') === note.enteredQty &&
+    (line.enteredUnit ?? '') === note.enteredUnit &&
+    (line.lotId ?? '') === note.lotId &&
+    (warehouseId ?? '') === note.warehouseId &&
+    (line.productId ?? '') === note.productId
+  );
+}
+
+/** Formats the D11 rounding note using UOM catalogue names for both base and packaging units. */
+export function formatRoundingNote(
+  note: SuggestionRoundingNote,
+  product: DraftQuantityProduct | undefined,
+  unitName: UnitName,
+): string {
+  const baseUnitOption = product?.units?.find((u) => u.code === product.baseUnit);
+  const baseUnitLabel = unitName(product?.baseUnit) || baseUnitOption?.name || '';
+  const cartonUnitOption = product?.units?.find((u) => u.code === note.enteredUnit);
+  const cartonUnitLabel = unitName(note.enteredUnit) || cartonUnitOption?.name || note.enteredUnit;
+  const suggestedFormatted = formatDecimalNumber(note.suggestedQtyBase);
+  const enteredFormatted = formatDecimalNumber(note.enteredQty);
+  const suggestedPart = baseUnitLabel ? `${suggestedFormatted} ${baseUnitLabel}` : suggestedFormatted;
+  const enteredPart = cartonUnitLabel ? `${enteredFormatted} ${cartonUnitLabel}` : enteredFormatted;
+  return `Gợi ý ${suggestedPart}, đã làm tròn lên ${enteredPart}`;
+}
+
+/**
+ * D11: a base-unit suggestion entered as whole packaging units, rounded up.
+ * The factor is the line's own factor after switching to the packaging unit (R3-1), so pass the
+ * line with the chosen lot's piecesPerCarton already filled in (R3-2).
+ */
+export function suggestedDraftQuantity(
+  line: DraftLine,
+  product: DraftQuantityProduct | undefined,
+  suggestedQtyBase: string,
+): { enteredQty: string; enteredUnit: string; rounded: boolean } {
+  const base = { enteredQty: suggestedQtyBase, enteredUnit: product?.baseUnit ?? line.enteredUnit ?? '', rounded: false };
+  const cartonCode = product?.units?.find((unit) => unit.isCarton)?.code;
+  if (!cartonCode) return base;
+  const target = { ...line, enteredUnit: cartonCode };
+  // A chosen lot without packaging fails validation in cartons; stay in the base unit.
+  if (target.lotId && target.selectedLotPiecesPerCarton === null && !savedFactor(target)) return base;
+  const factor = parseExactDecimal(draftQuantityUnit(target, product).basePerUnit);
+  const qty = parseExactDecimal(suggestedQtyBase);
+  if (!factor?.gt(0) || !qty) return base;
+  const cartons = qty.div(factor).ceil();
+  return { enteredQty: cartons.toFixed(), enteredUnit: cartonCode, rounded: !cartons.times(factor).eq(qty) };
 }
 
 export function draftQuantityBreakdown(
@@ -255,7 +339,18 @@ export function draftQuantityBreakdown(
 ) {
   const saved = savedDraftConversion(line);
   const unit = draftQuantityUnit(line, product);
-  if (!saved) return quantityBreakdown(qtyBase, product?.units, line.lotId ? line.selectedLotPiecesPerCarton ?? null : undefined);
+  if (!saved) {
+    const resolvedUnits = (product?.units ?? []).map((item) => ({
+      ...item,
+      name: unitName(item.code),
+    }));
+    return quantityBreakdown(
+      qtyBase,
+      resolvedUnits,
+      line.lotId ? line.selectedLotPiecesPerCarton ?? null : undefined,
+      { baseUnit: product?.baseUnit ? unitName(product.baseUnit) : undefined },
+    );
+  }
   const cartonCode = unit.isCarton ? unit.code : saved.packagingSnapshot?.packageUnit;
   const cartonSize = unit.isCarton ? saved.factor : saved.packagingSnapshot?.baseUnitsPerPackage;
   const units = [

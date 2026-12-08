@@ -5,7 +5,7 @@ import React from 'react';
 import { Card, EmptyState, Table, TableSkeleton, Tag } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
 import { formatCurrency, sumDecimalValues } from '@shared/lib';
-import { useCurrentRole, useIsMobile } from '@shared/hooks';
+import { useHasPermission, useIsMobile } from '@shared/hooks';
 import { ProductSpecificationCell, type ProductSpecInfo } from '@shared/components';
 import type { PurchaseOrderDetail, ReceivingSummaryQuantity } from '@shared/types/purchase-orders/purchase-order.types';
 
@@ -49,9 +49,10 @@ export const PurchaseOrderProgressTable: React.FC<PurchaseOrderProgressTableProp
 }) => {
   const isMobile = useIsMobile();
   const unitName = useUnitName();
-  const role = useCurrentRole().toLowerCase();
+  const canUpdatePo = useHasPermission('purchase_order:update');
+  const canDirectPo = useHasPermission('purchase_order:direct');
   const currency = order.currency || 'VND';
-  const canSeeFinancials = role === 'owner' || role === 'accountant';
+  const canSeeFinancials = canUpdatePo || canDirectPo;
 
   // Merge quantities with order.lines to provide comprehensive progress tracking
   const lines: DisplayLine[] = React.useMemo(() => {

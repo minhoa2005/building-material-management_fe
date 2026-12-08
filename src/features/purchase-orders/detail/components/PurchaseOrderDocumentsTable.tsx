@@ -5,6 +5,7 @@ import { Button, Card, Table, TableSkeleton, Tag } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
 import { useIsMobile } from '@shared/hooks';
 import { formatQuantity } from '@shared/lib/format';
+import { useUnitName } from '@shared/lib/useUnitName';
 import { ProductSpecificationCell } from '@shared/components';
 import type {
   ReceivingSummaryDocument,
@@ -35,7 +36,7 @@ export function formatDateTime(isoString?: string | null): string {
 }
 
 const documentKinds = {
-  INSPECTION: 'Phiếu kiểm hàng', GR_PURCHASE: 'Phiếu nhập mua', CUSTODY_RECEIPT: 'Phiếu tạm giữ',
+  INSPECTION: 'Phiếu nhập kho', GR_PURCHASE: 'Phiếu nhập mua', CUSTODY_RECEIPT: 'Phiếu tạm giữ',
 };
 
 export function getDocumentStatusTag(kind: ReceivingSummaryDocument['kind'], status: string) {
@@ -43,7 +44,7 @@ export function getDocumentStatusTag(kind: ReceivingSummaryDocument['kind'], sta
     DRAFT: kind === 'CUSTODY_RECEIPT' ? 'Chờ cất giữ' : 'Bản nháp',
     POSTED: kind === 'CUSTODY_RECEIPT' ? 'Đang tạm giữ' : 'Đã nhập kho',
     CLOSED: 'Đã đóng',
-    CONFIRMED: 'Đã chốt kiểm',
+    CONFIRMED: 'Đã chốt',
     CANCELLED: 'Đã hủy', REVERSED: 'Đã hoàn tác',
   };
   return <Tag color={status === 'CANCELLED' || status === 'REVERSED' ? 'error'
@@ -57,6 +58,7 @@ export const PurchaseOrderDocumentsTable: React.FC<PurchaseOrderDocumentsTablePr
   onSelectInspection,
 }) => {
   const isMobile = useIsMobile();
+  const unitName = useUnitName();
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const navigate = useNavigate();
   const open = ({ kind, id }: ReceivingSummaryDocument) => {
@@ -133,7 +135,7 @@ export const PurchaseOrderDocumentsTable: React.FC<PurchaseOrderDocumentsTablePr
             <TableSkeleton rows={3} columns={2} ariaLabel="Đang tải phiếu liên quan" />
           ) : documents.length === 0 ? (
             <div className="py-6 text-center text-sm text-text-secondary">
-              Chưa có phiếu kiểm hoặc nhập kho nào cho đơn mua này.
+              Chưa có phiếu nhập kho nào cho đơn mua này.
             </div>
           ) : (
             <div className="space-y-3">
@@ -191,7 +193,7 @@ export const PurchaseOrderDocumentsTable: React.FC<PurchaseOrderDocumentsTablePr
                             {record.lines.map((line, idx) => {
                               const snapshot = line.poLineId ? productSnapshotMap.get(line.poLineId) : null;
                               const note = typeof snapshot?.note === 'string' ? snapshot.note.trim() : '';
-                              const unit = snapshot?.baseUnitSnapshot as string | undefined;
+                              const unit = unitName(snapshot?.baseUnitSnapshot as string | undefined);
                               return (
                                 <div
                                   key={idx}
@@ -202,7 +204,7 @@ export const PurchaseOrderDocumentsTable: React.FC<PurchaseOrderDocumentsTablePr
                                     name={snapshot?.productNameSnapshot ?? snapshot?.productSpec?.name}
                                     productSpec={snapshot?.productSpec}
                                     packagingSnapshot={snapshot?.packagingSnapshot}
-                                    baseUnit={snapshot?.baseUnitSnapshot}
+                                    baseUnit={unit || undefined}
                                     note={note || null}
                                     fallbackText={line.poLineId ? `Dòng: ${line.poLineId}` : 'Hàng ngoài đơn'}
                                     compact
@@ -236,7 +238,7 @@ export const PurchaseOrderDocumentsTable: React.FC<PurchaseOrderDocumentsTablePr
             locale={{
               emptyText: (
                 <div className="py-6 text-center text-sm text-text-secondary">
-                  Chưa có phiếu kiểm hoặc nhập kho nào cho đơn mua này.
+                  Chưa có phiếu nhập kho nào cho đơn mua này.
                 </div>
               ),
             }}
@@ -249,13 +251,14 @@ export const PurchaseOrderDocumentsTable: React.FC<PurchaseOrderDocumentsTablePr
                     render: (_, line) => {
                       const snapshot = line.poLineId ? productSnapshotMap.get(line.poLineId) : null;
                       const note = typeof snapshot?.note === 'string' ? snapshot.note.trim() : '';
+                      const unit = unitName(snapshot?.baseUnitSnapshot as string | undefined);
                       return (
                         <ProductSpecificationCell
                           sku={snapshot?.productSkuSnapshot ?? snapshot?.productSpec?.sku}
                           name={snapshot?.productNameSnapshot ?? snapshot?.productSpec?.name}
                           productSpec={snapshot?.productSpec}
                           packagingSnapshot={snapshot?.packagingSnapshot}
-                          baseUnit={snapshot?.baseUnitSnapshot}
+                          baseUnit={unit || undefined}
                           note={note || null}
                           fallbackText={line.poLineId ? `Dòng: ${line.poLineId}` : 'Hàng ngoài đơn'}
                           compact
@@ -269,7 +272,7 @@ export const PurchaseOrderDocumentsTable: React.FC<PurchaseOrderDocumentsTablePr
                     width: 100,
                     render: (_, line) => {
                       const snapshot = line.poLineId ? productSnapshotMap.get(line.poLineId) : null;
-                      return <span className="text-text-secondary text-(length:--font-size-sm)">{(snapshot?.baseUnitSnapshot as string) || '—'}</span>;
+                      return <span className="text-text-secondary text-(length:--font-size-sm)">{unitName(snapshot?.baseUnitSnapshot as string | undefined) || '—'}</span>;
                     },
                   },
                   {
@@ -281,7 +284,7 @@ export const PurchaseOrderDocumentsTable: React.FC<PurchaseOrderDocumentsTablePr
                       // The summary line carries no unit: the "Đơn vị" column shows it for order lines; a line without one
                       // (off-order) keeps the visible missing-unit marker instead of a bare number.
                       const snapshot = line.poLineId ? productSnapshotMap.get(line.poLineId) : null;
-                      const unit = snapshot?.baseUnitSnapshot as string | undefined;
+                      const unit = unitName(snapshot?.baseUnitSnapshot as string | undefined);
                       return (
                         <span className="font-semibold tabular-nums text-text-main text-(length:--font-size-md)">
                           {unit ? line.qtyBase : formatQuantity(line.qtyBase)}

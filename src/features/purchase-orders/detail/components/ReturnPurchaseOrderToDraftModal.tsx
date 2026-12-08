@@ -17,7 +17,7 @@ export function ReturnPurchaseOrderToDraftModal({ order, onClose }: ReturnPurcha
   const [returnToDraft, { isLoading }] = useReturnPurchaseOrderToDraftMutation();
   const [reason, setReason] = useState('');
   const [validated, setValidated] = useState(false);
-  const validateReason = () => !reason.trim() ? 'Vui lòng nhập lý do đưa đơn về nháp.'
+  const validateReason = () => !reason.trim() ? 'Vui lòng nhập lý do thu hồi đơn.'
     : reason.trim().length > 2000 ? 'Lý do tối đa 2.000 ký tự.' : undefined;
   const error = validated ? validateReason() : undefined;
   const [uncertain, setUncertain] = useState(false);
@@ -37,7 +37,7 @@ export function ReturnPurchaseOrderToDraftModal({ order, onClose }: ReturnPurcha
     try {
       await returnToDraft(payload).unwrap();
       pending.current = null;
-      message.success('Đã đưa đơn mua về nháp. Sửa xong hãy mở đơn lại.');
+      message.success('Đã thu hồi đơn mua về nháp. Sửa xong bấm Mở đơn lại.');
       onClose();
     } catch (failure) {
       const unknown = commandResultUncertain(failure);
@@ -51,13 +51,13 @@ export function ReturnPurchaseOrderToDraftModal({ order, onClose }: ReturnPurcha
   return (
     <Dialog
       open
-      title={`Đưa đơn mua ${order.documentNo} về nháp`}
+      title={`Thu hồi đơn mua ${order.documentNo}`}
       onClose={() => { if (!locked) onClose(); }}
       footer={
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           <Button variant="outline" leftIcon={<ArrowLeftOutlined />} disabled={locked} onClick={onClose}>Quay lại</Button>
           <Button type="primary" leftIcon={uncertain ? <ReloadOutlined /> : <RollbackOutlined />} loading={isLoading} onClick={() => void submit()}>
-            {uncertain ? 'Thử lại' : 'Đưa về nháp'}
+            {uncertain ? 'Thử lại' : 'Thu hồi đơn'}
           </Button>
         </div>
       }
@@ -68,11 +68,11 @@ export function ReturnPurchaseOrderToDraftModal({ order, onClose }: ReturnPurcha
           <strong>{order.warehouse?.name ?? '—'}</strong>, {order.lines.length} mặt hàng.
         </p>
         <p>
-          Đơn mua sẽ chuyển từ Chờ nhận về Nháp để sửa, giữ nguyên mã đơn. Kho chưa tiếp nhận được hàng cho đến khi đơn được mở lại.
+          Đơn về trạng thái Nháp để sửa; sửa xong bấm Mở đơn lại. Mã đơn được giữ nguyên; kho chưa tiếp nhận được hàng cho đến khi đơn được mở lại.
         </p>
         <div>
           <label htmlFor="po-return-reason" className="mb-1 block text-sm font-medium text-text-secondary">
-            Lý do đưa về nháp <span aria-hidden>*</span>
+            Lý do thu hồi đơn <span aria-hidden>*</span>
           </label>
           <FieldError error={error}>{(aria) => <Input.TextArea
             {...aria}
@@ -88,7 +88,7 @@ export function ReturnPurchaseOrderToDraftModal({ order, onClose }: ReturnPurcha
           />}</FieldError>
         </div>
         {uncertain && (
-          <Alert type="warning" showIcon message="Chưa xác định kết quả đưa về nháp. Thử lại cùng yêu cầu trước khi đóng hộp thoại." />
+          <Alert type="warning" showIcon message="Chưa xác định kết quả thu hồi đơn. Thử lại cùng yêu cầu trước khi đóng hộp thoại." />
         )}
       </div>
     </Dialog>

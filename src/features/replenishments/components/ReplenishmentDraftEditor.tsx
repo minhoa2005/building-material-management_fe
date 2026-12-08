@@ -1,6 +1,8 @@
 import { exactOrZero } from "@shared/lib/exactDecimal";
+import { usePackagingUnit } from "@shared/hooks/usePackagingUnit";
 import { useUnitName, type UnitName } from "@shared/lib/useUnitName";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useDispatch } from "react-redux";
 import {
   CheckOutlined,
   CloseOutlined,
@@ -11,9 +13,13 @@ import {
   FieldError,
   focusFirstFieldError,
 } from "@shared/components/FieldError";
-import { vnToday } from "@shared/lib";
+import { baseApi, vnToday } from "@shared/lib";
 import { useHasPermission } from "@shared/hooks";
-import { commandConflict, uncertainCommand } from "@shared/lib/commandReceipt";
+import {
+  commandConflict,
+  commandError,
+  uncertainCommand,
+} from "@shared/lib/commandReceipt";
 import {
   Alert,
   Button,
@@ -40,7 +46,6 @@ import type {
   ReplenishmentEvaluation,
   ReplenishmentLineSuggestion,
   ReplenishmentOptionProduct,
-  ReplenishmentSourceInput,
   UpdateReplenishmentInput,
   DraftLine,
   DraftValues,
@@ -48,6 +53,7 @@ import type {
   DraftLineField,
 } from "@shared/types/replenishments/replenishment.types";
 import {
+  defaultDraftUnit,
   formatDecimalNumber,
   draftQuantityBreakdown,
   normalizedDraftQuantity,
@@ -67,13 +73,18 @@ interface StoredSuggestionEntry {
 interface SuggestionTarget {
   rowKey: string;
   productId: string;
-  source: ReplenishmentSourceInput;
   signature: string;
 }
 
 interface Props {
   onVersionConflict?: () => void;
-  initialData?: DraftValues & { id: string; version: number; resubmit?: boolean };
+  onReturnToDetail?: (id: string) => void;
+  initialData?: DraftValues & {
+    id: string;
+    version: number;
+    resubmit?: boolean;
+    approvedEdit?: boolean;
+  };
   onSaved: (result: { id: string; status: string }) => void;
   onCancel: () => void;
 }
@@ -198,39 +209,6 @@ const checkEvaluationWarnings = (
   return warnings;
 };
 
-const sourceChoice = (source?: ReplenishmentSourceInput) =>
-  source?.documentId
-    ? `${source.documentType || "stocktakes"}:${source.documentId}:${source.itemId || ""}`
-    : source?.triggerType || "MANUAL_OTHER";
-
-const sourceFor = (line: DraftLine): ReplenishmentSourceInput | undefined => {
-  if (!line.source) {
-    if (line.sourceChoice === "STOCK_THRESHOLD")
-      return { triggerType: "STOCK_THRESHOLD" };
-    if (!line.sourceChoice || line.sourceChoice === "MANUAL_OTHER")
-      return { triggerType: "MANUAL_OTHER" };
-    return undefined;
-  }
-  if (line.sourceChoice && line.sourceChoice !== sourceChoice(line.source))
-    return undefined;
-  const { triggerType, documentType, documentId, itemId, version } =
-    line.source;
-  if (triggerType === "MANUAL_OTHER" || triggerType === "STOCK_THRESHOLD")
-    return { triggerType };
-  if (!documentId || !version) return undefined;
-  if (triggerType === "STOCKTAKE_LOW_STOCK" && documentType === "stocktakes") {
-    return { triggerType, documentType, documentId, version };
-  }
-  if (
-    triggerType === "SALES_SHORTAGE" &&
-    itemId &&
-    (documentType === "sales_orders" ||
-      documentType === "warehouse_issue_requests")
-  ) {
-    return { triggerType, documentType, documentId, itemId, version };
-  }
-  return undefined;
-};
 type DraftLineErrors = Partial<Record<DraftLineField, string>>;
 type DraftErrors = {
   header: Partial<Record<DraftHeaderField, string>>;
@@ -244,28 +222,10 @@ function initialDraft(initialData: Props["initialData"]): DraftValues {
   return {
     ...initialData,
     neededOn: replenishmentDateInput(initialData.neededOn),
-    lines: initialData.lines.map((line, index) => {
-      const source = line.source as
-        | (ReplenishmentSourceInput & {
-            references?: Array<{ document?: { documentNo?: string } }>;
-            documentNo?: string;
-          })
-        | undefined;
-      const docNo =
-        source?.references?.[0]?.document?.documentNo ||
-        source?.documentNo ||
-        (source?.documentId ? `CT-${source.documentId.slice(-6)}` : undefined);
-      const documentType =
-        source?.triggerType === "SALES_SHORTAGE"
-          ? "sales_orders"
-          : "stocktakes";
-      return {
-        ...line,
-        _rowKey: line.id || `init-${index}`,
-        sourceChoice: sourceChoice(line.source),
-        sourceDocInfo: docNo ? { documentNo: docNo, documentType } : undefined,
-      };
-    }),
+    lines: initialData.lines.map((line, index) => ({
+      ...line,
+      _rowKey: line.id || `init-${index}`,
+    })),
   };
 }
 
@@ -275,6 +235,8 @@ function validateDraft(
   values: DraftValues,
   products: ReplenishmentOptionProduct[],
   savedDate?: string,
+  unitName?: UnitName,
+  packagingLabelText?: string,
 ): DraftErrors {
   const header: DraftErrors["header"] = {};
   const lines: DraftErrors["lines"] = {};
@@ -294,7 +256,6 @@ function validateDraft(
     const product = products.find((item) => item.id === line.productId);
     const unit = product?.units?.find((item) => item.code === line.enteredUnit);
     if (!line.productId) errors.productId = "Chọn sản phẩm.";
-    if (!sourceFor(line)) errors.source = "Chọn lại chứng từ nguồn.";
     if (!line.enteredUnit?.trim()) errors.enteredUnit = "Chọn đơn vị.";
     else if (line.enteredUnit.trim().length > 60)
       errors.enteredUnit = "Đơn vị tối đa 60 ký tự.";
@@ -303,11 +264,23 @@ function validateDraft(
       unit?.isCarton &&
       line.selectedLotPiecesPerCarton === null &&
       !savedFactor(line)
-    )
-      errors.lotId = "Lô đã chọn thiếu quy cách hộp.";
+    ) {
+      const packagingText = packagingLabelText
+        ? packagingLabelText.toLocaleLowerCase("vi-VN")
+        : "đóng gói";
+      const baseUnitText = product?.baseUnit
+        ? unitName
+          ? unitName(product.baseUnit)
+          : product.baseUnit
+        : "";
+      const suggestionText = baseUnitText
+        ? `chọn đơn vị ${baseUnitText.toLocaleLowerCase("vi-VN")} hoặc lô khác`
+        : "chọn đơn vị gốc hoặc lô khác";
+      errors.lotId = `Lô đã chọn thiếu quy cách ${packagingText}; ${suggestionText}.`;
+    }
     const quantityError = !line.enteredQty?.trim()
       ? "Nhập số lượng."
-      : normalizedDraftQuantity(line, product).error;
+      : normalizedDraftQuantity(line, product, unitName).error;
     if (quantityError) errors.enteredQty = quantityError;
     if ((line.reasonNote?.trim().length ?? 0) > 2000)
       errors.reasonNote = "Lý do tối đa 2.000 ký tự.";
@@ -325,10 +298,14 @@ function validateDraft(
 export function ReplenishmentDraftEditor({
   initialData,
   onVersionConflict,
+  onReturnToDetail,
   onSaved,
   onCancel,
 }: Props) {
+  const dispatch = useDispatch();
   const unitName = useUnitName();
+  const { code: packagingCode } = usePackagingUnit();
+  const packagingLabelText = packagingCode ? unitName(packagingCode) : "";
   const authorized = useHasPermission(
     initialData
       ? "replenishment_request:update"
@@ -399,10 +376,6 @@ export function ReplenishmentDraftEditor({
   const products = initialData
     ? (options?.data?.products ?? [])
     : Object.values(selectedProducts);
-  const sources = useMemo(
-    () => options?.data?.sources || [],
-    [options?.data?.sources],
-  );
   const warehouses = options?.data?.warehouses || [];
 
   const defaultWarehouseId = warehouses[0]?.id;
@@ -414,13 +387,13 @@ export function ReplenishmentDraftEditor({
     ? replenishmentDateInput(initialData.neededOn)
     : undefined;
   const errors = hasValidated
-    ? validateDraft(values, products, savedNeededOn)
+    ? validateDraft(values, products, savedNeededOn, unitName, packagingLabelText)
     : undefined;
   const lineErrors = Object.fromEntries(lines.flatMap((line, index) => {
     const key = line._rowKey ?? line.id ?? String(index);
     const fields = { ...errors?.lines[key] };
     if (touchedQuantities[key]) {
-      fields.enteredQty = normalizedDraftQuantity(line, products.find(product => product.id === line.productId)).error;
+      fields.enteredQty = normalizedDraftQuantity(line, products.find(product => product.id === line.productId), unitName).error;
     } else {
       delete fields.enteredQty;
     }
@@ -442,11 +415,8 @@ export function ReplenishmentDraftEditor({
     lines.forEach((line, index) => {
       if (!line?.productId) return;
       const rowKey = line._rowKey || line.id || `line-${index}`;
-      const source = sourceFor(line);
-      if (!source) return;
-      const sourceKey = `${source.triggerType}|${source.documentType ?? ""}|${source.documentId ?? ""}|${source.itemId ?? ""}|${source.version ?? ""}`;
-      const signature = `${effectiveWarehouseId}|${line.productId}|${sourceKey}`;
-      targets.push({ rowKey, productId: line.productId, source, signature });
+      const signature = `${effectiveWarehouseId}|${line.productId}`;
+      targets.push({ rowKey, productId: line.productId, signature });
     });
     return targets;
   }, [effectiveWarehouseId, lines]);
@@ -502,7 +472,6 @@ export function ReplenishmentDraftEditor({
         ...(initialRequestId ? { requestId: initialRequestId } : {}),
         lines: snapshot.map((item) => ({
           productId: item.productId,
-          source: item.source,
         })),
       })
         .unwrap()
@@ -587,7 +556,7 @@ export function ReplenishmentDraftEditor({
     validSuggestionTargets,
   ]);
 
-  const captureError = useCallback((cause: unknown) => {
+  const captureError = (cause: unknown) => {
     if (!cause || typeof cause !== "object") {
       return {} as RequestError;
     }
@@ -600,7 +569,7 @@ export function ReplenishmentDraftEditor({
       return failure;
     }
     return failure;
-  }, []);
+  };
 
   const sendPendingSave = async (request: PendingSave) => {
     const response = request.update
@@ -614,9 +583,11 @@ export function ReplenishmentDraftEditor({
     message.success(
       request.submit
         ? "Đã gửi duyệt yêu cầu bổ sung."
-        : initialData?.resubmit
-          ? "Đã lưu và gửi lại yêu cầu bổ sung."
-          : "Đã lưu yêu cầu bổ sung.",
+        : initialData?.approvedEdit
+          ? "Đã lưu và gửi duyệt lại yêu cầu bổ sung."
+          : initialData?.resubmit
+            ? "Đã lưu và gửi lại yêu cầu bổ sung."
+            : "Đã lưu yêu cầu bổ sung.",
     );
     onSaved({ id: response.data.id, status: response.data.workflowStatus });
   };
@@ -649,7 +620,6 @@ export function ReplenishmentDraftEditor({
           : line.id
             ? { reasonNote: null }
             : {}),
-        source: line.source,
         ...(line.independentNeedConfirmed
           ? { independentNeedConfirmed: true }
           : {}),
@@ -693,6 +663,75 @@ export function ReplenishmentDraftEditor({
     await sendPendingSave(pending.current);
   };
 
+  const handleSaveFailure = (cause: unknown) => {
+    if (cause instanceof Error) {
+      setUncertain(pending.current !== null);
+      message.error(
+        pending.current
+          ? "Chưa nhận được kết quả lưu hợp lệ. Hãy thử lại."
+          : cause.message,
+      );
+      return;
+    }
+
+    const failure = captureError(cause);
+    const unknownOutcome = uncertainCommand(failure);
+    setUncertain(unknownOutcome && pending.current !== null);
+    if (!unknownOutcome) pending.current = null;
+
+    const latestEvals = failure.data?.details?.latestEvaluations;
+    if (
+      failure.data?.code === "ERR-RR-409-004" &&
+      Array.isArray(latestEvals) &&
+      latestEvals.length > 0
+    ) {
+      const currentSnapshot = pendingSubmitData?.values ?? values;
+      const warnings = checkEvaluationWarnings(
+        currentSnapshot.lines,
+        latestEvals,
+        products,
+        unitName,
+      );
+      if (warnings.length > 0) {
+        setSubmitWarnings(warnings);
+        setPendingSubmitData({
+          values: currentSnapshot,
+          evaluations: latestEvals,
+          submit: pendingSubmitData?.submit ?? false,
+        });
+        setConfirmSubmitOpen(true);
+        return;
+      }
+    }
+
+    const errStatus =
+      typeof failure.status === "number" ? failure.status : undefined;
+    const errMessage = commandError(failure, "");
+    if (
+      errStatus === 400 &&
+      initialData?.id &&
+      errMessage.includes("Đã có đơn mua")
+    ) {
+      setConfirmSubmitOpen(false);
+      setPendingSubmitData(null);
+      dispatch(
+        baseApi.util.invalidateTags([
+          { type: "Replenishments", id: initialData.id },
+          { type: "Replenishments", id: "LIST" },
+        ]),
+      );
+      onReturnToDetail?.(initialData.id);
+      return;
+    }
+
+    if (commandConflict(failure)) {
+      setConfirmSubmitOpen(false);
+      setPendingSubmitData(null);
+      onVersionConflict?.();
+      message.warning("Đề nghị vừa thay đổi, hãy tải lại.");
+    }
+  };
+
   const handleSave = async (submit: boolean) => {
     if (!canEvaluate || busy.current || productLookupPending.current) return;
     busy.current = true;
@@ -700,7 +739,7 @@ export function ReplenishmentDraftEditor({
     setInvalidLineNos([]);
     try {
       if (!pending.current) {
-        const errors = validateDraft(values, products, savedNeededOn);
+        const errors = validateDraft(values, products, savedNeededOn, unitName, packagingLabelText);
         setHasValidated(true);
         setTouchedQuantities(Object.fromEntries(Object.entries(errors.lines).flatMap(([key, fields]) =>
           fields.enteredQty ? [[key, true]] : [],
@@ -720,8 +759,8 @@ export function ReplenishmentDraftEditor({
             enteredQty: normalizedDraftQuantity(
               line,
               products.find((product) => product.id === line.productId),
+              unitName,
             ).enteredQty,
-            source: sourceFor(line),
           })),
         };
         const checkedDraft = latestDraft.current;
@@ -733,7 +772,6 @@ export function ReplenishmentDraftEditor({
           ...(initialData && { requestId: initialData.id }),
           lines: snapshot.lines.map((line) => ({
             productId: line.productId,
-            source: line.source,
             ...(line.id && { id: line.id }),
             ...(line.enteredUnit && { enteredUnit: line.enteredUnit }),
             ...(line.enteredQty && { enteredQty: String(line.enteredQty) }),
@@ -774,25 +812,7 @@ export function ReplenishmentDraftEditor({
         await sendPendingSave(pending.current);
       }
     } catch (cause) {
-      if (cause instanceof Error) {
-        setUncertain(pending.current !== null);
-        message.error(
-          pending.current
-            ? "Chưa nhận được kết quả lưu hợp lệ. Hãy thử lại."
-            : cause.message,
-        );
-      } else {
-        const failure = captureError(cause);
-        const unknownOutcome = uncertainCommand(failure);
-        setUncertain(unknownOutcome && pending.current !== null);
-        if (!unknownOutcome) pending.current = null;
-        if (commandConflict(failure)) {
-          setConfirmSubmitOpen(false);
-          setPendingSubmitData(null);
-          onVersionConflict?.();
-          message.warning("Đề nghị đã thay đổi. Kiểm tra lại dữ liệu nguồn trước khi lưu.");
-        }
-      }
+      handleSaveFailure(cause);
     } finally {
       busy.current = false;
     }
@@ -881,24 +901,7 @@ export function ReplenishmentDraftEditor({
       setPendingSubmitData(null);
       setDialogValidated(false);
     } catch (cause) {
-      if (cause instanceof Error) {
-        setUncertain(pending.current !== null);
-        const failure = pending.current
-          ? "Chưa nhận được kết quả lưu hợp lệ. Hãy thử lại."
-          : cause.message;
-        message.error(failure);
-      } else {
-        const failure = captureError(cause);
-        const unknownOutcome = uncertainCommand(failure);
-        setUncertain(unknownOutcome && pending.current !== null);
-        if (!unknownOutcome) pending.current = null;
-        if (commandConflict(failure)) {
-          setConfirmSubmitOpen(false);
-          setPendingSubmitData(null);
-          onVersionConflict?.();
-          message.warning("Đề nghị đã thay đổi. Kiểm tra lại dữ liệu nguồn trước khi lưu.");
-        }
-      }
+      handleSaveFailure(cause);
     } finally {
       busy.current = false;
     }
@@ -937,13 +940,12 @@ export function ReplenishmentDraftEditor({
     const isSingleEmptyLine =
       currentLines.length === 1 && !currentLines[0]?.productId;
 
-    const defaultUnit = product.units?.[0]?.code || product.baseUnit || "";
+    const defaultUnit = defaultDraftUnit(product);
 
     const newLine: DraftLine = {
       _rowKey: `row-${++rowKeySeq.current}`,
       productId: product.id,
       enteredUnit: defaultUnit,
-      sourceChoice: "MANUAL_OTHER",
       enteredQty: "",
       reasonNote: "",
     };
@@ -984,6 +986,13 @@ export function ReplenishmentDraftEditor({
   return (
     <>
       <div ref={editorRef} className="space-y-4 md:space-y-6">
+        {initialData?.approvedEdit && (
+          <Alert
+            type="warning"
+            showIcon
+            message="Đề nghị đang ở trạng thái Đã duyệt. Lưu sẽ gửi duyệt lại."
+          />
+        )}
         {uncertain && (
           <Alert
             type="warning"
@@ -1048,7 +1057,6 @@ export function ReplenishmentDraftEditor({
                   <ReplenishmentProductTable
                     lines={lines}
                     products={products}
-                    sources={sources}
                     warehouseId={effectiveWarehouseId}
                     requestId={initialData?.id}
                     authorized={authorized}
@@ -1061,14 +1069,14 @@ export function ReplenishmentDraftEditor({
                       const product = products.find((item) => item.id === line?.productId);
                       setTouchedQuantities((state) => ({
                         ...state,
-                        [key]: Boolean(line && normalizedDraftQuantity(line, product).error),
+                        [key]: Boolean(line && normalizedDraftQuantity(line, product, unitName).error),
                       }));
                     }}
                     onChange={(next) => {
                       setTouchedQuantities(state => Object.fromEntries(next.flatMap((line, index) => {
                         const key = line._rowKey ?? line.id ?? String(index);
                         const wasTouched = state[key] &&
-                          normalizedDraftQuantity(line, products.find(product => product.id === line.productId)).error;
+                          normalizedDraftQuantity(line, products.find(product => product.id === line.productId), unitName).error;
                         return wasTouched ? [[key, true]] : [];
                       })));
                       changeDraft({ ...draft, lines: next });
@@ -1090,6 +1098,7 @@ export function ReplenishmentDraftEditor({
               uncertain={uncertain}
               isInitialData={Boolean(initialData)}
               resubmit={initialData?.resubmit}
+              approvedEdit={initialData?.approvedEdit}
               values={values}
               errors={errors?.header}
               disabled={locked}
@@ -1138,9 +1147,11 @@ export function ReplenishmentDraftEditor({
                 : pendingSubmitData?.submit
                   ? "Gửi duyệt"
                   : initialData
-                    ? initialData.resubmit
-                      ? "Lưu và gửi lại"
-                      : "Lưu"
+                    ? initialData.approvedEdit
+                      ? "Lưu và gửi duyệt lại"
+                      : initialData.resubmit
+                        ? "Lưu và gửi lại"
+                        : "Lưu"
                     : "Lưu nháp"}
             </Button>
           </div>
@@ -1170,7 +1181,7 @@ export function ReplenishmentDraftEditor({
               const hasStockSufficient =
                 item.warnings?.includes("STOCK_SUFFICIENT");
               const qty = (value: string | number) =>
-                `${value}${item.baseUnit ? ` ${item.baseUnit}` : ""}`;
+                `${value}${item.baseUnit ? ` ${unitName(item.baseUnit)}` : ""}`;
               const statusMap: Record<string, string> = {
                 DRAFT: "Bản nháp",
                 SUBMITTED: "Chờ duyệt",
@@ -1283,7 +1294,7 @@ export function ReplenishmentDraftEditor({
                             Lượng đề nghị:{" "}
                             <strong className="text-text-main">
                               {formatDecimalNumber(item.enteredQty)}{" "}
-                              {item.enteredUnit || ""}
+                              {unitName(item.enteredUnit)}
                             </strong>{" "}
                             {item.enteredQtyConversions &&
                               `(${item.enteredQtyConversions}) `}

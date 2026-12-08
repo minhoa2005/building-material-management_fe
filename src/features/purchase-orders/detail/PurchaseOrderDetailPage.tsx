@@ -40,8 +40,7 @@ export const PurchaseOrderDetailPage: React.FC = () => {
   const [isRescheduleOpen, setIsRescheduleOpen] = useState(false);
   const canReadOrder = useHasPermission('purchase_order:read');
   const canCreateInspection = useHasPermission('goods_receipt_inspection:create');
-  const hasUpdate = useHasPermission('purchase_order:update');
-  const canRead = canReadOrder || hasUpdate;
+  const canRead = canReadOrder;
 
   const { data, error, isLoading, refetch } = useGetPurchaseOrderQuery(id ?? '', {
     skip: !id || !canRead,
@@ -90,7 +89,7 @@ export const PurchaseOrderDetailPage: React.FC = () => {
   const order = data.data;
   const date = (value: string | null) =>
     value ? formatDayVi(value) : '—';
-  const canReschedule = hasUpdate && ['OPEN', 'PARTIAL'].includes(order.workflowStatus);
+  const canReschedule = order.canManage === true && ['OPEN', 'PARTIAL'].includes(order.workflowStatus);
   const canReceive = canCreateInspection && ['OPEN', 'PARTIAL'].includes(order.workflowStatus);
   const summary = summaryQuery.data?.data;
   const totals = (summary?.quantities ?? []).reduce((sum, line) => ({
@@ -124,7 +123,7 @@ export const PurchaseOrderDetailPage: React.FC = () => {
     },
     {
       key: 'trips',
-      label: 'Lịch sử nhận & kiểm',
+      label: 'Lịch sử nhập kho',
       children: <PurchaseOrderReceivingHistoryTab poId={order.id} />,
     },
   ];
@@ -149,7 +148,7 @@ export const PurchaseOrderDetailPage: React.FC = () => {
               className="w-full md:w-auto"
               onClick={() => navigate(`/inspections/create?poId=${encodeURIComponent(order.id)}`)}
             >
-              Kiểm hàng
+              Tạo phiếu nhập kho
             </Button>
           )}
           <div className="w-full md:w-auto [&_button]:w-full md:[&_button]:w-auto">
@@ -170,6 +169,11 @@ export const PurchaseOrderDetailPage: React.FC = () => {
           <div>
             Trạng thái: <Tag>{orderLabels[order.workflowStatus] ?? '—'}</Tag>
           </div>
+          {order.sourceMode === 'DIRECT' && (
+            <div>
+              Loại đơn: <Tag className="text-(length:--font-size-sm) text-text-main!">Không tham chiếu</Tag>
+            </div>
+          )}
           <div>Ngày lập: {date(order.createdAt)}</div>
           <div className="flex flex-wrap items-center gap-2">
             <span>
@@ -222,7 +226,7 @@ export const PurchaseOrderDetailPage: React.FC = () => {
         <Alert
           type="info"
           showIcon
-          message="Đơn đang ở trạng thái Nháp. Kế toán cần mở đơn trước khi nhân viên kho tiếp nhận hàng."
+          message="Đơn đang ở trạng thái Nháp. Cần mở đơn trước khi nhân viên kho tiếp nhận hàng."
         />
       )}
       {order.outstandingStatus === 'UNKNOWN' && (
@@ -233,7 +237,7 @@ export const PurchaseOrderDetailPage: React.FC = () => {
         />
       )}
 
-      {/* 3 Tabs: Tiến độ dòng hàng, Chứng từ liên kết, Lịch sử nhận & kiểm */}
+      {/* 3 Tabs: Tiến độ dòng hàng, Chứng từ liên kết, Lịch sử nhập kho */}
       <Tabs
         activeKey={activeTab}
         className="status-tabs-wrap"
@@ -241,7 +245,7 @@ export const PurchaseOrderDetailPage: React.FC = () => {
         items={tabItems}
       />
 
-      {hasUpdate && isRescheduleOpen && (
+      {canReschedule && isRescheduleOpen && (
         <RescheduleExpectedOnModal
           order={order}
           onClose={() => setIsRescheduleOpen(false)}

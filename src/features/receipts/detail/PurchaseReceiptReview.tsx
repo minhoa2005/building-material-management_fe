@@ -1,13 +1,12 @@
 import { FieldError } from '@shared/components/FieldError';
-import { cartonLabel, useUnitName } from '@shared/lib/useUnitName';
-import { exactOrZero } from '@shared/lib/exactDecimal';
+import { resolveCartonSpec, useUnitName } from '@shared/lib/useUnitName';
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckOutlined, CloseOutlined, ExportOutlined, ReloadOutlined } from '@ant-design/icons';
-import { Alert, Button, Card, InlineValueSkeleton, Input, Modal, Table, Tag } from '@shared/ui';
+import { Alert, Button, Card, InlineValueSkeleton, Input, Modal, Table } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
 import { formatCurrency, formatDate, formatQuantity, sumDecimalValues, summarizeQuantitiesByUnit } from '@shared/lib';
-import { useCurrentRole, useIsMobile } from '@shared/hooks';
+import { useHasPermission, useIsMobile } from '@shared/hooks';
 import {
   ProductSpecificationCell,
   type ProductSpecInfo,
@@ -18,7 +17,6 @@ import type { PurchaseOrderLinePreview } from '@shared/types/purchase-orders/pur
 import type { ReceivingDocument, ReceivingDocumentLine } from '@shared/types/receiving/receiving.types';
 import { PurchaseReceiptReverseModal } from './PurchaseReceiptReverseModal';
 import type { useReceiptActions } from './hooks/useReceiptActions';
-import { getQualityTag } from './utils';
 
 export interface PurchaseReceiptReviewProps {
   receipt: ReceivingDocument;
@@ -37,7 +35,8 @@ interface ResolvedReceiptRow {
   unitPrice: string | null;
   poUnit: string | null;
   lineAmount: string | null;
-  note: string | null;
+  receivingNote: string | null;
+  poNote: string | null;
 }
 
 function renderLotBadge(line: ReceivingDocumentLine) {
@@ -77,8 +76,9 @@ export function PurchaseReceiptReview({
   onReload,
 }: PurchaseReceiptReviewProps) {
   const isMobile = useIsMobile();
-  const role = useCurrentRole().toLowerCase();
-  const canSeeFinancials = role === 'owner' || role === 'accountant';
+  const canUpdatePo = useHasPermission('purchase_order:update');
+  const canDirectPo = useHasPermission('purchase_order:direct');
+  const canSeeFinancials = canUpdatePo || canDirectPo;
   const lines = useMemo(() => receipt.lines ?? [], [receipt.lines]);
   const productLookup = useProductSpecLookup(lines);
   const unitName = useUnitName();
@@ -106,7 +106,8 @@ export function PurchaseReceiptReview({
         const enteredUnit = unitName(line.enteredUomCodeSnapshot || line.enteredUnit || line.packagingSnapshot?.packageUnit) || baseUnit;
         const sku = line.productSkuSnapshot ?? spec?.sku ?? poLine?.product?.sku ?? null;
         const name = line.productNameSnapshot ?? spec?.name ?? poLine?.product?.name ?? null;
-        const note = line.note ?? line.poLineNote ?? poLine?.note ?? line.details?.handlingNote ?? null;
+        const receivingNote = line.details?.handlingNote ?? line.note ?? null;
+        const poNote = line.poLineNote ?? poLine?.note ?? null;
         const unitPrice = canSeeFinancials
           ? (line.unitPurchasePrice ?? poLine?.unitPurchasePrice ?? null)
           : null;
@@ -124,7 +125,8 @@ export function PurchaseReceiptReview({
           unitPrice,
           poUnit,
           lineAmount,
-          note,
+          receivingNote,
+          poNote,
         };
       }),
     [lines, poLineMap, productLookup, canSeeFinancials, unitName],
@@ -158,7 +160,8 @@ export function PurchaseReceiptReview({
           lotSpec={row.line.lotSpec}
           packagingSnapshot={row.line.packagingSnapshot}
           baseUnit={row.baseUnit}
-          note={row.note}
+          note={row.poNote}
+          noteLabel="Ghi chú PO"
           fallbackText={row.line.details?.poLineId ?? row.line._id}
         />
       ),
@@ -198,14 +201,13 @@ export function PurchaseReceiptReview({
       key: 'uom',
       width: 120,
       render: (_: unknown, { line, baseUnit, enteredUnit }: ResolvedReceiptRow) => {
-        const perPackage = line.packagingSnapshot?.baseUnitsPerPackage ?? line.lotSpec?.piecesPerCarton;
-        const pkgUnit = cartonLabel(line, unitName);
+        const spec = resolveCartonSpec(line, unitName);
         return (
           <div className="space-y-0.5">
             <div className="font-medium text-text-main text-(length:--font-size-md)">{enteredUnit || '(thiếu ĐVT)'}</div>
-            {baseUnit && pkgUnit && perPackage != null && exactOrZero(perPackage).gt(0) && (
+            {baseUnit && spec && (
               <div className="text-(length:--font-size-sm) text-text-secondary tabular-nums">
-                ({formatQuantity(perPackage, baseUnit)}/{pkgUnit})
+                ({formatQuantity(spec.perPackage, baseUnit)}/{spec.cartonUnit})
               </div>
             )}
           </div>
@@ -218,16 +220,15 @@ export function PurchaseReceiptReview({
       align: 'right',
       width: 185,
       render: (_: unknown, { line, baseUnit, enteredUnit }: ResolvedReceiptRow) => {
-        const perPackage = line.packagingSnapshot?.baseUnitsPerPackage ?? line.lotSpec?.piecesPerCarton;
-        const pkgUnit = cartonLabel(line, unitName);
+        const spec = resolveCartonSpec(line, unitName);
         return (
           <div className="text-right space-y-0.5">
             <div className="tabular-nums font-semibold text-text-main text-(length:--font-size-md)">
               {formatQuantity(line.qtyBase, baseUnit)}
             </div>
-            {baseUnit && pkgUnit && perPackage != null && exactOrZero(perPackage).gt(0) && (
+            {baseUnit && spec && (
               <div className="text-(length:--font-size-sm) text-text-secondary tabular-nums">
-                {formatCartons(line.qtyBase, perPackage, baseUnit, pkgUnit)}
+                {formatCartons(line.qtyBase, spec.perPackage, baseUnit, spec.cartonUnit)}
               </div>
             )}
             {line.enteredQty !== undefined && (line.enteredQty !== line.qtyBase || enteredUnit !== baseUnit) && (
@@ -263,18 +264,14 @@ export function PurchaseReceiptReview({
         ]
       : []),
     {
-      title: 'Chất lượng',
-      key: 'qualityCode',
-      align: 'center',
-      width: 120,
-      render: (_: unknown, { line }: ResolvedReceiptRow) => {
-        const q = getQualityTag(line.details?.qualityCode);
-        return (
-          <Tag color={q.color} className="text-(length:--font-size-sm) text-text-main!">
-            {q.label}
-          </Tag>
-        );
-      },
+      title: 'Ghi chú nhận hàng',
+      key: 'receivingNote',
+      width: 180,
+      render: (_: unknown, row: ResolvedReceiptRow) => (
+        <span className="text-(length:--font-size-sm) text-text-secondary break-words">
+          {row.receivingNote || '—'}
+        </span>
+      ),
     },
   ];
 
@@ -434,7 +431,15 @@ export function PurchaseReceiptReview({
           )}
 
           {receipt.workflowStatus === 'REVERSED' && (
-            <Alert type="warning" message="Phiếu đã được hoàn tác." />
+            <Alert
+              type="warning"
+              message="Phiếu đã được hoàn tác."
+              description={
+                actions.source.data?.data?.workflowStatus === 'CLOSED'
+                  ? 'Đơn mua hàng đang ở trạng thái Đã đóng. Kế toán cần mở lại đơn mua hàng trước khi tạo phiếu nhập kho mới.'
+                  : undefined
+              }
+            />
           )}
         </div>
       )}
@@ -443,9 +448,7 @@ export function PurchaseReceiptReview({
         {isMobile ? (
           <div className="space-y-3">
             {resolvedLines.map((row) => {
-              const perPackage = row.line.packagingSnapshot?.baseUnitsPerPackage ?? row.line.lotSpec?.piecesPerCarton;
-              const pkgUnit = cartonLabel(row.line, unitName);
-              const quality = getQualityTag(row.line.details?.qualityCode);
+              const spec = resolveCartonSpec(row.line, unitName);
               return (
                 <article
                   key={row.line._id}
@@ -455,9 +458,6 @@ export function PurchaseReceiptReview({
                     <span className="inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-sm bg-bg-app px-1.5 text-(length:--font-size-sm) font-semibold text-text-secondary tabular-nums">
                       #{row.line.lineNo ?? row.index + 1}
                     </span>
-                    <Tag color={quality.color} className="m-0 text-(length:--font-size-sm) text-text-main!">
-                      {quality.label}
-                    </Tag>
                   </div>
                   <ProductSpecificationCell
                     sku={row.sku}
@@ -466,9 +466,15 @@ export function PurchaseReceiptReview({
                     lotSpec={row.line.lotSpec}
                     packagingSnapshot={row.line.packagingSnapshot}
                     baseUnit={row.baseUnit}
-                    note={row.note}
+                    note={row.poNote}
+                    noteLabel="Ghi chú PO"
                     fallbackText={row.line.details?.poLineId ?? row.line._id}
                   />
+                  {row.receivingNote && (
+                    <div className="text-(length:--font-size-sm) text-text-secondary break-words">
+                      Ghi chú nhận hàng: <span className="text-text-main">{row.receivingNote}</span>
+                    </div>
+                  )}
                   <dl className="m-0 grid grid-cols-2 gap-3 border-t border-border-divider pt-3 text-(length:--font-size-sm)">
                     <div className="min-w-0">
                       <dt className="text-text-secondary mb-1">Mã lô</dt>
@@ -484,9 +490,9 @@ export function PurchaseReceiptReview({
                         <div className="tabular-nums font-semibold text-text-main text-(length:--font-size-md)">
                           {formatQuantity(row.line.qtyBase, row.baseUnit)}
                         </div>
-                        {row.baseUnit && pkgUnit && perPackage != null && exactOrZero(perPackage).gt(0) && (
+                        {row.baseUnit && spec && (
                           <div className="text-text-secondary tabular-nums">
-                            {formatCartons(row.line.qtyBase, perPackage, row.baseUnit, pkgUnit)}
+                            {formatCartons(row.line.qtyBase, spec.perPackage, row.baseUnit, spec.cartonUnit)}
                           </div>
                         )}
                         {row.line.enteredQty !== undefined && (row.line.enteredQty !== row.line.qtyBase || row.enteredUnit !== row.baseUnit) && (

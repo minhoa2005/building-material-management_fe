@@ -9,13 +9,14 @@ import { useDebounce } from '@shared/hooks/useDebounce';
 import {
   useGetInspectionsQuery,
 } from '../api/inspectionsApi';
+import { getInspectionDisplayStatus } from '../inspectionStatus';
 import type { InspectionDocument } from '@shared/types/inspections/inspection.types';
 
 const INSPECTION_STATUS_TABS: readonly StatusTabDefinition[] = [
   { key: 'all', label: 'Tất cả' },
-  { key: 'confirmed', label: 'Đã chốt kiểm', status: 'CONFIRMED' },
+  { key: 'confirmed', label: 'Đã nhập kho', status: 'CONFIRMED' },
+  { key: 'draft', label: 'Nháp', status: 'DRAFT' },
   { key: 'cancelled', label: 'Đã hủy', status: 'CANCELLED' },
-  { key: 'draft', label: 'Bản nháp', status: 'DRAFT' },
 ];
 
 export const InspectionsListPage: React.FC = () => {
@@ -64,14 +65,25 @@ export const InspectionsListPage: React.FC = () => {
       dataIndex: 'documentNo',
       key: 'documentNo',
       width: 200,
-      render: (docNo: string, record) => (
-        <Link
-          to={`/inspections/${record._id}`}
-          className="whitespace-nowrap font-mono text-(length:--font-size-md) font-semibold text-brand hover:underline text-left"
-        >
-          {docNo || record?.documentNo || '—'}
-        </Link>
-      ),
+      render: (docNo: string, record) => {
+        const primaryCode = record?.receiptCode || docNo || record?.documentNo || '—';
+        const draftCode = record?.receiptCode ? (docNo || record?.documentNo) : undefined;
+        return (
+          <div className="space-y-0.5">
+            <Link
+              to={`/inspections/${record._id}`}
+              className="block whitespace-nowrap font-mono text-(length:--font-size-md) font-semibold text-brand hover:underline text-left"
+            >
+              {primaryCode}
+            </Link>
+            {draftCode && (
+              <div className="font-mono text-(length:--font-size-sm) text-text-secondary">
+                {draftCode}
+              </div>
+            )}
+          </div>
+        );
+      },
     },
     {
       title: 'Đơn mua hàng',
@@ -104,9 +116,9 @@ export const InspectionsListPage: React.FC = () => {
       ),
     },
     {
-      title: 'Số phiếu giao',
+      title: 'Số chứng từ giao',
       key: 'deliveryReference',
-      width: 140,
+      width: 150,
       render: (_, record) => (
         <span className="text-(length:--font-size-md) break-words text-text-main">
           {record?.header?.deliveryReference || '—'}
@@ -115,42 +127,32 @@ export const InspectionsListPage: React.FC = () => {
     },
     {
       title: 'Trạng thái',
-      dataIndex: 'workflowStatus',
-      key: 'workflowStatus',
-      width: 130,
-      render: (st: string) => {
-        let label = '—';
-        let color: 'success' | 'warning' | 'error' | 'default' = 'default';
-        if (st === 'CONFIRMED' || st === 'COMPLETED') {
-          label = 'Đã chốt kiểm';
-          color = 'success';
-        } else if (st === 'DRAFT') {
-          label = 'Bản nháp';
-          color = 'warning';
-        } else if (st === 'CANCELLED') {
-          label = 'Đã hủy';
-          color = 'error';
-        }
-        return <Tag color={color} className="text-(length:--font-size-sm) text-text-main!">{label}</Tag>;
+      key: 'displayStatus',
+      width: 140,
+      render: (_, record) => {
+        const statusInfo = getInspectionDisplayStatus(record);
+        return <Tag color={statusInfo.color} className="text-(length:--font-size-sm) text-text-main!">{statusInfo.label}</Tag>;
       },
     },
     {
       title: 'Phiếu nhập',
       key: 'gr',
       width: 140,
-      render: (_, record) =>
-        record?.goodsReceiptId ? (
+      render: (_, record) => {
+        const receiptId = record?.receiptId ?? record?.goodsReceiptId;
+        return receiptId ? (
           <Button
             size="small"
             variant="outline"
             leftIcon={<FileTextOutlined />}
-            onClick={() => navigate(`/receipts/${encodeURIComponent(record.goodsReceiptId!)}?kind=PURCHASE`)}
+            onClick={() => navigate(`/receipts/${encodeURIComponent(receiptId)}?kind=PURCHASE`)}
           >
             Phiếu nhập
           </Button>
         ) : (
           <span className="text-(length:--font-size-sm) text-text-secondary">—</span>
-        ),
+        );
+      },
     },
     {
       title: 'Thao tác',
@@ -171,14 +173,14 @@ export const InspectionsListPage: React.FC = () => {
 
   return (
     <PageContainer>
-      <PageHeader title="Kiểm hàng" />
+      <PageHeader title="Tạo phiếu nhập kho" />
 
       {/* Thanh tìm kiếm và hành động (không nền trắng) */}
       <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-4">
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
           <Input
-            placeholder="Tìm theo số phiếu, người giao..."
-            aria-label="Tìm phiếu kiểm hàng"
+            placeholder="Tìm theo mã phiếu nhập (GR), mã nháp, số chứng từ giao..."
+            aria-label="Tìm phiếu nhập kho"
             value={searchTerm}
             maxLength={100}
             onChange={(e) => {
@@ -187,7 +189,7 @@ export const InspectionsListPage: React.FC = () => {
             }}
             allowClear
             prefix={<SearchOutlined className="text-text-muted" />}
-            className="w-full sm:w-72"
+            className="w-full sm:w-80"
           />
           <span className="text-xs text-text-secondary" aria-live="polite">
             Tổng số: <strong className="text-text-main font-semibold tabular-nums">{total}</strong> phiếu
@@ -201,7 +203,7 @@ export const InspectionsListPage: React.FC = () => {
               className="w-full md:order-2 md:w-auto"
               onClick={() => navigate('/inspections/create')}
             >
-              Kiểm hàng
+              Tạo phiếu nhập kho
             </Button>
           )}
           <div className="flex flex-wrap items-center gap-2 md:order-1">
@@ -216,7 +218,7 @@ export const InspectionsListPage: React.FC = () => {
               Làm mới
             </Button>
             <div className="flex-1 md:flex-none [&_button]:w-full md:[&_button]:w-auto">
-              <ExcelExportButton url="/goods-inspections" title="Kiem hang" params={filters} disabled={loading || isFetching || isError} />
+              <ExcelExportButton url="/goods-inspections" title="Phieu nhap kho" params={filters} disabled={loading || isFetching || isError} />
             </div>
           </div>
         </div>
@@ -231,13 +233,13 @@ export const InspectionsListPage: React.FC = () => {
           items={tabItems}
         />
 
-        {!loading && isError && <Alert type="error" showIcon message="Không tải được danh sách phiếu kiểm hàng. Hãy làm mới để thử lại." />}
+        {!loading && isError && <Alert type="error" showIcon message="Không tải được danh sách phiếu nhập kho. Hãy làm mới để thử lại." />}
         {isMobile ? (
           loading ? (
             <TableSkeleton
               rows={4}
               columns={3}
-              ariaLabel="Đang tải danh sách phiếu kiểm hàng"
+              ariaLabel="Đang tải danh sách phiếu nhập kho"
             />
           ) : items.length === 0 ? (
             <div className="py-6">
@@ -246,35 +248,35 @@ export const InspectionsListPage: React.FC = () => {
                   isError
                     ? 'Không có dữ liệu để hiển thị.'
                     : q || status
-                      ? 'Không tìm thấy phiếu kiểm phù hợp.'
-                      : 'Chưa có phiếu kiểm hàng nào.'
+                      ? 'Không tìm thấy phiếu nhập kho phù hợp.'
+                      : 'Chưa có phiếu nhập kho nào.'
                 }
               />
             </div>
           ) : (
             <div className="space-y-3">
               {items.map((record) => {
-                const st = record.workflowStatus;
-                const statusInfo =
-                  st === 'CONFIRMED' || st === 'COMPLETED'
-                    ? { label: 'Đã chốt kiểm', color: 'success' as const }
-                    : st === 'DRAFT'
-                      ? { label: 'Bản nháp', color: 'warning' as const }
-                      : st === 'CANCELLED'
-                        ? { label: 'Đã hủy', color: 'error' as const }
-                        : { label: '—', color: 'default' as const };
+                const statusInfo = getInspectionDisplayStatus(record);
+                const receiptId = record.receiptId ?? record.goodsReceiptId;
                 return (
                   <article
                     key={record._id}
                     className="rounded-lg border border-border-divider bg-bg-card p-4 space-y-3"
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2">
-                      <Link
-                        to={`/inspections/${record._id}`}
-                        className="font-mono text-(length:--font-size-md) font-semibold text-brand hover:underline break-all"
-                      >
-                        {record.documentNo || '—'}
-                      </Link>
+                      <div className="min-w-0 space-y-0.5">
+                        <Link
+                          to={`/inspections/${record._id}`}
+                          className="block font-mono text-(length:--font-size-md) font-semibold text-brand hover:underline break-all"
+                        >
+                          {record.receiptCode || record.documentNo || '—'}
+                        </Link>
+                        {record.receiptCode && record.documentNo && (
+                          <div className="font-mono text-(length:--font-size-sm) text-text-secondary break-all">
+                            {record.documentNo}
+                          </div>
+                        )}
+                      </div>
                       <Tag color={statusInfo.color} className="m-0 text-(length:--font-size-sm) text-text-main!">
                         {statusInfo.label}
                       </Tag>
@@ -299,7 +301,7 @@ export const InspectionsListPage: React.FC = () => {
                         </dd>
                       </div>
                       <div className="min-w-0">
-                        <dt className="text-text-secondary">Số phiếu giao</dt>
+                        <dt className="text-text-secondary">Số chứng từ giao</dt>
                         <dd className="m-0 text-text-main break-words">
                           {record.header?.deliveryReference || '—'}
                         </dd>
@@ -314,12 +316,12 @@ export const InspectionsListPage: React.FC = () => {
                       >
                         Xem chi tiết
                       </Button>
-                      {record.goodsReceiptId && (
+                      {receiptId && (
                         <Button
                           variant="outline"
                           leftIcon={<FileTextOutlined />}
                           className="flex-1"
-                          onClick={() => navigate(`/receipts/${encodeURIComponent(record.goodsReceiptId!)}?kind=PURCHASE`)}
+                          onClick={() => navigate(`/receipts/${encodeURIComponent(receiptId)}?kind=PURCHASE`)}
                         >
                           Phiếu nhập
                         </Button>
@@ -360,7 +362,7 @@ export const InspectionsListPage: React.FC = () => {
                 <TableSkeleton
                   rows={5}
                   columns={7}
-                  ariaLabel="Đang tải danh sách phiếu kiểm hàng"
+                  ariaLabel="Đang tải danh sách phiếu nhập kho"
                 />
               ) : (
                 <div className="py-6">
@@ -369,8 +371,8 @@ export const InspectionsListPage: React.FC = () => {
                       isError
                         ? 'Không có dữ liệu để hiển thị.'
                         : q || status
-                          ? 'Không tìm thấy phiếu kiểm phù hợp.'
-                          : 'Chưa có phiếu kiểm hàng nào.'
+                          ? 'Không tìm thấy phiếu nhập kho phù hợp.'
+                          : 'Chưa có phiếu nhập kho nào.'
                     }
                   />
                 </div>
