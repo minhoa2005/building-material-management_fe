@@ -265,12 +265,12 @@ export function MovementList({
           <div className="grid grid-cols-1 gap-3 md:grid-cols-12 md:items-end">
             <div className={mode === 'move' ? 'md:col-span-5' : 'md:col-span-4'}>
               <label htmlFor="movement-search-input" className="mb-1 block text-xs font-semibold text-text-main">
-                Tìm mã đơn
+                {mode === 'move' ? 'Tìm mã đơn hoặc mã sản phẩm' : 'Tìm mã đơn'}
               </label>
               <Input
                 id="movement-search-input"
-                aria-label="Tìm mã đơn"
-                placeholder="Nhập mã đơn cần tìm…"
+                aria-label={mode === 'move' ? 'Tìm mã đơn hoặc mã sản phẩm' : 'Tìm mã đơn'}
+                placeholder={mode === 'move' ? 'Mã đơn, mã/tên sản phẩm hoặc lô…' : 'Nhập mã đơn cần tìm…'}
                 prefix={<SearchOutlined className="text-text-muted" />}
                 value={filters.q}
                 maxLength={80}

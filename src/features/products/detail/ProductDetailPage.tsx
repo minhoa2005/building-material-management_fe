@@ -38,6 +38,7 @@ import { ProductImageGallery } from "./components/ProductImageGallery";
 import { ProductEditModal } from "./components/ProductEditModal";
 import { ProductToggleStatusModal } from "../list/components/ProductToggleStatusModal";
 import { formatMetreDimensions, formatNominalSize } from '@shared/lib/units';
+import { ProductMovementHistory } from '@features/warehouse-stock/ProductMovementHistory';
 
 export const ProductDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -45,9 +46,10 @@ export const ProductDetailPage: React.FC = () => {
   const role = useCurrentRole();
   const isOwner = role === "owner";
   const canUpdate = useHasPermission("product:update");
+  const canSeeMovements = useHasPermission("stock_movement:read");
 
   const [activeTab, setActiveTab] = useState<
-    "conversions" | "conversionHistory" | "policies"
+    "conversions" | "conversionHistory" | "policies" | "movements"
   >("conversions");
   const [conversionModalOpen, setConversionModalOpen] = useState(false);
   const [policyModalOpen, setPolicyModalOpen] = useState(false);
@@ -534,10 +536,15 @@ export const ProductDetailPage: React.FC = () => {
                   },
                 ]
               : []),
+            ...(canSeeMovements
+              ? [{ key: "movements", label: "Lịch sử di chuyển hàng" }]
+              : []),
           ]}
         />
 
-        {activeTab !== "policies" ? (
+        {activeTab === "movements" && id ? (
+          <ProductMovementHistory productId={id} />
+        ) : activeTab !== "policies" ? (
           <Table
             columns={conversionColumns}
             dataSource={

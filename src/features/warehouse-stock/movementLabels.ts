@@ -1,0 +1,36 @@
+/** Readable names of stock transaction operations, shared by the movement log and the product history (10/12/2026). */
+export const OPERATION_LABELS: Record<string, string> = {
+  POST: 'Ghi sổ',
+  REVERSE: 'Bỏ ghi',
+  CONFIRM: 'Xác nhận',
+  OPENING: 'Tồn đầu kỳ',
+  RELOCATE: 'Chuyển vị trí',
+  SALES_PICK: 'Soạn hàng bán',
+  SALES_ISSUE: 'Xuất bán',
+  SALES_GOODS_ISSUE: 'Xuất bán',
+  GOODS_ISSUE: 'Xuất kho',
+  OTHER_ISSUE: 'Xuất khác',
+  PURCHASE_RECEIPT: 'Nhập mua',
+  PURCHASE_PUTAWAY: 'Cất hàng nhập mua',
+  REVERSE_PURCHASE_RECEIPT: 'Hủy nhập mua',
+  OTHER_RECEIPT: 'Nhập khác',
+  REVERSE_OTHER_RECEIPT: 'Hủy nhập khác',
+  TRANSFER_DISPATCH: 'Xuất chuyển kho',
+  TRANSFER_ISSUE: 'Xuất chuyển kho',
+  TRANSFER_RECEIPT: 'Nhận hàng chuyển kho',
+  TRANSFER_PUTAWAY: 'Cất hàng chuyển kho',
+  TRANSFER_LOSS: 'Hao hụt chuyển kho',
+  CUSTOMER_RETURN_RECEIPT: 'Nhận hàng khách trả',
+  REVERSE_CR_RECEIPT: 'Hủy nhận hàng khách trả',
+  SUPPLIER_DISPATCH: 'Xuất trả nhà cung cấp',
+  REVERSE_SR_DISPATCH: 'Hủy xuất trả nhà cung cấp',
+  CUSTODY_RECEIPT: 'Nhận hàng giữ hộ',
+  REVERSE_CUSTODY_RECEIPT: 'Hủy nhận hàng giữ hộ',
+  CUSTODY_RELEASE: 'Trả hàng giữ hộ',
+  CUSTODY_HANDBACK: 'Hoàn trả hàng giữ hộ',
+  STOCKTAKE_CLOSE: 'Chốt kiểm kê',
+  DELIVERY_CONFIRMATION: 'Xác nhận giao hàng',
+};
+
+/** Unknown codes stay visible as they are, never hidden. */
+export const operationLabel = (operation: string) => OPERATION_LABELS[operation] ?? operation;
