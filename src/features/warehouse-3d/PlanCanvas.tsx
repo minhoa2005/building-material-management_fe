@@ -4,6 +4,7 @@ import { SLOT_COLORS } from './plan-colors';
 import { corners, offsetWall, palletCorners, palletHeight, slotCorners } from './layout-geometry';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@shared/ui';
+import { isReceivingZone } from './drawing-slots';
 import { handlePoint, moveSlotGroup, resizeSlot, resizeZone, SLOT_HANDLES, type SlotHandle, type SlotRect } from './slot-resize';
 import type { Layout, Point, Slot, Zone } from './types';
 
@@ -548,7 +549,7 @@ export function PlanCanvas({
             setRectangle(makeRectangle(d.start, p, drawingSlot));
           } else if (d.zoneHandle && d.zone && !placingDoor) {
             const zone = layout.zones?.find((z) => z.id === d.zone);
-            if (zone) setZoneResize(resizeZone(zone, d.zoneHandle, { x: p.x - d.start.x, y: d.start.y - p.y }));
+            if (zone) setZoneResize(resizeZone(zone, d.zoneHandle, { x: p.x - d.start.x, y: d.start.y - p.y }, isReceivingZone(layout, zone) && zone.slots.length === 1));
           } else if (d.handle && d.slot && !placingDoor) {
             const zone = layout.zones?.find((z) => z.id === d.zone);
             const slot = zone?.slots.find((s) => s.id === d.slot);
@@ -631,7 +632,7 @@ export function PlanCanvas({
             const zone = layout.zones?.find((z) => z.id === d.zone);
             const end = new DOMPoint(event.clientX, event.clientY).matrixTransform(d.inverse);
             if (d.moved && zone) {
-              const next = resizeZone(zone, d.zoneHandle, { x: end.x - d.start.x, y: d.start.y - end.y });
+              const next = resizeZone(zone, d.zoneHandle, { x: end.x - d.start.x, y: d.start.y - end.y }, isReceivingZone(layout, zone) && zone.slots.length === 1);
               if (next.x !== zone.x || next.y !== zone.y || next.width !== zone.width || next.length !== zone.length) onZoneResize?.(next);
             }
             setZoneResize(null);
@@ -932,7 +933,7 @@ export function PlanCanvas({
                         </polygon>
                       );
                     })}
-                    {active && !multi && editable && !drawingZone && !drawingSlot && !placingDoor && SLOT_HANDLES.map((handle) => {
+                    {active && !isReceivingZone(layout, zone) && !multi && editable && !drawingZone && !drawingSlot && !placingDoor && SLOT_HANDLES.map((handle) => {
                       const local = handlePoint(slot, handle);
                       const world = slotCorners(zone, { ...slot, x: local.x, y: local.y, width: 0.01, length: 0.01 })[0];
                       const corner = handle.sx !== 0 && handle.sy !== 0;
@@ -955,7 +956,7 @@ export function PlanCanvas({
                   </g>
                   );
                 })}
-                {selectedZone === zone.id && editable && !zone.slots.some((slot) => slot.id === selectedSlot) && !drawingZone && !drawingSlot && !placingDoor &&
+                {selectedZone === zone.id && editable && (isReceivingZone(layout, zone) || !zone.slots.some((slot) => slot.id === selectedSlot)) && !drawingZone && !drawingSlot && !placingDoor &&
                   SLOT_HANDLES.map((handle) => {
                     const r = (zone.rotation * Math.PI) / 180;
                     const local = handlePoint({ x: 0, y: 0, width: zone.width, length: zone.length }, handle);

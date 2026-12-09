@@ -18,6 +18,26 @@ export function nextZoneName(layout: Layout) {
   for (let n = (layout.zones?.length ?? 0) + 1; ; n++) if (!used.has(`khu ${n}`)) return `Khu ${n}`;
 }
 
+export function isReceivingZone(layout: Layout, zone: Zone) {
+  const name = (layout.functions?.find(fn => fn.id === zone.functionId)?.name ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  return !/tap ket|cach ly|ky gui|giu ho/.test(name) && /nhan|receiving/.test(name);
+}
+
+export function fitReceivingSlots(layout: Layout, codes: string[]): Layout {
+  const taken = takenSlotNames(layout, codes);
+  const zones = layout.zones?.map(zone => {
+    if (!isReceivingZone(layout, zone)) return zone;
+    const links = new Set(zone.slots.map(slot => slot.locationId).filter(Boolean));
+    if (links.size > 1) return zone; // The editor asks which existing location to keep on the drawing.
+    const slot = zone.slots.find(item => item.locationId) ?? zone.slots[0] ?? {
+      id: crypto.randomUUID(), name: nextSlotName({...zone, name: zone.name.slice(0, 44)}, taken),
+    };
+    taken.add(slot.name.toLocaleLowerCase('vi'));
+    return {...zone, slots: [{...slot, x: 0, y: 0, width: zone.width, length: zone.length}]};
+  });
+  return {...layout, zones};
+}
+
 export function drawingSlots(layout?: Layout) {
   return (layout?.zones ?? []).flatMap(zone => zone.slots.map(slot => ({
     ...slot,

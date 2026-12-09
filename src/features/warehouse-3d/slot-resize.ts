@@ -68,7 +68,7 @@ export function freeSpotForCopy(zone: Pick<Zone, 'width' | 'length' | 'slots'>, 
  * Resizes a zone by one of its 8 handles (world-space drag). The opposite side stays put, sizes use a 1 cm grid,
  * never drop below 10 cm and never cut through a slot; slots keep their place on the floor.
  */
-export function resizeZone(zone: Zone, handle: SlotHandle, delta: Point): Zone {
+export function resizeZone(zone: Zone, handle: SlotHandle, delta: Point, fullZoneSlot = false): Zone {
   const r = (zone.rotation * Math.PI) / 180, c = Math.cos(r), s = Math.sin(r);
   const local = { x: delta.x * c + delta.y * s, y: -delta.x * s + delta.y * c };
   const cm = (value: number) => Math.round(value * 100) / 100;
@@ -77,7 +77,7 @@ export function resizeZone(zone: Zone, handle: SlotHandle, delta: Point): Zone {
     if (side < 0) return { start: cm(Math.min(lo, size - MIN_SLOT_SIZE, move)), end: size };
     return { start: 0, end: size };
   };
-  const slots = zone.slots;
+  const slots = fullZoneSlot ? [] : zone.slots;
   const x = axis(zone.width, handle.sx, local.x, Math.min(...slots.map(slot => slot.x)), Math.max(...slots.map(slot => slot.x + slot.width)));
   const y = axis(zone.length, handle.sy, local.y, Math.min(...slots.map(slot => slot.y)), Math.max(...slots.map(slot => slot.y + slot.length)));
   const fix = (value: number) => Math.round(value * 1000) / 1000;
@@ -87,7 +87,7 @@ export function resizeZone(zone: Zone, handle: SlotHandle, delta: Point): Zone {
     y: fix(zone.y + x.start * s + y.start * c),
     width: fix(x.end - x.start),
     length: fix(y.end - y.start),
-    slots: x.start || y.start ? slots.map(slot => ({ ...slot, x: fix(slot.x - x.start), y: fix(slot.y - y.start) })) : slots,
+    slots: fullZoneSlot ? zone.slots.map(slot => ({...slot, x: 0, y: 0, width: fix(x.end - x.start), length: fix(y.end - y.start)})) : x.start || y.start ? slots.map(slot => ({ ...slot, x: fix(slot.x - x.start), y: fix(slot.y - y.start) })) : slots,
   };
 }
 

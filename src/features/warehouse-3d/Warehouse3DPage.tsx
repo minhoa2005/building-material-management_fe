@@ -20,7 +20,7 @@ import { layoutProblem } from './validation';
 import { NewZoneForm, ZoneDetails, type DrawnRect, type DrawnSlot } from './ZonesPanel';
 import { applicationIssues, containmentIssues, heightWarnings, offsetWall, resizeEdge } from './layout-geometry';
 import { area, type Layout, type Point, type Slot } from './types';
-import { drawingSlots, nextSlotName, nextZoneName, takenSlotNames, duplicateSlots } from './drawing-slots';
+import { fitReceivingSlots, isReceivingZone, drawingSlots, nextSlotName, nextZoneName, takenSlotNames, duplicateSlots } from './drawing-slots';
 import { DesignTools, PlanLegend, type ActiveTool, type DesignMode } from './DesignTools';
 import { DoorForm, EdgeDetails, OutlineDraft, WarehouseOverview } from './FloorInspector';
 import { LocationLinks } from './LocationLinks';
@@ -63,9 +63,9 @@ function Editor({
   const editable = useHasPermission('warehouse_location:update');
   const canCreateLocation = useHasPermission('warehouse_location:create');
   const [layout, setLayout] = useState<Layout>(
-    () => warehouse.layout3d ? { ...warehouse.layout3d, zones:warehouse.layout3d.zones?.map(zone=>({
+    () => warehouse.layout3d ? fitReceivingSlots({ ...warehouse.layout3d, zones:warehouse.layout3d.zones?.map(zone=>({
       ...zone,slots:zone.slots.map(slot=>{const copy={...slot};delete copy.pallets;delete copy.palletPlan;return copy;})
-    })) } : { points: [], height: Number(warehouse.clearHeightMm) / 1000 || 4, doors: [] },
+    })) }, warehouse.locations.map(row => row.code)) : { points: [], height: Number(warehouse.clearHeightMm) / 1000 || 4, doors: [] },
   );
   const [closed, setClosed] = useState(!!warehouse.layout3d);
   const [history, setHistory] = useState<{ layout: Layout; closed: boolean }[]>([]);
@@ -114,7 +114,8 @@ function Editor({
   const [doorHeight, setDoorHeight] = useState(3);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
-  const [dirty, setDirty] = useState(false);
+  const [dirty, setDirty] = useState(() => layout.zones?.some((zone, index) => isReceivingZone(layout, zone) &&
+    JSON.stringify(zone.slots.map(({id,x,y,width,length}) => [id,x,y,width,length])) !== JSON.stringify(warehouse.layout3d?.zones?.[index]?.slots.map(({id,x,y,width,length}) => [id,x,y,width,length]))) ?? false);
   const [save, { isLoading }] = useSaveWarehouseLayoutMutation();
 
   const edgeCount = closed ? layout.points.length : Math.max(0, layout.points.length - 1);
@@ -180,7 +181,8 @@ function Editor({
     setLength(round3(nextLength));
   };
 
-  const problem = closed ? layoutProblem(layout) : 'Khép kín mặt bằng để tiếp tục.';
+  const unresolvedReceiving = layout.zones?.find(zone => isReceivingZone(layout, zone) && zone.slots.length > 1);
+  const problem = closed ? (unresolvedReceiving ? `Chọn vị trí cần giữ trên sơ đồ cho khu ${unresolvedReceiving.name}.` : layoutProblem(layout)) : 'Khép kín mặt bằng để tiếp tục.';
   const spatialIssues = closed ? applicationIssues(layout) : [];
   const warnings = heightWarnings(layout);
   const unchangedSinceApply = applied === JSON.stringify(layout);
@@ -200,6 +202,7 @@ function Editor({
     if (params.has('locationId')) setParams(current => { const next = new URLSearchParams(current); next.delete('locationId'); return next; }, { replace: true });
   };
   const editZones = (next: Layout) => {
+    next = fitReceivingSlots(next, warehouse.locations.map(row => row.code));
     if (!validateZones(next)) return false;
     commit(next);
     const placing = targetLocation && warehouse.locations.find(location => location.id === targetLocation);
@@ -365,6 +368,10 @@ function Editor({
   const removeSlots = async (chosen?: string[], zoneId?: string) => {
     if (!editable || isLoading || deleting.isLoading || !closed) return false;
     const ids = new Set(chosen ?? (selectedSlots.length ? selectedSlots : selectedSlot !== 'new' ? [selectedSlot] : []));
+    if (layout.zones?.some(zone => zone.id !== zoneId && isReceivingZone(layout, zone) && zone.slots.some(slot => ids.has(slot.id)))) {
+      toast.info('Ô nhận hàng phủ toàn khu. Hãy chỉnh khu vực để thay đổi ô.');
+      return true;
+    }
     const picked = (layout.zones ?? []).flatMap(zone => zone.slots.filter(slot => ids.has(slot.id)));
     if (!picked.length && !zoneId) return false;
     const anchors = picked.map(slot => warehouse.locations.find(row => row.id === slot.locationId)).filter((row): row is Location => !!row?.rack);
@@ -752,7 +759,7 @@ function Editor({
 
       <div className={editable ? 'design-body' : 'design-body design-body-view'}>
         {editable && <DesignTools mode={mode} onMode={setMode} can3d={closed && !problem} showWalls={showWalls} onToggleWalls={() => setShowWalls(!showWalls)}
-          active={activeTool} closed={closed} editable={editable && !isLoading} hasZone={!!activeZone}
+          active={activeTool} closed={closed} editable={editable && !isLoading} hasZone={!!activeZone && !isReceivingZone(layout, activeZone)}
           onSelect={chooseSelectTool} onEdit={chooseEditTool} onPan={choosePanTool} onRectangle={rectangle} onRedraw={redraw} onDoor={startDoor}
           onDrawZone={startZone} onTypeZone={typeZone} onDrawSlot={() => activeZone && startSlot(activeZone.id)}
           zones={layout.zones ?? []} layer={activeZone?.id ?? ''} onLayer={zoneId => (zoneId ? selectSlot(zoneId) : clearSelection())} />}

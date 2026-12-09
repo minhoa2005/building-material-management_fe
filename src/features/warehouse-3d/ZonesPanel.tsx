@@ -4,7 +4,7 @@ import { CopyOutlined, DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import { Alert,Button,Select } from '@shared/ui';
 import { useCurrentRole, useHasPermission } from '@shared/hooks';
 import { freeSpotForCopy } from './slot-resize';
-import { nextSlotName, takenSlotNames } from './drawing-slots';
+import { isReceivingZone, nextSlotName, takenSlotNames } from './drawing-slots';
 import type { Layout,Zone,Slot,PalletPlan } from './types';
 import type { Location } from '../warehouse-stock/api';
 export type DrawnRect={x:number;y:number;width:number;length:number};
@@ -47,8 +47,15 @@ export function ZoneDetails({onDeleteSlots,layout,zone,locations,editable,select
       <p className="design-note">Giới hạn chiều cao hiệu lực: <strong>{zone.maxHeight??layout.maxStackHeight??layout.height} m</strong></p>
       {editable&&<Button variant="danger-outline" leftIcon={<DeleteOutlined aria-hidden/>} onClick={()=>{if(!window.confirm(`Xóa khu vực ${zone.name} và ${zone.slots.length} ô trong bản thiết kế? Các kệ gắn với ô bị xóa toàn bộ.`))return;if(onDeleteSlots){onDeleteSlots(zone.slots.map(slot=>slot.id),zone.id);return;}if(onChange({...layout,zones:layout.zones?.filter(z=>z.id!==zone.id)}))onDeleted();}}>Xóa khu vực</Button>}
     </details>
-    <SlotsEditor onDeleteSlot={onDeleteSlots&&(id=>onDeleteSlots([id]))} taken={takenSlotNames(layout,locations.map(location=>location.code))} presetLocationId={presetLocationId} selected={selectedSlot} setSelected={onSelectSlot} warehouseLimit={layout.maxStackHeight??layout.height} key={zone.id} zone={zone} locations={locations} editable={editable} drawn={drawnSlot?.zoneId===zone.id?drawnSlot.rect:null} onConsume={onConsumeSlot} onSave={value=>onChange(withZone(value))}
-      onCreateLocation={onCreateLocation&&((value,slotId)=>onCreateLocation(withZone(value),slotId))}/>
+    {isReceivingZone(layout, zone) ? <section className="design-section">
+      <h3>Ô nhận hàng · {zone.width} × {zone.length} m</h3>
+      {zone.slots.length === 1 ? <SlotForm key={JSON.stringify(zone.slots[0])} fixedSize initial={zone.slots[0]} drawn={null} defaultName={zone.slots[0].name} zone={zone} locations={locations} readOnly={!editable}
+        onSave={slot => onChange(withZone({...zone, slots:[slot]}))}
+        onCreateLocation={onCreateLocation && (slot => onCreateLocation(withZone({...zone, slots:[slot]}), slot.id))}/>
+        : <><p>Chọn vị trí đại diện cho toàn khu trên sơ đồ. Tồn kho vẫn được theo dõi theo từng vị trí hiện có.</p>
+          {zone.slots.map(slot => <Button key={slot.id} disabled={!editable} onClick={() => onChange(withZone({...zone, slots:[slot]}))}>{slot.name}</Button>)}</>}
+    </section> : <SlotsEditor onDeleteSlot={onDeleteSlots&&(id=>onDeleteSlots([id]))} taken={takenSlotNames(layout,locations.map(location=>location.code))} presetLocationId={presetLocationId} selected={selectedSlot} setSelected={onSelectSlot} warehouseLimit={layout.maxStackHeight??layout.height} key={zone.id} zone={zone} locations={locations} editable={editable} drawn={drawnSlot?.zoneId===zone.id?drawnSlot.rect:null} onConsume={onConsumeSlot} onSave={value=>onChange(withZone(value))}
+      onCreateLocation={onCreateLocation&&((value,slotId)=>onCreateLocation(withZone(value),slotId))}/>}
   </>;
 }
 const ZONE_FIELDS={x:'X (m)',y:'Y (m)',width:'Rộng khu (m)',length:'Dài khu (m)',rotation:'Góc xoay (độ)'} as const;
@@ -116,7 +123,7 @@ function SlotsEditor({onDeleteSlot,selected,setSelected,zone,locations,editable,
   </section>;
 }
 const SLOT_FIELDS={x:'X trong khu (m)',y:'Y trong khu (m)',width:'Rộng ô (m)',length:'Dài ô (m)'} as const;
-function SlotForm({initial,locations,readOnly,onSave,onCreateLocation,drawn,presetLocationId,defaultName,plan:copiedPlan}:{plan?:PalletPlan;defaultName:string;initial?:Slot;zone:Zone;locations:LocationChoice[];readOnly:boolean;drawn:DrawnRect|null;onSave:(slot:Slot)=>void;onCreateLocation?:(slot:Slot)=>void;presetLocationId?:string}){
+function SlotForm({fixedSize=false,initial,locations,readOnly,onSave,onCreateLocation,drawn,presetLocationId,defaultName,plan:copiedPlan}:{fixedSize?:boolean;plan?:PalletPlan;defaultName:string;initial?:Slot;zone:Zone;locations:LocationChoice[];readOnly:boolean;drawn:DrawnRect|null;onSave:(slot:Slot)=>void;onCreateLocation?:(slot:Slot)=>void;presetLocationId?:string}){
   const [slot,setSlot]=useState<Slot>(initial??{id:crypto.randomUUID(),name:defaultName,x:drawn?.x??0,y:drawn?.y??0,width:drawn?.width??1.1,length:drawn?.length??1.3,...(copiedPlan&&{palletPlan:copiedPlan}),...(presetLocationId&&{locationId:presetLocationId})});
   const locationFieldId=useId();
   const hasActiveLocations=locations.some(location=>location.isActive);
@@ -137,7 +144,7 @@ function SlotForm({initial,locations,readOnly,onSave,onCreateLocation,drawn,pres
         onChange={locationId=>setSlot(current=>({...current,locationId}))}/>
       {slot.locationId&&locations.some(location=>location.id===slot.locationId)&&<Link className="design-link" to={'/warehouses/locations/'+slot.locationId} target="_blank" rel="noreferrer">Xem vị trí lưu trữ</Link>}
     </div>
-    <div className="design-grid-2">{(['width','length','x','y'] as const).map(key=><label key={key}>{SLOT_FIELDS[key]}<input type="number" required min={key==='x'||key==='y'?0:0.01} max="1000" step="any" value={slot[key]} onChange={e=>setSlot({...slot,[key]:Number(e.target.value)})}/></label>)}</div>
+    <div className="design-grid-2">{(['width','length','x','y'] as const).map(key=><label key={key}>{SLOT_FIELDS[key]}<input disabled={fixedSize} type="number" required min={key==='x'||key==='y'?0:0.01} max="1000" step="any" value={slot[key]} onChange={e=>setSlot({...slot,[key]:Number(e.target.value)})}/></label>)}</div>
     {!slot.locationId&&<p className="design-note">Ô mới chưa gán sẽ tự thành vị trí mã <strong>{slot.name.trim()||'(tên ô)'}</strong> khi lưu bản nháp; loại vị trí theo chức năng khu vực.</p>}
     <p className="design-note">Tọa độ tính từ góc gốc của khu vực. Khi lưu, rộng và dài được đồng bộ sang kích thước sử dụng của vị trí.</p>
     {!readOnly&&<div className="warehouse3d-actions">

@@ -1,12 +1,14 @@
 // Phase 5A (09/12/2026): the 3D view accepts occupied destinations, lists every balance of a location and checks the
 // move with volumes the server already computed (every product and lot), so the server RACK_FIT_WARNING matches.
+// Phase 5D/5E: other tasks' reserved volume counts in the move check; the load line never shows missing data as OK.
 import { cleanup, screen, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it } from 'vitest';
 import { server } from '@test/msw/server';
 import { loginAs, renderPage } from '@test/helpers/renderPage';
 import type { Location, RackContents, RackEntry } from '@features/warehouse-stock/api';
-import { destinationProblem, freeVolume, moveVolumeFit } from '@features/warehouse-3d/rackMoveFit';
+import { destinationProblem, freeVolume, loadSummary, moveVolumeFit } from '@features/warehouse-3d/rackMoveFit';
+import { maxLoadKgValue } from '@features/warehouse-stock/locationLoad';
 import { RackPanel } from '@features/warehouse-3d/RackPanel';
 
 afterEach(() => { cleanup(); localStorage.clear(); });
@@ -102,5 +104,27 @@ describe('panel ô trên sơ đồ 3D', () => {
     renderPanel(slot('O-EMPTY'));
     expect(screen.getByText('Ô trống')).toBeTruthy();
     expect(screen.queryByText(/Hàng trong ô/)).toBeNull();
+  });
+});
+
+describe('tải trọng và chỗ đã giữ (Phase 5D/5E)', () => {
+  it('chỗ lệnh cất khác đang giữ làm giảm chỗ trống và tăng phần vượt, khớp máy chủ', () => {
+    const destination = slot('DST', { contents: contents([entry({ productId: 'P1', quantityBase: '60' })]), reservedVolumeMm3: String(30 * TILE) });
+    expect(freeVolume(destination)?.toNumber()).toBe(10 * TILE);
+    const source = slot('SRC', { contents: contents([entry({ productId: 'P1', quantityBase: '20' })]) });
+    const fit = moveVolumeFit(source, destination);
+    expect(fit?.kind).toBe('lift');
+    expect(fit && 'excessVolumeMm3' in fit ? fit.excessVolumeMm3 : undefined).toBe(String(10 * TILE));
+  });
+  it('dòng tải trọng: số liệu đủ, thiếu giới hạn, thiếu khối lượng', () => {
+    expect(loadSummary({ status: 'OK', maxLoadKg: '500', occupiedKg: '120', reservedKg: '30', remainingKg: '350' })).toBe('120 (+30 kg đã giữ chỗ) / 500 kg · còn 350 kg');
+    expect(loadSummary({ status: 'WEIGHT_NOT_CONFIGURED', reason: 'LOCATION_MAX_LOAD_MISSING', maxLoadKg: null, occupiedKg: null, reservedKg: null, remainingKg: null })).toBe('Chưa khai báo tải trọng tối đa · chưa kiểm tải trọng');
+    expect(loadSummary({ status: 'WEIGHT_NOT_CONFIGURED', reason: 'LOCATION_MAX_LOAD_MISSING', maxLoadKg: null, occupiedKg: null, reservedKg: null, remainingKg: null, enforced: true })).toBe('Chưa khai báo tải trọng tối đa · chưa cất thêm được');
+    expect(loadSummary({ status: 'WEIGHT_NOT_CONFIGURED', reason: 'PRODUCT_WEIGHT_MISSING', maxLoadKg: '500', occupiedKg: null, reservedKg: null, remainingKg: null })).toContain('chưa khai báo khối lượng');
+  });
+  it('ô nhập tải trọng tối đa: trống là chưa khai báo; số dương tối đa 3 chữ số thập phân', () => {
+    expect(maxLoadKgValue('  ')).toBeNull();
+    expect(maxLoadKgValue('1200,5')).toBe('1200.5');
+    for (const bad of ['0', '-3', '1.2345', 'abc']) expect(() => maxLoadKgValue(bad)).toThrow();
   });
 });

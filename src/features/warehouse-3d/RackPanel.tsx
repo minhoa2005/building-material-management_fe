@@ -5,7 +5,7 @@ import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { useUnitName } from '@shared/lib/useUnitName';
 import type { Location, Warehouse } from '../warehouse-stock/api';
 import { RackEntries } from './RackEntries';
-import { formatVolume, freeVolume } from './rackMoveFit';
+import { formatVolume, freeVolume, loadSummary } from './rackMoveFit';
 import { AddRackTier } from './AddRackTier';
 
 type Props = {
@@ -57,6 +57,8 @@ export function RackPanel({ warehouse, location, cellSelected, onSelect, hideAdd
           <dt>Cao dùng được</dt><dd>{Number(rack.heightMm)} mm</dd>
           <dt>Mặt đáy ô</dt><dd>{location.usableLengthMm} × {location.usableWidthMm} mm</dd>
         </>}
+        {Number(location.reservedVolumeMm3 ?? 0) > 0 && <><dt>Lệnh cất khác đang giữ</dt><dd>{formatVolume(location.reservedVolumeMm3 ?? undefined)}</dd></>}
+        <dt>Tải trọng</dt><dd>{loadSummary(location.load)}</dd>
       </dl>
       <p className="text-sm text-text-secondary">Thể tích ô {(Number(location.usableLengthMm)*Number(location.usableWidthMm)*Number(rack.heightMm)/1e9).toLocaleString('vi-VN',{maximumFractionDigits:6})} m³. Sức chứa lý thuyết, cần kiểm tra cách xếp thực tế.</p>
       {children}
