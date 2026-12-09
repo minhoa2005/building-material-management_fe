@@ -18,8 +18,9 @@ function parentPath(row: ReturnInspectionRow) {
   return (row.flow === 'CUSTOMER' ? '/returns/' : '/supplier-returns/') + encodeURIComponent(row.returnId);
 }
 
-function inspectionUrl(row: ReturnInspectionRow) {
+function inspectionUrl(row: ReturnInspectionRow, queue: string) {
   const search = new URLSearchParams({ from: 'return-inspections' });
+  if (queue) search.set('queue', queue);
   if (row.editMode) search.set('inspection', row.editMode);
   if (row.inspectionId) search.set('inspectionRecord', row.inspectionId);
   return parentPath(row) + '?' + search;
@@ -33,19 +34,22 @@ const nextActionLabels = {
   REPLACE_INSPECTION: 'Mở phiếu kiểm thay thế',
 } satisfies Record<NonNullable<ReturnInspectionRow['nextAction']>, string>;
 
-function nextActionUrl(row: ReturnInspectionRow) {
+function nextActionUrl(row: ReturnInspectionRow, queue: string) {
   if (row.nextAction === 'OPEN_RECEIPT_DRAFT' && row.postingDraftId) {
     return `/receipts/${encodeURIComponent(row.postingDraftId)}?kind=CUSTOMER_RETURN`;
   }
   if (row.nextAction === 'OPEN_DISPATCH_DRAFT') {
-    return row.postingDraftId ? issuePath(row.postingDraftId) : parentPath(row) + '?posting=dispatch';
+    if (row.postingDraftId) return issuePath(row.postingDraftId);
+    const params = new URLSearchParams({ posting: 'dispatch', from: 'return-inspections' });
+    if (queue) params.set('queue', queue);
+    return parentPath(row) + '?' + params;
   }
-  return inspectionUrl(row);
+  return inspectionUrl(row, queue);
 }
 
-const columns: ColumnsType<ReturnInspectionRow> = [
+const columns = (queue: string): ColumnsType<ReturnInspectionRow> => [
   { title: 'Phiếu kiểm', key: 'inspection', render: (_, row) => (
-    <Link to={inspectionUrl(row)} className="font-semibold text-brand hover:underline" aria-label={`Mở phiếu kiểm ${row.returnNo}${row.sequence ? `, lần ${row.sequence}` : ''}`}>
+    <Link to={inspectionUrl(row, queue)} className="font-semibold text-brand hover:underline" aria-label={`Mở phiếu kiểm ${row.returnNo}${row.sequence ? `, lần ${row.sequence}` : ''}`}>
       {row.sequence ? `Lần kiểm ${row.sequence}` : 'Kiểm hàng'}
     </Link>
   ) },
@@ -59,7 +63,7 @@ const columns: ColumnsType<ReturnInspectionRow> = [
     <Tag color={inspectionStatuses[value].color}>{inspectionStatuses[value].label}</Tag>
   ) },
   { title: 'Bước tiếp theo', key: 'action', render: (_, row) => (
-    <Button size="small" variant="outline" to={nextActionUrl(row)}>
+    <Button size="small" variant="outline" to={nextActionUrl(row, queue)}>
       {row.nextAction ? nextActionLabels[row.nextAction] :
         row.status === 'WAITING' ? 'Bắt đầu kiểm' : row.editMode ? 'Mở bản nháp' : 'Xem kết quả kiểm'}
     </Button>
@@ -120,7 +124,7 @@ export function ReturnInspectionsPage() {
         action={<Button variant="outline" onClick={() => void refetch()}>Thử lại</Button>} />
         : <Table<ReturnInspectionRow>
           rowKey={row => `${row.flow}:${row.returnId}:${row.inspectionId ?? row.status}`}
-          columns={columns} dataSource={currentData?.items ?? []} loading={isFetching}
+          columns={columns(params.toString())} dataSource={currentData?.items ?? []} loading={isFetching}
           scroll={{ x: 'max-content' }}
           pagination={{ current: page, pageSize, total: currentData?.total, showSizeChanger: false, onChange: next => update({ page: next === 1 ? undefined : String(next) }) }}
           locale={{ emptyText: !isFetching && <EmptyState variant="simple"
