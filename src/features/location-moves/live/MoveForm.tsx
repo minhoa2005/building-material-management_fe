@@ -4,6 +4,7 @@ import { lazy, Suspense, useState, type FormEvent } from 'react';
 import {
   CheckSquareOutlined,
   ClearOutlined,
+  EnvironmentOutlined,
   SaveOutlined,
   SearchOutlined,
 } from '@ant-design/icons';
@@ -15,10 +16,12 @@ import {
   Select,
   Table,
   Tag,
+  Tooltip,
   type ColumnsType,
 } from '@shared/ui';
 import { EmptyState, SectionCard } from '@shared/components';
 import { useRetryableCommand } from '@shared/hooks/useRetryableCommand';
+import { useUomCatalog } from '@shared/lib/useUnitName';
 import {
   useGetLocationMoveOptionsQuery,
   useCreateLiveLocationMoveMutation,
@@ -69,6 +72,7 @@ export function MoveForm({
   onClose: () => void;
 }) {
   const {name: packagingName} = usePackagingUnit();
+  const { unitName } = useUomCatalog();
 
   const [warehouse, setWarehouse] = useState(initial?.warehouseId ?? prefill?.warehouseId ?? '');
   const [source, setSource] = useState(initial?.lines[0]?.fromLocationId ?? prefill?.fromLocationId ?? '');
@@ -255,154 +259,108 @@ export function MoveForm({
     }
   };
 
+  const packaging = packagingName.toLocaleLowerCase('vi');
+  const setChoice = (row: BalanceRow, choice: Selection) => setSelected((prev) => ({ ...prev, [row.id]: choice }));
+  const toggle = (row: BalanceRow, checked: boolean) => setSelected((prev) => {
+    const next = { ...prev };
+    if (checked) {
+      try { next[row.id] = fullSelection(row); setError(''); } catch (cause) { setError((cause as Error).message); }
+    } else delete next[row.id];
+    return next;
+  });
+  /** 10/12/2026: stock lines of the whole warehouse, searchable by product code, so the source location can be found from the product. */
+  const productOptions = (data?.balances ?? []).map((row) => ({
+    value: row.id,
+    label: `${row.productSku ?? '—'} · ${row.productName ?? '—'} · Lô ${row.manufacturerLot ?? '—'} · tại ${row.locationCode ?? locations.find(l => l.id === row.locationId)?.code ?? '—'} · ${row.qtyBase} ${unitName(row.baseUnit)}`,
+    disabled: !!locations.find(l => l.id === row.locationId)?.lockedByStocktake,
+  }));
+  const pickProduct = (balanceId: string) => {
+    const row = data?.balances.find((item) => item.id === balanceId);
+    if (!row) return;
+    setPendingPrefill(false);
+    if (row.locationId !== source) {
+      setSource(row.locationId);
+      if (row.locationId === destination) setDestination('');
+      setSearch('');
+    }
+    try {
+      const choice = fullSelection(row);
+      setSelected((prev) => ({ ...(row.locationId === source ? prev : {}), [row.id]: choice }));
+      setError('');
+    } catch (cause) {
+      setError((cause as Error).message);
+    }
+  };
+
+  // 10/12/2026: four compact columns; quality, owner and lot sit beside the product, packing detail on one line.
   const columns: ColumnsType<BalanceRow> = [
     {
-      title: 'Chọn',
+      title: <span className="sr-only">Chọn</span>,
       key: 'select',
-      width: 60,
+      width: 48,
       align: 'center',
-      render: (_value, row) => {
-        const choice = selected[row.id];
-        return (
-          <Checkbox
-            aria-label={`Chọn ${row.productSku} ${row.manufacturerLot}`}
-            checked={!!choice}
-            disabled={formDisabled}
-            onChange={(event) => {
-              const checked = event.target.checked;
-              setSelected((prev) => {
-                const next = { ...prev };
-                if (checked) {
-                  try {
-                    next[row.id] = fullSelection(row);
-                    setError('');
-                  } catch (cause) {
-                    setError((cause as Error).message);
-                  }
-                } else {
-                  delete next[row.id];
-                }
-                return next;
-              });
-            }}
-          />
-        );
-      },
-    },
-    {
-      title: 'Mã hàng',
-      dataIndex: 'productSku',
-      key: 'productSku',
-      render: (sku: string | null) => <span className="font-semibold text-text-main">{sku || '—'}</span>,
-    },
-    {
-      title: 'Tên hàng / lô',
-      key: 'productName',
       render: (_value, row) => (
-        <div className="min-w-44 space-y-1">
-          <div className="font-semibold text-text-main">{row.productName || '—'}</div>
-          <div className="flex flex-wrap items-center gap-2 text-xs text-text-secondary">
-            <Tag className="m-0">Lô {row.manufacturerLot || '—'}</Tag>
+        <Checkbox aria-label={`Chọn ${row.productSku} ${row.manufacturerLot}`} checked={!!selected[row.id]} disabled={formDisabled}
+          onChange={(event) => toggle(row, event.target.checked)} />
+      ),
+    },
+    {
+      title: 'Hàng',
+      key: 'product',
+      render: (_value, row) => (
+        <div className="min-w-56">
+          <div><span className="font-semibold text-text-main">{row.productSku || '—'}</span> <span className="text-text-main">{row.productName || '—'}</span></div>
+          <div className="flex flex-wrap items-center gap-1 text-sm text-text-secondary">
+            <span>Lô {row.manufacturerLot || '—'}</span>
+            {row.qualityCode === 'GOOD' ? null : <Tag color={row.qualityCode === 'DAMAGED' ? 'error' : undefined} className="m-0">{row.qualityCode === 'DAMAGED' ? 'Hàng hỏng' : row.qualityCode}</Tag>}
             {row.ownerType !== 'STORE' && <Tag color="purple" className="m-0">Giữ hộ</Tag>}
           </div>
         </div>
       ),
     },
     {
-      title: 'Chất lượng',
-      dataIndex: 'qualityCode',
-      key: 'qualityCode',
-      render: (qualityCode: string) =>
-        qualityCode === 'GOOD' ? (
-          <Tag color="success">Hàng tốt</Tag>
-        ) : qualityCode === 'DAMAGED' ? (
-          <Tag color="error">Hàng hỏng</Tag>
-        ) : (
-          <Tag>{qualityCode}</Tag>
-        ),
-    },
-    {
-      title: 'Tồn tại vị trí',
+      title: 'Tồn tại ô',
       key: 'qtyBase',
       align: 'right',
       render: (_value, row) => (
-        <div className="whitespace-nowrap text-right tabular-nums">
-          <div className="font-semibold text-text-main">
-            {row.qtyBase} {row.baseUnit}
-          </div>
-          <div className="text-xs text-text-secondary">
-            {row.piecesPerCarton} {row.baseUnit}/{packagingName.toLocaleLowerCase('vi')}
-          </div>
-          {row.packaging ? <dl className="m-0 mt-2 space-y-1 text-sm text-text-secondary">
-            <div><dt className="inline">{packagingName} nguyên: </dt><dd className="m-0 inline">{row.packaging.sealedCartons} {packagingName.toLocaleLowerCase('vi')}</dd></div>
-            <div><dt className="inline">Trong {packagingName.toLocaleLowerCase('vi')} mở: </dt><dd className="m-0 inline">{row.packaging.openQtyBase} {row.baseUnit}</dd></div>
-            <div><dt className="inline">Hàng rời: </dt><dd className="m-0 inline">{row.packaging.looseQtyBase} {row.baseUnit}</dd></div>
-          </dl> : <div className="mt-2 text-sm text-text-secondary">Chưa đủ dữ liệu đóng gói</div>}
+        <div className="whitespace-nowrap tabular-nums" title={`${row.piecesPerCarton} ${unitName(row.baseUnit)}/${packaging}`}>
+          <div className="font-semibold text-text-main">{row.qtyBase} {unitName(row.baseUnit)}</div>
+          <div className="text-sm text-text-secondary">{row.packaging
+            ? [`${row.packaging.sealedCartons} ${packaging} nguyên`, row.packaging.openQtyBase !== '0' && `${row.packaging.openQtyBase} trong ${packaging} mở`, row.packaging.looseQtyBase !== '0' && `${row.packaging.looseQtyBase} rời`].filter(Boolean).join(' · ')
+            : 'Chưa đủ dữ liệu đóng gói'}</div>
         </div>
       ),
     },
     {
-      title: 'Đơn vị chuyển',
-      key: 'unit',
-      width: 150,
-      render: (_value, row) => {
-        const choice = selected[row.id];
-        return (
-          <Select
-            aria-label={`Đơn vị ${row.id}`}
-            className="w-full min-w-28"
-            disabled={formDisabled || !choice}
-            value={choice?.unit ?? row.baseUnit}
-            onChange={(value) =>
-              setSelected((prev) => ({
-                ...prev,
-                [row.id]: value===MIXED_UNIT
-                  ? {unit:MIXED_UNIT,quantity:'',cartons:row.packaging?.sealedCartons??'',loose:row.packaging?.looseQtyBase??''}
-                  : { unit: value as string, quantity: '' },
-              }))
-            }
-            options={[...row.units.map((u) => ({
-              value: u.unit,
-              label: u.name || u.unit,
-            })),...(row.packaging?[{value:MIXED_UNIT,label:`${packagingName} nguyên + viên rời`}]:[])]}
-          />
-        );
-      },
-    },
-    {
       title: 'Số lượng chuyển',
       key: 'quantity',
-      width: 200,
       render: (_value, row) => {
         const choice = selected[row.id];
-        if(choice?.unit===MIXED_UNIT){
-          const valid=/^\d*$/.test(choice.cartons??'')&&/^\d*$/.test(choice.loose??'')&&/^[1-9]\d*$/.test(row.piecesPerCarton);
-          const total=valid?String(BigInt(choice.cartons||'0')*BigInt(row.piecesPerCarton)+BigInt(choice.loose||'0')):'—';
-          return <div className="min-w-40 space-y-2">
-            <Input aria-label={`${packagingName} nguyên ${row.id}`} inputMode="numeric" placeholder="0" suffix={packagingName} disabled={formDisabled} value={choice.cartons??''} onChange={event=>{if(/^\d*$/.test(event.target.value))setSelected(prev=>({...prev,[row.id]:{...choice,cartons:event.target.value}}));}}/>
-            <Input aria-label={`Viên rời ${row.id}`} inputMode="numeric" placeholder="0" suffix={`${row.baseUnit} rời`} disabled={formDisabled} value={choice.loose??''} onChange={event=>{if(/^\d*$/.test(event.target.value))setSelected(prev=>({...prev,[row.id]:{...choice,loose:event.target.value}}));}}/>
-            <div className="text-sm text-text-secondary tabular-nums">Tổng: {total} {row.baseUnit}</div>
+        const unitSelect = (
+          <Select aria-label={`Đơn vị ${row.id}`} className="w-36 shrink-0" disabled={formDisabled || !choice} value={choice?.unit ?? row.baseUnit}
+            onChange={(value) => setChoice(row, value === MIXED_UNIT
+              ? { unit: MIXED_UNIT, quantity: '', cartons: row.packaging?.sealedCartons ?? '', loose: row.packaging?.looseQtyBase ?? '' }
+              : { unit: value as string, quantity: '' })}
+            options={[...row.units.map((u) => ({ value: u.unit, label: u.name || u.unit })),
+              ...(row.packaging ? [{ value: MIXED_UNIT, label: `${packagingName} + rời` }] : [])]} />
+        );
+        if (choice?.unit === MIXED_UNIT) {
+          const valid = /^\d*$/.test(choice.cartons ?? '') && /^\d*$/.test(choice.loose ?? '') && /^[1-9]\d*$/.test(row.piecesPerCarton);
+          const total = valid ? String(BigInt(choice.cartons || '0') * BigInt(row.piecesPerCarton) + BigInt(choice.loose || '0')) : '—';
+          return <div className="flex items-center gap-2 whitespace-nowrap">
+            {unitSelect}
+            <Input aria-label={`${packagingName} nguyên ${row.id}`} className="w-28" inputMode="numeric" placeholder="0" suffix={packaging} disabled={formDisabled} value={choice.cartons ?? ''}
+              onChange={event => { if (/^\d*$/.test(event.target.value)) setChoice(row, { ...choice, cartons: event.target.value }); }} />
+            <Input aria-label={`Viên rời ${row.id}`} className="w-28" inputMode="numeric" placeholder="0" suffix="rời" disabled={formDisabled} value={choice.loose ?? ''}
+              onChange={event => { if (/^\d*$/.test(event.target.value)) setChoice(row, { ...choice, loose: event.target.value }); }} />
+            <span className="text-sm text-text-secondary tabular-nums">= {total} {unitName(row.baseUnit)}</span>
           </div>;
         }
-        return (
-          <Input
-            aria-label={`Số lượng ${row.id}`}
-            className="min-w-24 tabular-nums"
-            disabled={formDisabled || !choice}
-            inputMode="numeric"
-            placeholder="0"
-            value={choice?.quantity ?? ''}
-            onChange={(event) => {
-              const val = event.target.value;
-              if (/^\d*$/.test(val)) {
-                setSelected((prev) => ({
-                  ...prev,
-                  [row.id]: { ...choice!, quantity: val },
-                }));
-              }
-            }}
-          />
-        );
+        return <div className="flex items-center gap-2">
+          {unitSelect}
+          <Input aria-label={`Số lượng ${row.id}`} className="w-28 tabular-nums" disabled={formDisabled || !choice} inputMode="numeric" placeholder="0" value={choice?.quantity ?? ''}
+            onChange={(event) => { if (/^\d*$/.test(event.target.value)) setChoice(row, { ...choice!, quantity: event.target.value }); }} />
+        </div>;
       },
     },
   ];
@@ -429,7 +387,7 @@ export function MoveForm({
         }
       >
         <fieldset disabled={formDisabled} className="m-0 min-w-0 space-y-5 border-0 p-0">
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
             <div className="min-w-0">
               <label htmlFor="move-warehouse-select" className="mb-2 block text-xs font-semibold text-text-main">
                 Kho <span className="text-text-danger">*</span>
@@ -458,13 +416,33 @@ export function MoveForm({
             </div>
 
             <div className="min-w-0">
+              <label htmlFor="move-product-search" className="mb-2 block text-xs font-semibold text-text-main">Tìm theo mã sản phẩm</label>
+              <Select
+                id="move-product-search"
+                aria-label="Tìm theo mã sản phẩm"
+                className="w-full"
+                showSearch
+                optionFilterProp="label"
+                popupMatchSelectWidth={false}
+                placeholder="Nhập mã hoặc tên sản phẩm"
+                suffixIcon={<SearchOutlined aria-hidden="true" />}
+                disabled={formDisabled || !warehouse || query.isFetching}
+                value={null}
+                onChange={(value) => pickProduct(String(value))}
+                options={productOptions}
+                notFoundContent="Không có hàng phù hợp trong kho"
+              />
+            </div>
+
+            <div className="min-w-0">
               <label htmlFor="move-source-select" className="mb-2 block text-xs font-semibold text-text-main">
                 Vị trí nguồn <span className="text-text-danger">*</span>
               </label>
+              <div className="flex items-center gap-1">
               <Select
                 id="move-source-select"
                 aria-label="Vị trí nguồn"
-                className="w-full"
+                className="min-w-0 flex-1"
                 showSearch
                 optionFilterProp="label"
                 placeholder="Chọn vị trí nguồn"
@@ -476,17 +454,19 @@ export function MoveForm({
                 }}
                 options={locations.map(locationOption)}
               />
-              <Button htmlType="button" variant="link" disabled={formDisabled || !warehouse || query.isFetching} onClick={()=>setMapField('source')}>Chọn vị trí nguồn bằng bản đồ</Button>
+                <Tooltip title="Chọn vị trí nguồn bằng bản đồ"><Button htmlType="button" variant="ghost" size="sm" aria-label="Chọn vị trí nguồn bằng bản đồ" leftIcon={<EnvironmentOutlined aria-hidden="true" />} disabled={formDisabled || !warehouse || query.isFetching} onClick={()=>setMapField('source')} /></Tooltip>
+              </div>
             </div>
 
             <div className="min-w-0">
               <label htmlFor="move-destination-select" className="mb-2 block text-xs font-semibold text-text-main">
                 Vị trí đích <span className="text-text-danger">*</span>
               </label>
+              <div className="flex items-center gap-1">
               <Select
                 id="move-destination-select"
                 aria-label="Vị trí đích"
-                className="w-full"
+                className="min-w-0 flex-1"
                 showSearch
                 optionFilterProp="label"
                 placeholder="Chọn vị trí đích"
@@ -498,8 +478,9 @@ export function MoveForm({
                   return (slot.id===destination || destinationFits(slot)) ? option : {...option, label: option.label + " · Có thể vượt sức chứa"};
                 })}
               />
-              <Button htmlType="button" variant="link" disabled={formDisabled || !source || query.isFetching} onClick={()=>setMapField('destination')}>Chọn vị trí đích bằng bản đồ</Button>
-              {destination && rows.filter(row=>selected[row.id]).map(row=>{const capacity=slotCapacity(locations.find(slot=>slot.id===destination)??{},row.productDimensions,Number(row.piecesPerCarton));return capacity?<p key={row.id} className="text-sm text-text-secondary">{row.productName}: tối đa theo thể tích {capacity.max} {row.baseUnit} · {capacity.maxCartons??0} {packagingName} nguyên.</p>:null;})}
+                <Tooltip title="Chọn vị trí đích bằng bản đồ"><Button htmlType="button" variant="ghost" size="sm" aria-label="Chọn vị trí đích bằng bản đồ" leftIcon={<EnvironmentOutlined aria-hidden="true" />} disabled={formDisabled || !source || query.isFetching} onClick={()=>setMapField('destination')} /></Tooltip>
+              </div>
+              {destination && (() => { const text = rows.filter(row=>selected[row.id]).flatMap(row=>{const capacity=slotCapacity(locations.find(slot=>slot.id===destination)??{},row.productDimensions,Number(row.piecesPerCarton));return capacity?[`${row.productSku ?? row.productName}: tối đa ${capacity.maxCartons??0} ${packagingName.toLocaleLowerCase('vi')}`]:[];}).join(' · '); return text ? <p className="m-0 mt-1 text-sm text-text-secondary">Ô đích chứa được (thể tích) {text}</p> : null; })()}
               {!mapField && warningFor(destination) && <Alert type="warning" title={warningFor(destination)} showIcon/>}
             </div>
           </div>
@@ -515,7 +496,7 @@ export function MoveForm({
               <div>
                 <h3 className="m-0 text-sm font-semibold text-text-main">Bước 2, Chọn gạch & số lượng cần chuyển</h3>
                 <p className="m-0 mt-0.5 text-xs text-text-secondary">
-                  Tick chọn dòng hàng cần chuyển (ưu tiên chuyển nguyên {packagingName.toLocaleLowerCase('vi')}).
+                  Tick chọn dòng hàng cần chuyển (ưu tiên chuyển nguyên {packagingName.toLocaleLowerCase('vi')}). Có thể tìm hàng theo mã sản phẩm ở bước 1.
                 </p>
               </div>
               <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
