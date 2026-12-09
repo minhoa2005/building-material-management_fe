@@ -1,7 +1,7 @@
 import { formatCartons } from '@shared/components';
 import type { MeasuredLoad } from '@shared/components/MeasuredLoadFields';
 import { quantityUnits } from '@features/return-workflows/quantity';
-import type { PutawayPriorityCode, PutawaySuggestions, TransferPutawayTask } from './api';
+import type { PutawayPriorityCode, PutawaySuggestions, ReservationReleaseReason, SuggestionLoad, TransferPutawayTask, UnavailableReason } from './api';
 
 type TaskLine = TransferPutawayTask['lines'][number];
 /**
@@ -11,7 +11,12 @@ type TaskLine = TransferPutawayTask['lines'][number];
 export type PutawayGroup = { key: string; productName: string; lotLabel: string | null; fromLocationLabel: string | null; baseUnit: string;
   piecesPerCarton?: string | null; lines: TaskLine[]; total: string; requested: string; confirmed: string };
 /** `priorityCode` marks a row filled from a recommendation; it is dropped once the user picks another bin. */
-export type Allocation = { measuredLoad?: MeasuredLoad; key: string; locationId?: string; qtyBase: string; priorityCode?: PutawayPriorityCode };
+/**
+ * 10/12/2026: `unit` is the unit the row is entered in (cartons by default, or the base unit); `qtyText` is what the
+ * user typed in that unit. `qtyBase` always holds the base quantity sent to the server ('' while the text is invalid).
+ */
+export type PutawayUnit = 'CARTON' | 'BASE';
+export type Allocation = { measuredLoad?: MeasuredLoad; key: string; locationId?: string; qtyBase: string; priorityCode?: PutawayPriorityCode; unit?: PutawayUnit; qtyText?: string };
 export type Destination = { measuredLoad?: MeasuredLoad; receiptLineId: string; locationId: string; qtyBase: string };
 
 const SCALE = 1_000_000n;
@@ -69,28 +74,109 @@ export function putawayDestinations(groups: PutawayGroup[], allocations: Record<
   return { destinations };
 }
 
-/** Rows of each group from a server recommendation: the plan of every receipt line, merged per bin. */
-export function suggestedAllocations(groups: PutawayGroup[], suggestions: PutawaySuggestions): Record<string, Allocation[]> {
-  const result: Record<string, Allocation[]> = {};
-  for (const group of groups) {
-    if (units(group.total) <= 0n) continue;
-    const byBin = new Map<string, bigint>();
-    const priorityOf = new Map<string, PutawayPriorityCode>();
-    for (const line of group.lines) {
-      const plan = suggestions.lines.find(row => row.receiptLineId === line.receiptLineId)?.plan ?? [];
-      for (const part of plan) {
-        byBin.set(part.locationId, (byBin.get(part.locationId) ?? 0n) + units(part.qtyBase));
-        if (!priorityOf.has(part.locationId)) priorityOf.set(part.locationId, part.priorityCode);
-      }
-    }
-    result[group.key] = byBin.size
-      ? [...byBin].map(([locationId, qty]) => ({ key: `${group.key}:${locationId}`, locationId, qtyBase: fromUnits(qty), priorityCode: priorityOf.get(locationId) }))
-      : [{ key: group.key, qtyBase: group.total }];
-  }
-  return result;
+/** 10/12/2026: putaway is done in whole cartons; a quantity rounded down to whole cartons (unchanged without a carton size). */
+export function wholeCartonUnits(qty: bigint, perCarton?: string | null): bigint {
+  const per = units(perCarton);
+  return per > 0n ? qty - qty % per : qty;
+}
+
+/** Unit of a row: its own choice, else cartons when the product has a carton size and the quantity is whole cartons. */
+export function rowUnit(row: Allocation, perCarton?: string | null): PutawayUnit {
+  const per = units(perCarton);
+  if (per <= 0n) return 'BASE';
+  if (row.unit) return row.unit;
+  const qty = quantityUnits(row.qtyBase.trim());
+  return qty === undefined || qty % per === 0n ? 'CARTON' : 'BASE';
+}
+
+/** Text of the quantity field: what was typed, else the base quantity expressed in the row unit. */
+export function rowQtyText(row: Allocation, perCarton?: string | null): string {
+  if (row.qtyText !== undefined) return row.qtyText;
+  const qty = quantityUnits(row.qtyBase.trim());
+  if (qty === undefined) return '';
+  return rowUnit(row, perCarton) === 'CARTON' ? String(qty / units(perCarton)) : fromUnits(qty);
+}
+
+/** Row after typing `text` in its unit: cartons must be whole numbers; anything invalid leaves no base quantity. */
+export function withQtyText(row: Allocation, text: string, perCarton?: string | null): Allocation {
+  const unit = rowUnit(row, perCarton), value = text.trim();
+  const qty = unit === 'CARTON' ? (/^[0-9]+$/.test(value) ? BigInt(value) * units(perCarton) : undefined) : quantityUnits(value);
+  return { ...row, unit, qtyText: text, qtyBase: qty === undefined ? '' : fromUnits(qty) };
+}
+
+/** Row after switching unit: the quantity is kept, rounded down to whole cartons when switching to cartons. */
+export function withUnit(row: Allocation, unit: PutawayUnit, perCarton?: string | null): Allocation {
+  const typed = quantityUnits(row.qtyBase.trim());
+  const qtyBase = typed === undefined ? row.qtyBase : fromUnits(unit === 'CARTON' ? wholeCartonUnits(typed, perCarton) : typed);
+  return { ...row, unit, qtyText: undefined, qtyBase };
+}
+
+/** Room or quantity shown to the user in whole cartons only ("8 Hộp"), never "8 Hộp + 5 Viên". */
+export function wholeCartonsText(qtyBase: string, perCarton: string | null | undefined, baseUnit: string, packagingName: string): string {
+  const per = units(perCarton);
+  if (per <= 0n) return formatCartons(qtyBase, perCarton ?? undefined, baseUnit, packagingName);
+  return `${units(qtyBase) / per} ${packagingName}`;
 }
 
 export const PRIORITY_LABELS: Record<PutawayPriorityCode, string> = {
   SAME_PRODUCT_SAME_LOT: 'P1 · Cùng mã hàng, cùng lô', SAME_PRODUCT_OTHER_LOT: 'P2 · Cùng mã hàng, lô khác',
   OTHER_PRODUCTS: 'P3 · Ô đang có mã hàng khác', EMPTY: 'P4 · Ô trống',
+};
+
+type SuggestionLine = PutawaySuggestions['lines'][number];
+/** 09/12/2026: what the location picker of one putaway row needs from the server recommendation. */
+export type PickerAdvice = { candidates: SuggestionLine['candidates']; unavailable: NonNullable<SuggestionLine['unavailable']>;
+  loads: Map<string, SuggestionLoad>; unitWeightKg: string | null; enforced: boolean };
+
+/** Candidates (server order) and unsuitable locations of the group's receipt lines, each location once. */
+export function pickerAdvice(group: PutawayGroup, suggestions?: PutawaySuggestions): PickerAdvice | undefined {
+  const lines = (suggestions?.lines ?? []).filter(row => group.lines.some(line => line.receiptLineId === row.receiptLineId));
+  if (!suggestions || !lines.length) return undefined;
+  const candidates: PickerAdvice['candidates'] = [], unavailable: PickerAdvice['unavailable'] = [];
+  for (const row of lines.flatMap(line => line.candidates)) if (!candidates.some(item => item.locationId === row.locationId)) candidates.push(row);
+  for (const row of lines.flatMap(line => line.unavailable ?? []))
+    if (!candidates.some(item => item.locationId === row.locationId) && !unavailable.some(item => item.locationId === row.locationId)) unavailable.push(row);
+  const loads = new Map<string, SuggestionLoad>((suggestions.locationLoads ?? []).map(row => [row.locationId, row.load]));
+  for (const row of [...candidates, ...unavailable]) if (row.load !== undefined && !loads.has(row.locationId)) loads.set(row.locationId, row.load ?? null);
+  return { candidates, unavailable, loads, unitWeightKg: lines[0].unitWeightKg ?? null, enforced: suggestions.weightEnforcement === 'ENFORCED' };
+}
+
+export const UNAVAILABLE_REASONS: Record<UnavailableReason, string> = {
+  DIMENSION_MISMATCH: 'Hàng lớn hơn kích thước ô', NO_ROOM: 'Hết chỗ theo thể tích', SIZE_UNKNOWN: 'Chưa rõ kích thước ô',
+  STOCKTAKE_LOCKED: 'Đang khóa kiểm kê', LOCATION_MAX_LOAD_MISSING: 'Chưa khai báo tải trọng tối đa',
+  PRODUCT_WEIGHT_MISSING: 'Có mã hàng chưa khai báo khối lượng', LOAD_EXCEEDED: 'Hết tải trọng',
+};
+
+/** Short load hint shown in an option label; '' when the load is fine or unknown. */
+export function loadHint(load?: SuggestionLoad): string {
+  if (!load) return '';
+  if (load.status === 'EXCEEDED') return 'Vượt tải';
+  if (load.reason === 'LOCATION_MAX_LOAD_MISSING') return 'Chưa khai báo tải trọng';
+  if (load.reason === 'PRODUCT_WEIGHT_MISSING') return 'Thiếu khối lượng hàng';
+  return '';
+}
+
+export type PickerNote = { tone: 'danger' | 'warning' | 'info'; text: string };
+const kg = (value: number) => String(Math.round(value * 1000) / 1000).replace('.', ',');
+/**
+ * Load note under the chosen location for `qtyBase` units. Enforced warehouses refuse what this calls danger; in MONITOR
+ * mode the same cases are warnings only. Unknown data is never shown as fine.
+ */
+export function loadNote(load: SuggestionLoad | undefined, qtyBase: string, unitWeightKg: string | null, enforced: boolean): PickerNote | undefined {
+  if (!load) return undefined;
+  const tone = enforced ? 'danger' : 'warning';
+  if (load.reason === 'LOCATION_MAX_LOAD_MISSING') return { tone, text: enforced
+    ? 'Ô chưa khai báo tải trọng tối đa — không cất được'
+    : 'Ô chưa khai báo tải trọng tối đa — chưa kiểm tải trọng' };
+  if (load.reason === 'PRODUCT_WEIGHT_MISSING' || unitWeightKg == null) return { tone, text: enforced
+    ? 'Mã hàng chưa khai báo khối lượng — không cất được'
+    : 'Mã hàng chưa khai báo khối lượng — chưa kiểm tải trọng' };
+  const remaining = Number(load.remainingKg), requested = (Number(qtyBase) || 0) * Number(unitWeightKg);
+  if (requested > remaining) return { tone, text: `Vượt tải: +${kg(requested)} kg, ô còn ${kg(Math.max(remaining, 0))}/${load.maxLoadKg} kg — `
+    + (enforced ? 'hệ thống sẽ từ chối' : 'chỉ cảnh báo') };
+  return { tone: 'info', text: `Tải +${kg(requested)} kg, còn ${kg(remaining - requested)}/${load.maxLoadKg} kg` };
+}
+
+export const RELEASE_REASONS: Record<ReservationReleaseReason, string> = {
+  PLAN_CHANGED: 'Đổi kế hoạch cất', LOCATION_UNAVAILABLE: 'Ô đích không dùng được', GOODS_NOT_READY: 'Hàng chưa sẵn sàng cất', OTHER: 'Lý do khác',
 };

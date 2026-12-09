@@ -4,18 +4,21 @@ import { fitsSlot, putawayFit } from '@shared/lib/rackFit';
 import { PutawayFitAlerts, usePutawayFit } from './PutawayFit';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BulbOutlined, CheckOutlined, DeleteOutlined, InboxOutlined, PlusOutlined } from '@ant-design/icons';
-import { Alert, Button, Dialog, Select, Table, TableSkeleton, Tag } from '@shared/ui';
+import { CheckOutlined, DeleteOutlined, InboxOutlined, PlusOutlined } from '@ant-design/icons';
+import { Alert, Button, Dialog, Input, Select, Table, TableSkeleton, Tooltip } from '@shared/ui';
 import { useUomCatalog } from '@shared/lib/useUnitName';
-import { CartonQtyInput, formatCartons, PageContainer, PageHeader, SectionCard } from '@shared/components';
+import { formatCartons, PageContainer, PageHeader, SectionCard } from '@shared/components';
 import { useRetryableCommand } from '@shared/hooks/useRetryableCommand';
 import { quantityUnits } from '@features/return-workflows/quantity';
-import { useConfirmTransferTaskMutation, useLazyPutawaySuggestionsQuery, useTransferOptionsQuery, useTransferPutawayTaskQuery } from './api';
-import { fromUnits, PRIORITY_LABELS, putawayDestinations, putawayGroups, suggestedAllocations, type Allocation, type PutawayGroup } from './putawayAllocation';
+import { useConfirmTransferTaskMutation, useReservePutawayDestinationsMutation, usePutawaySuggestionsQuery, useReleasePutawayReservationMutation, useTransferOptionsQuery, useTransferPutawayTaskQuery, type DestinationReservation, type ReservationReleaseReason } from './api';
+import { fromUnits, pickerAdvice, putawayDestinations, putawayGroups, rowQtyText, rowUnit, withQtyText, withUnit, type PutawayUnit, RELEASE_REASONS, type Allocation, type PutawayGroup } from './putawayAllocation';
 
 export { putawayDestinations, putawayGroups, type Allocation, type PutawayGroup } from './putawayAllocation';
 
 type PutawayTaskRef = { id: string; documentNo: string };
+/** 10/12/2026: one table row per chosen location; the product cells span the rows of their group. */
+type PutawayRow = { key: string; group: PutawayGroup; groupNo: number; row?: Allocation; index: number; span: number; last: boolean };
+const spanned = (record: PutawayRow) => ({ rowSpan: record.span });
 const errorText = (cause: unknown) => (cause as { data?: { message?: string } })?.data?.message || 'Không cất được hàng. Kiểm tra và thử lại.';
 /** 09/12/2026: a putaway task stays workable until every good quantity is stored (OPEN, then PARTIAL). */
 export const putawayOpenStatus = (status?: string) => status === 'OPEN' || status === 'PARTIAL';
@@ -48,14 +51,19 @@ export function PutawayTaskForm({ id, onClose, onDone }: { id: string; onClose?:
   const workable = putawayOpenStatus(task?.status);
   const options = useTransferOptionsQuery({ warehouseId: task?.warehouseId || '', mode: 'locations' }, { skip: !task || !workable });
   const [confirm, state] = useConfirmTransferTaskMutation();
-  const [suggest, suggestion] = useLazyPutawaySuggestionsQuery();
+  const [reserve, reserving] = useReservePutawayDestinationsMutation();
+  // 10/12/2026: the recommendation feeds every location picker (no separate "Gợi ý vị trí" button) (groups Gợi ý / Vị trí khác / Không phù hợp, load notes).
+  const advice = usePutawaySuggestionsQuery(task?.id ?? '', { skip: !task || !workable });
+  const [releaseOne, releasing] = useReleasePutawayReservationMutation();
+  const [releaseFor, setReleaseFor] = useState<DestinationReservation>();
+  const [releaseReason, setReleaseReason] = useState<ReservationReleaseReason>('PLAN_CHANGED');
+  const [releaseNote, setReleaseNote] = useState('');
   const retry = useRetryableCommand();
   const [edited, setEdited] = useState<Record<string, Allocation[]>>({});
   const [error, setError] = useState('');
-  const [suggestNote, setSuggestNote] = useState<{ type: 'info' | 'warning'; text: string }>();
   /** Allocation row whose 3D map is open, e.g. after "Chọn ô khác" on a warning. */
   const [mapFor, setMapFor] = useState<string>();
-  const locked = state.isLoading || retry.uncertain;
+  const locked = state.isLoading || reserving.isLoading || releasing.isLoading || retry.uncertain;
   const locations = (options.currentData?.locations || []).filter(row => row.locationType === 'STORAGE' && row.isActive);
   // The group's base unit is only displayed (labels, messages), so it carries the catalogue name instead of the code.
   const groups = task ? putawayGroups(task.lines).map(group => ({ ...group, baseUnit: unitName(group.baseUnit) })) : [];
@@ -82,20 +90,39 @@ export function PutawayTaskForm({ id, onClose, onDone }: { id: string; onClose?:
     try {
       const done = await fit.confirm(acceptedRackFit => retry.run('putaway', { id: task.id, body: { idempotencyKey: crypto.randomUUID(), expectedVersion: task.version,
         destinations: result?.destinations ?? [], ...(acceptedRackFit && { acceptedRackFit }) } }, payload => confirm(payload).unwrap()), override);
-      if (done) { setReview(false); setEdited({}); setSuggestNote(undefined); if (onDone) onDone(); else await query.refetch(); }
+      if (done) { setReview(false); setEdited({}); if (onDone) onDone(); else await query.refetch(); }
       else setReview(false);
     } catch (cause) { setError(errorText(cause)); }
   };
-  /** 09/12/2026: fills the rows from the server recommendation; the confirmation still rechecks every bin. */
-  const applySuggestion = async () => {
+  /**
+   * 09/12/2026 (Phase 5E): hold the chosen bins so other putaway tasks cannot take the room before this one is
+   * stored. The server rechecks volume and load; a new hold replaces the previous one, an empty list releases it.
+   */
+  const hold = async (release = false) => {
+    const result = release ? { destinations: [] } : putawayDestinations(groups, allocations, packagingName);
+    if ('error' in result) { setError(result.error); return; }
+    setError('');
     try {
-      const data = await suggest(task.id).unwrap();
-      fit.reset(); setEdited(suggestedAllocations(groups, data));
-      const unplaced = data.lines.filter(line => (quantityUnits(line.unplacedQtyBase) ?? 0n) > 0n);
-      setSuggestNote(unplaced.length
-        ? { type: 'warning', text: 'Chưa đủ chỗ phù hợp cho: ' + unplaced.map(line => `${line.productName} (${formatCartons(line.unplacedQtyBase, task.lines.find(row => row.receiptLineId === line.receiptLineId)?.piecesPerCarton ?? undefined, unitName(line.baseUnit), packagingName)})`).join(', ') + '. Có thể cất phần đã gợi ý trước, phần còn lại cất sau.' }
-        : { type: 'info', text: 'Đã điền vị trí gợi ý: ưu tiên ô có cùng mã hàng, rồi ô vừa đủ chỗ nhất. Kiểm tra trước khi cất; hệ thống kiểm tra lại sức chứa khi xác nhận.' });
-    } catch (cause) { setSuggestNote({ type: 'warning', text: errorText(cause) }); }
+      await reserve({ id: task.id, body: { idempotencyKey: crypto.randomUUID(), expectedVersion: task.version,
+        destinations: result.destinations.map(({ receiptLineId, locationId, qtyBase }) => ({ receiptLineId, locationId, qtyBase })) } }).unwrap();
+    } catch (cause) { setError(errorText(cause)); }
+  };
+  const held = (task.destinationReservations ?? []).filter(row => row.status === 'ACTIVE' && new Date(row.expiresAt) > new Date());
+  /** 09/12/2026: release one reservation with a reason; the server refuses one already used or closed. */
+  const releaseHeld = async () => {
+    if (!releaseFor) return;
+    if (releaseReason === 'OTHER' && !releaseNote.trim()) { setError('Nhập lý do khi chọn "Lý do khác".'); return; }
+    setError('');
+    try {
+      await releaseOne({ id: task.id, reservationId: releaseFor.id, body: { idempotencyKey: crypto.randomUUID(), expectedVersion: task.version,
+        reasonCode: releaseReason, ...(releaseNote.trim() && { note: releaseNote.trim() }) } }).unwrap();
+      setReleaseFor(undefined); setReleaseNote(''); setReleaseReason('PLAN_CHANGED');
+    } catch (cause) { setError(errorText(cause)); }
+  };
+  const heldLabel = (row: DestinationReservation) => {
+    const group = groups.find(item => item.lines.some(line => line.receiptLineId === row.receiptLineId));
+    const left = fromUnits((quantityUnits(row.reservedQtyBase) ?? 0n) - (quantityUnits(row.consumedQtyBase) ?? 0n));
+    return `${locations.find(slot => slot.id === row.locationId)?.code ?? 'Ô'} · ${group ? cartons(group, left) : left}`;
   };
   const pickOther = (locationId: string) => setMapFor(Object.values(allocations).flat().find(row => row.locationId === locationId)?.key);
   const open = workable && (task.sourceKind === 'PURCHASE' ? task.requestStatus === 'POSTED' : task.requestStatus === 'APPROVED');
@@ -105,73 +132,85 @@ export function PutawayTaskForm({ id, onClose, onDone }: { id: string; onClose?:
     return slot && !slot.lockedByStocktake && fitsSlot(slot, Number(row.qtyBase), Number(group.piecesPerCarton), dimensionsOf(group), row.measuredLoad, true);
   }));
   const cartons = (group: PutawayGroup, qty: string) => formatCartons(qty, group.piecesPerCarton ?? undefined, group.baseUnit, packagingName);
-  const placedList = (group: PutawayGroup) => {
+  /** Locations already stored for a group, on one line: "K01-T01-O01 6 Hộp, K01-T01-O02 4 Hộp". */
+  const placedText = (group: PutawayGroup) => {
     const byBin = new Map<string, { label: string; units: bigint }>();
     for (const row of group.lines.flatMap(line => line.placements ?? [])) {
       const units = (byBin.get(row.locationId)?.units ?? 0n) + (quantityUnits(row.qtyBase) ?? 0n);
       byBin.set(row.locationId, { label: row.locationLabel ?? row.locationId, units });
     }
-    if (!byBin.size) return null;
-    return <ul className="m-0 list-none space-y-1 p-0">{[...byBin].map(([binId, { label, units }]) =>
-      <li key={binId}>{label}: <span className="tabular-nums">{cartons(group, fromUnits(units))}</span></li>)}</ul>;
+    return [...byBin.values()].map(({ label, units }) => `${label} ${cartons(group, fromUnits(units))}`).join(', ');
   };
+  const updateRow = (group: PutawayGroup, row: Allocation, next: Allocation) => setRows(group, allocations[group.key].map(item => (item.key === row.key ? next : item)));
+  const placedNow = (group: PutawayGroup) => allocations[group.key].filter(row => row.locationId)
+    .reduce<bigint>((sum, row) => sum + (quantityUnits(row.qtyBase.trim()) ?? 0n), 0n);
+  const tableRows: PutawayRow[] = groups.flatMap((group, groupIndex) => {
+    const rows: (Allocation | undefined)[] = workable && waiting(group) ? allocations[group.key] : [undefined];
+    return rows.map((row, index) => ({ key: row?.key ?? group.key, group, groupNo: groupIndex + 1, row, index, span: index ? 0 : rows.length, last: index === rows.length - 1 }));
+  });
   const content = <div className="space-y-4">
-    <dl className="m-0 grid gap-4 sm:grid-cols-3">
-      <div><dt className="text-text-secondary">Lệnh cất hàng</dt><dd className="m-0">{task.documentNo}</dd></div>
-      <div><dt className="text-text-secondary">Phiếu nhận</dt><dd className="m-0">{task.receiptNo}</dd></div>
-      <div><dt className="text-text-secondary">Kho đích</dt><dd className="m-0">{task.warehouseLabel || 'Không còn trong danh mục'}</dd></div>
+    <dl className="m-0 flex flex-wrap gap-x-6 gap-y-1">
+      {([['Lệnh cất', task.documentNo], ['Phiếu nhận', task.receiptNo], ['Kho đích', task.warehouseLabel || 'Không còn trong danh mục']] as const).map(([term, value]) =>
+        <div key={term} className="flex gap-1"><dt className="text-text-secondary">{term}:</dt><dd className="m-0 font-medium text-text-main">{value}</dd></div>)}
     </dl>
-    {open && <div className="flex flex-wrap items-center gap-2">
-      <Button htmlType="button" variant="outline" leftIcon={<BulbOutlined aria-hidden />} loading={suggestion.isFetching}
-        disabled={locked || suggestion.isFetching || options.isFetching} onClick={() => void applySuggestion()}>Gợi ý vị trí</Button>
-      <span className="text-sm text-text-secondary">Có thể cất một phần; phần chưa chọn vị trí sẽ chờ lần cất sau.</span>
-    </div>}
-    {suggestNote && <Alert type={suggestNote.type} showIcon title={suggestNote.text} />}
+    {open && <p className="m-0 text-sm text-text-secondary">Chọn vị trí trong danh sách (nhóm "Gợi ý" xếp ô phù hợp nhất lên đầu). Có thể cất một phần; phần chưa chọn vị trí sẽ chờ lần cất sau.</p>}
+    {open && held.length > 0 && <Alert type="info" showIcon title={'Đang giữ chỗ — đến ' + new Date(Math.min(...held.map(row => new Date(row.expiresAt).getTime()))).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) + '. Lệnh cất khác không dùng được phần chỗ này.'}
+      description={<ul className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0">{held.map(row => <li key={row.id} className="flex items-center gap-1">
+        <span className="tabular-nums">{heldLabel(row)}</span>
+        <Button htmlType="button" variant="link" size="sm" aria-label={`Bỏ giữ chỗ ${heldLabel(row)}`} disabled={locked} onClick={() => { setError(''); setReleaseFor(row); }}>Bỏ</Button>
+      </li>)}</ul>}
+      action={<Button htmlType="button" variant="outline" size="sm" disabled={locked} onClick={() => void hold(true)}>Bỏ tất cả</Button>} />}
     {options.isError && <Alert type="error" title="Không tải được vị trí cất." />}
-    <Table<PutawayGroup> rowKey="key" dataSource={groups} pagination={false} scroll={{ x: 'max-content' }} columns={[
-      { title: 'STT', width: 56, render: (_, __, index) => index + 1 },
-      { title: 'Sản phẩm', dataIndex: 'productName' },
-      { title: 'Lô', render: (_, group) => group.lotLabel || '—' },
-      { title: 'Vị trí nhận', render: (_, group) => group.fromLocationLabel || 'Không còn trong danh mục' },
-      { title: 'Số lượng', align: 'right', render: (_, group) => !waiting(group) && (quantityUnits(group.confirmed) ?? 0n) > 0n
-        ? <span className="tabular-nums">Đã cất đủ {cartons(group, group.requested)}</span>
-        : (quantityUnits(group.confirmed) ?? 0n) > 0n
-        ? <span className="tabular-nums">Còn {cartons(group, group.total)}<span className="block text-sm text-text-secondary">Đã cất {cartons(group, group.confirmed)} / {cartons(group, group.requested)}</span></span>
-        : <span className="tabular-nums">{cartons(group, group.total)}</span> },
-      { title: 'Vị trí cất', render: (_, group) => {
-        if (!workable || !waiting(group)) return placedList(group) ?? '—';
+    <Table<PutawayRow> rowKey="key" dataSource={tableRows} pagination={false} size="small" scroll={{ x: 'max-content' }} columns={[
+      { title: 'Sản phẩm', onCell: spanned, render: (_, { group }) => <div className="min-w-40">
+        <div className="font-medium text-text-main">{group.productName}</div>
+        <div className="text-sm text-text-secondary">Lô {group.lotLabel || '—'} · từ {group.fromLocationLabel || 'vị trí không còn trong danh mục'}</div>
+        {workable && waiting(group) && placedText(group) && <div className="text-sm text-text-secondary">Đã cất: {placedText(group)}</div>}
+      </div> },
+      { title: 'Số lượng', align: 'right', onCell: spanned, render: (_, { group }) => {
+        const done = (quantityUnits(group.confirmed) ?? 0n) > 0n;
+        if (!waiting(group)) return <span className="whitespace-nowrap tabular-nums">{done ? 'Đã cất đủ' : '—'}</span>;
+        const placed = placedNow(group), left = (quantityUnits(group.total) ?? 0n) - placed;
+        return <div className="whitespace-nowrap tabular-nums" aria-live="polite">
+          <div className="font-medium text-text-main">{cartons(group, group.total)}</div>
+          {done && <div className="text-sm text-text-secondary">đã cất {cartons(group, group.confirmed)}/{cartons(group, group.requested)}</div>}
+          {workable && (placed === 0n ? <div className="text-sm text-text-secondary">chưa chọn ô</div>
+            : left < 0n ? <div className="text-sm text-text-danger">vượt lượng còn chờ cất</div>
+            : left > 0n ? <div className="text-sm text-text-secondary">để lại {cartons(group, fromUnits(left))}</div> : null)}
+        </div>;
+      } },
+      { title: 'Vị trí cất', render: (_, { group, row, index }) => !row ? <span className="text-sm">{placedText(group) || '—'}</span>
+        : <PutawayLocationField label={`Vị trí cất ${group.productName} ${index + 1}`} warehouse={task.warehouseId} locations={slotsOf(group)}
+          quantity={row.qtyBase} perCarton={group.piecesPerCarton} productDimensions={dimensionsOf(group)} measured={row.measuredLoad}
+          mapOpen={mapFor === row.key} onMapOpenChange={open => setMapFor(open ? row.key : undefined)}
+          disabled={locked || options.isFetching} value={row.locationId} reserved={allocations[group.key].filter(item => item !== row && item.locationId).map(item => item.locationId!)}
+          advice={pickerAdvice(group, advice.currentData)}
+          onChange={locationId => setRows(group, allocations[group.key].map(item => item.key === row.key ? { ...item, locationId, priorityCode: undefined } : item))} /> },
+      // 10/12/2026: one unit column (cartons by default, or the base unit) and one quantity column in that unit.
+      { title: 'Đơn vị tính', render: (_, { group, row, index }) => {
+        if (!row) return null;
+        const per = group.piecesPerCarton;
+        return <Select aria-label={`Đơn vị tính ${group.productName} ${index + 1}`} className="w-24" size="small" disabled={locked || !per}
+          value={rowUnit(row, per)} onChange={unit => updateRow(group, row, withUnit(row, unit as PutawayUnit, per))}
+          options={[...(per ? [{ value: 'CARTON', label: packagingName }] : []), { value: 'BASE', label: group.baseUnit }]} />;
+      } },
+      { title: 'SL cất', align: 'right', render: (_, { group, row, index }) => {
+        if (!row) return null;
+        const text = rowQtyText(row, group.piecesPerCarton);
+        return <Input aria-label={`SL cất ${group.productName} ${index + 1}`} className="w-24 text-right tabular-nums" size="small" inputMode="numeric"
+          disabled={locked} value={text} status={text.trim() && !row.qtyBase ? 'error' : undefined}
+          onChange={event => updateRow(group, row, withQtyText(row, event.target.value, group.piecesPerCarton))} />;
+      } },
+      { title: <span className="sr-only">Thao tác</span>, width: 64, render: (_, { group, row, index, last }) => {
+        if (!row) return null;
         const rows = allocations[group.key];
-        const placed = rows.filter(row => row.locationId).reduce<bigint>((sum, row) => sum + (quantityUnits(row.qtyBase.trim()) ?? 0n), 0n);
-        const left = (quantityUnits(group.total) ?? 0n) - placed;
-        return <div className="space-y-2">
-          {placedList(group) && <div className="text-sm text-text-secondary">Đã cất: {placedList(group)}</div>}
-          {rows.map((row, index) => <div key={row.key} className="flex flex-wrap items-center gap-2">
-            <PutawayLocationField label={`Vị trí cất ${group.productName} ${index + 1}`} warehouse={task.warehouseId} locations={slotsOf(group)}
-              quantity={row.qtyBase} perCarton={group.piecesPerCarton} productDimensions={dimensionsOf(group)} measured={row.measuredLoad}
-              mapOpen={mapFor === row.key} onMapOpenChange={open => setMapFor(open ? row.key : undefined)}
-              disabled={locked || options.isFetching} value={row.locationId} reserved={rows.filter(item => item !== row && item.locationId).map(item => item.locationId!)}
-              onChange={locationId=>setRows(group, rows.map(item=>item.key===row.key ? {...item,locationId,priorityCode:undefined} : item))}/>
-            {row.priorityCode && row.locationId && <Tag color="blue">{PRIORITY_LABELS[row.priorityCode]}</Tag>}
-            <CartonQtyInput label={`SL cất ${group.productName} ${index + 1}`} perCarton={group.piecesPerCarton ?? undefined} baseUnit={group.baseUnit}
-              disabled={locked} value={row.qtyBase}
-              onChange={qtyBase => setRows(group, rows.map(item => (item.key === row.key ? { ...item, qtyBase } : item)))} />
-            {rows.length > 1 && <Button htmlType="button" variant="ghost" size="sm" aria-label={`Bỏ vị trí ${index + 1}`} disabled={locked} leftIcon={<DeleteOutlined />}
-              onClick={() => {
-                const next = rows.filter(item => item.key !== row.key);
-                setRows(group, next.length === 1 ? [{ ...next[0], qtyBase: group.total }] : next);
-              }} />}
-          </div>)}
-          <div className="flex flex-wrap items-center gap-3">
-            <Button htmlType="button" variant="link" size="sm" leftIcon={<PlusOutlined />} disabled={locked}
-              onClick={() => setRows(group, [...rows.map((item, index) => (rows.length === 1 && index === 0 ? { ...item, qtyBase: '' } : item)),
-                { key: crypto.randomUUID(), qtyBase: '' }])}>Chia thêm vị trí</Button>
-            <span className="text-sm text-text-main" aria-live="polite">{placed > 0n
-              ? <>Lần này cất {cartons(group, fromUnits(placed))} / còn {cartons(group, group.total)}</>
-              : <>Chưa chọn vị trí cất · còn {cartons(group, group.total)}</>}</span>
-            {left !== 0n && placed > 0n && <span className={left > 0n ? 'text-sm text-text-secondary' : 'text-sm text-text-danger'}>
-              {left > 0n ? `Còn ${cartons(group, fromUnits(left))} chờ lần cất sau` : 'Vượt lượng còn chờ cất'}
-            </span>}
-          </div>
+        return <div className="flex items-center gap-1">
+          {last && <Tooltip title="Chia thêm vị trí"><Button htmlType="button" variant="ghost" size="sm" aria-label={`Chia thêm vị trí cho ${group.productName}`}
+            leftIcon={<PlusOutlined aria-hidden />} disabled={locked}
+            onClick={() => setRows(group, [...rows.map((item, i) => (rows.length === 1 && i === 0 ? { ...item, qtyBase: '', qtyText: undefined } : item)), { key: crypto.randomUUID(), qtyBase: '' }])} /></Tooltip>}
+          {rows.length > 1 && <Tooltip title="Bỏ vị trí này"><Button htmlType="button" variant="ghost" size="sm" aria-label={`Bỏ vị trí ${index + 1} của ${group.productName}`}
+            leftIcon={<DeleteOutlined aria-hidden />} disabled={locked}
+            onClick={() => { const next = rows.filter(item => item.key !== row.key); setRows(group, next.length === 1 ? [{ ...next[0], qtyBase: group.total }] : next); }} /></Tooltip>}
         </div>;
       } },
     ]} />
@@ -180,6 +219,8 @@ export function PutawayTaskForm({ id, onClose, onDone }: { id: string; onClose?:
     {retry.uncertain && <Alert type="warning" title="Chưa rõ kết quả. Thử lại giữ nguyên vị trí và mã thao tác đã gửi." />}
     <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
       {onClose && <Button htmlType="button" variant="outline" disabled={locked} onClick={onClose}>Đóng</Button>}
+      {open && !retry.uncertain && <Button htmlType="button" variant="outline" loading={reserving.isLoading}
+        disabled={locked || options.isFetching || !binsReady || 'error' in allocationCheck} onClick={() => void hold()}>Giữ chỗ vị trí đã chọn</Button>}
       {open && (() => {
         const override = !retry.uncertain && fit.lift.length > 0 && !fit.base.length;
         return <Button htmlType="button" variant="primary" leftIcon={<CheckOutlined aria-hidden />} loading={state.isLoading}
@@ -188,6 +229,21 @@ export function PutawayTaskForm({ id, onClose, onDone }: { id: string; onClose?:
         </Button>;
       })()}
     </div>
+    <Dialog open={!!releaseFor} onClose={() => { if (!releasing.isLoading) setReleaseFor(undefined); }} title="Bỏ giữ chỗ">
+      {releaseFor && <div className="space-y-4">
+        <p className="m-0">Bỏ giữ chỗ <strong>{heldLabel(releaseFor)}</strong>. Hàng đã cất không thay đổi.</p>
+        <label className="block space-y-2"><span className="block text-xs font-semibold text-text-main">Lý do</span>
+          <Select aria-label="Lý do bỏ giữ chỗ" className="w-full" value={releaseReason} onChange={value => setReleaseReason(value as ReservationReleaseReason)}
+            options={Object.entries(RELEASE_REASONS).map(([value, label]) => ({ value, label }))} /></label>
+        <label className="block space-y-2"><span className="block text-xs font-semibold text-text-main">Ghi chú{releaseReason === 'OTHER' ? ' (bắt buộc)' : ''}</span>
+          <Input.TextArea aria-label="Ghi chú bỏ giữ chỗ" maxLength={500} rows={2} value={releaseNote} onChange={event => setReleaseNote(event.target.value)} /></label>
+        {error && <Alert type="error" title={error} />}
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button variant="outline" disabled={releasing.isLoading} onClick={() => setReleaseFor(undefined)}>Quay lại</Button>
+          <Button variant="primary" loading={releasing.isLoading} onClick={() => void releaseHeld()}>Bỏ giữ chỗ</Button>
+        </div>
+      </div>}
+    </Dialog>
     <Dialog open={review} onClose={()=>{if (!locked) setReview(false);}} title="Xác nhận cất hàng">
       {groups.filter(group => chosen(group).length).map(group => {
         const now = chosen(group).reduce<bigint>((sum, row) => sum + (quantityUnits(row.qtyBase.trim()) ?? 0n), 0n);

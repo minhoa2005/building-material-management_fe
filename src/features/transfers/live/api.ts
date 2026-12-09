@@ -48,26 +48,47 @@ type CreateTransferBody = { idempotencyKey: string; sourceWarehouseId: string; d
     sourceLocations?: Pick<TransferSourceLocation, 'sourceBalanceId' | 'qtyBase'>[] }[] };
 type Versioned = { idempotencyKey: string; expectedVersion: number };
 export type PutawaySummary = { id: string; documentNo: string; requirementNo?: string; status: string; warehouse?: string; receiptNo?: string; sourceKind?: string };
-export type TransferPutawayTask = {id:string;documentNo:string;status:string;version:number;warehouseId:string;warehouseLabel:string|null;sourceKind?:string;requestId:string|null;requestStatus:string;receiptId:string;receiptNo:string;
+/** 09/12/2026 (Phase 5E): destination space held for a putaway TO after the receiver confirms the plan. */
+export type DestinationReservation = { id: string; locationId: string; receiptLineId: string; productId: string; batchId: string | null;
+  reservedQtyBase: string; consumedQtyBase: string; status: 'ACTIVE' | 'CONSUMED' | 'RELEASED' | 'EXPIRED'; expiresAt: string; closeReason: string | null;
+  releaseReasonCode?: ReservationReleaseReason | null; releaseNote?: string | null };
+/** 09/12/2026: reason codes of an explicit release of one reservation (POST .../destination-reservations/:id/release). */
+export type ReservationReleaseReason = 'PLAN_CHANGED' | 'LOCATION_UNAVAILABLE' | 'GOODS_NOT_READY' | 'OTHER';
+export type TransferPutawayTask = {id:string;destinationReservations?:DestinationReservation[];documentNo:string;status:string;version:number;warehouseId:string;warehouseLabel:string|null;sourceKind?:string;requestId:string|null;requestStatus:string;receiptId:string;receiptNo:string;
   lines:{productDimensions?:ProductDimensions;receiptLineId:string;productId?:string;lotId?:string|null;receivingLocationId?:string|null;placements?:{locationId:string;locationLabel:string|null;qtyBase:string}[];requestedQtyBase?:string;confirmedQtyBase?:string;remainingQtyBase?:string;productName:string;lotLabel:string|null;fromLocationLabel:string|null;qtyBase:string;baseUnit:string;piecesPerCarton?:string|null;toLocationId:string|null;toLocationLabel:string|null}[]};
 
 /** 09/12/2026: read-only putaway recommendation (GET /warehouse-transfers/tasks/:id/putaway-suggestions). */
 export type PutawayPriorityCode = 'SAME_PRODUCT_SAME_LOT' | 'SAME_PRODUCT_OTHER_LOT' | 'OTHER_PRODUCTS' | 'EMPTY';
+/** 09/12/2026: load of a location as the suggestions return it (null when the location has no load data). */
+export type SuggestionLoad = { status: 'OK' | 'EXCEEDED' | 'WEIGHT_NOT_CONFIGURED'; reason: 'LOCATION_MAX_LOAD_MISSING' | 'PRODUCT_WEIGHT_MISSING' | null;
+  maxLoadKg: string | null; occupiedKg: string | null; reservedKg: string | null; remainingKg: string | null } | null;
+export type UnavailableReason = 'DIMENSION_MISMATCH' | 'NO_ROOM' | 'SIZE_UNKNOWN' | 'STOCKTAKE_LOCKED' | 'LOCATION_MAX_LOAD_MISSING' | 'PRODUCT_WEIGHT_MISSING' | 'LOAD_EXCEEDED';
 export type PutawaySuggestions = { taskId: string; version: number; status: string; generatedAt: string; advisory: boolean;
-  excluded: { unknownSize: number; lockedByStocktake: number };
-  lines: { receiptLineId: string; productName: string; lotLabel: string | null; baseUnit: string; requestedQtyBase: string; confirmedQtyBase: string;
+  weightEnforcement?: 'MONITOR' | 'ENFORCED'; locationLoads?: { locationId: string; load: SuggestionLoad }[];
+  excluded: { unknownSize: number; lockedByStocktake: number; loadBlocked?: number };
+  lines: { receiptLineId: string; productName: string; lotLabel: string | null; baseUnit: string; unitWeightKg?: string | null; requestedQtyBase: string; confirmedQtyBase: string;
     remainingQtyBase: string; unplacedQtyBase: string; reason?: 'PRODUCT_DIMENSIONS_MISSING'; dimensionMismatchCount: number;
     plan: { locationId: string; locationCode: string; qtyBase: string; priority: number; priorityCode: PutawayPriorityCode }[];
-    candidates: { locationId: string; locationCode: string; priority: number; priorityCode: PutawayPriorityCode; remainingQuantityBase: string; fitsWholeRemaining: boolean }[] }[] };
+    candidates: { locationId: string; locationCode: string; priority: number; priorityCode: PutawayPriorityCode; remainingQuantityBase: string; fitsWholeRemaining: boolean;
+      loadStatus?: 'OK' | 'EXCEEDED' | 'WEIGHT_NOT_CONFIGURED' | null; load?: SuggestionLoad; maxByLoadBase?: string | null }[];
+    unavailable?: { locationId: string; locationCode: string; reason: UnavailableReason; load?: SuggestionLoad }[] }[] };
 
 const api = baseApi.injectEndpoints({ endpoints: (b) => ({
   putawaySuggestions: b.query<PutawaySuggestions, string>({ query: id => `/warehouse-transfers/tasks/${encodeURIComponent(id)}/putaway-suggestions`,
-    transformResponse: (r: Envelope<PutawaySuggestions>) => r.data, keepUnusedDataFor: 0 }),
+    transformResponse: (r: Envelope<PutawaySuggestions>) => r.data, keepUnusedDataFor: 0, providesTags: ['Transfers', 'NativeStock'] }),
   putawayList: b.query<{ items: PutawaySummary[]; total: number }, { status: string; page: number; q?: string }>({
     query: params => ({ url: '/warehouse-transfers/tasks', params }),
     transformResponse: (r: Envelope<{ items: PutawaySummary[]; total: number }>) => r.data,
     providesTags: ['Transfers', 'NativeStock'],
   }),
+  // An empty destinations list only releases the TO's active reservations.
+  reservePutawayDestinations: b.mutation<TransferDoc, { id: string; body: Versioned & { destinations: { receiptLineId: string; locationId: string; qtyBase: string }[] } }>({
+    query: ({ id, body }) => ({ url: '/warehouse-transfers/tasks/' + encodeURIComponent(id) + '/destination-reservations', method: 'POST', body }),
+    transformResponse: (r: Envelope<TransferDoc>) => r.data, invalidatesTags: ['Transfers', 'NativeStock'] }),
+  /** 09/12/2026: release one reservation by id with a reason code (note required for OTHER). */
+  releasePutawayReservation: b.mutation<TransferDoc, { id: string; reservationId: string; body: Versioned & { reasonCode: ReservationReleaseReason; note?: string } }>({
+    query: ({ id, reservationId, body }) => ({ url: '/warehouse-transfers/tasks/' + encodeURIComponent(id) + '/destination-reservations/' + encodeURIComponent(reservationId) + '/release', method: 'POST', body }),
+    transformResponse: (r: Envelope<TransferDoc>) => r.data, invalidatesTags: ['Transfers', 'NativeStock'] }),
   transferPutawayTask:b.query<TransferPutawayTask,string>({query:id=>'/warehouse-transfers/tasks/'+encodeURIComponent(id),transformResponse:(response:Envelope<TransferPutawayTask>)=>response.data,providesTags:['Transfers','NativeStock']}),
   liveTransfers: b.query<MovementListData<ReturnType<typeof presentTransferSummary>>, MovementQuery>({
     query: (params) => ({ url: '/warehouse-transfers', params:{...params,view:'summary'} }),
@@ -114,7 +135,7 @@ const api = baseApi.injectEndpoints({ endpoints: (b) => ({
   cancelTransfer: b.mutation<TransferDoc, { id: string; body: Versioned & { reason: string } }>({ query: ({ id, body }) => ({ url: `/warehouse-transfers/${id}/cancel`, method: 'POST', body }), transformResponse: (r: Envelope<TransferDoc>) => r.data, invalidatesTags: ['Transfers'] }),
 }) });
 
-export const { usePutawayListQuery, useLazyPutawaySuggestionsQuery, usePickAssigneesQuery, useTransferPutawayTaskQuery,useLiveTransfersQuery, useLiveTransferQuery, useTransferOptionsQuery, useCreateTransferMutation,
-  useReviewTransferMutation, useUpdateTransferMutation, useProposeTransferDifferenceMutation, useReviewTransferDifferenceMutation, useCreateDispatchMutation, useCreateRequirementMutation, useConfirmTransferTaskMutation,
+export const { usePutawayListQuery, usePutawaySuggestionsQuery, useLazyPutawaySuggestionsQuery, useReleasePutawayReservationMutation, usePickAssigneesQuery, useTransferPutawayTaskQuery,useLiveTransfersQuery, useLiveTransferQuery, useTransferOptionsQuery, useCreateTransferMutation,
+  useReviewTransferMutation, useUpdateTransferMutation, useProposeTransferDifferenceMutation, useReviewTransferDifferenceMutation, useCreateDispatchMutation, useCreateRequirementMutation, useConfirmTransferTaskMutation, useReservePutawayDestinationsMutation,
   useCancelDraftDispatchMutation, useUpdateDraftDispatchMutation, useReceiveTransferMutation, useReceivableDispatchesQuery, useDispatchReceiptSourceQuery,
   useCloseTransferMutation, useClosePartialTransferMutation, useCancelTransferMutation } = api;
