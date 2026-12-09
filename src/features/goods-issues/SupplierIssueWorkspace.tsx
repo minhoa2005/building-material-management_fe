@@ -1,5 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { PageContainer, PageHeader, ProductSpecificationCell, SectionCard } from '@shared/components';
+import { IssueVoucher } from './IssueVoucher';
 import { ExcelDocumentExportButton } from '@shared/components/ExcelExportButton';
 import { Alert, Button, Descriptions, Table, Tag } from '@shared/ui';
 import { CommandForm } from '@features/return-workflows/command';
@@ -31,7 +32,7 @@ export function SupplierIssueWorkspace({ doc, readError, refresh }: { doc: Goods
 
   return <PageContainer>
     <PageHeader title={doc.documentNo} subtitle={issueReason(doc.header.issueKind)}
-      extra={<><Button variant="outline" to="/goods-issues">Danh sách phiếu xuất</Button><ExcelDocumentExportButton document={doc} title={doc.documentNo} />
+      extra={<><Button variant="outline" to="/goods-issues">Danh sách phiếu xuất</Button><IssueVoucher doc={doc} /><ExcelDocumentExportButton document={doc} title={doc.documentNo} />
         {inspectionLink && <Button variant="outline" to={inspectionLink}>Phiếu kiểm</Button>}
         {source && options.data?.permissions.includes('supplier_return:dispatch') && (draft || doc.workflowStatus === 'POSTED') &&
           <ReturnStockActions sourceId={source.id} documentId={doc.id} supplier draft={draft} refresh={refresh} />}

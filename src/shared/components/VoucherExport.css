@@ -1,0 +1,18 @@
+.voucher-sheet { font: 1rem/1.35 "Times New Roman", serif; background: white; color: black; padding: 1rem; min-width: 46rem; overflow-wrap: anywhere; }
+.voucher-sheet h2 { text-align: center; font-weight: bold; font-size: 1.5rem; margin-top: 1rem; }
+.voucher-date { text-align: center; font-style: italic; }
+.voucher-meta { display: grid; grid-template-columns: 2fr 1fr; gap: 1rem; margin: 1rem 0 .5rem; white-space: pre-line; }
+.voucher-sheet table { width: 100%; border-collapse: collapse; }
+.voucher-sheet th, .voucher-sheet td { border: 1px solid; padding: .25rem; }
+.voucher-sheet th { font-weight: bold; }
+.voucher-sheet .amount { text-align: right; }
+.voucher-sheet footer { display: flex; justify-content: space-around; text-align: center; padding: 1rem 0 4rem; break-inside: avoid; }
+.voucher-print { display: none; }
+@page voucher { size: A4 landscape; margin: 12mm; }
+@media print {
+  body:has(> .voucher-print) > :not(.voucher-print) { display: none !important; }
+  body:has(> .voucher-print) { overflow: visible !important; height: auto !important; }
+  .voucher-print { display: block; page: voucher; }
+  .voucher-sheet { min-width: 0; padding: 0; }
+  .voucher-sheet tr { break-inside: avoid; }
+}

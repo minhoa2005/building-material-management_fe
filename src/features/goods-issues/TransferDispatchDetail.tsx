@@ -9,7 +9,8 @@ import { useRetryableCommand } from '@shared/hooks/useRetryableCommand';
 import { useDispatchReceiptSourceQuery, useUpdateDraftDispatchMutation, type TransferLine } from '@features/transfers/live/api';
 import { CancelDispatchDialog } from '@features/transfers/live/CancelDispatchDialog';
 import { stackedQuantity } from '@features/transfers/live/quantityDisplay';
-import { errorText } from './presentation';
+import { VoucherExport } from '@shared/components/VoucherExport';
+import { issueStatuses, errorText } from './presentation';
 
 type DispatchItem = {
   _id: string; productNameSnapshot?: string; lotLabel?: string; lotLabelSnapshot?: string; qtyBase?: string; baseUnitSnapshot?: string;
@@ -98,6 +99,10 @@ export function TransferDispatchDetail({ id }: { id: string }) {
         icon={<ExportOutlined />}
         breadcrumbItems={[{ title: 'Phiếu xuất kho', path: '/goods-issues' }, doc.documentNo]}
         extra={<>
+          <VoucherExport data={{ number: doc.documentNo, date: doc.createdAt, status: issueStatuses[doc.workflowStatus] || doc.workflowStatus,
+            partyLabel: 'Kho nhận', party: doc.destinationWarehouse?.name, note: doc.sourceWarehouse?.name && 'Xuất từ kho ' + doc.sourceWarehouse.name,
+            lines: items.map(item => ({ id: item._id, name: item.productNameSnapshot, quantity: item.qtyBase, unit: item.baseUnitSnapshot, note: item.lotLabel || item.lotLabelSnapshot })),
+          }}/>
           <Button variant="outline" to="/goods-issues">Danh sách phiếu xuất</Button>
           <Button variant="outline" leftIcon={<ReloadOutlined aria-hidden />} disabled={editing} onClick={() => void query.refetch()}>Làm mới</Button>
           {canChange && !editing && <Button variant="primary" leftIcon={<EditOutlined aria-hidden />} onClick={startEdit}>Sửa số lượng</Button>}
