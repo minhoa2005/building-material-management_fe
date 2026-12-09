@@ -9,6 +9,7 @@ import { useHasPermission } from '@shared/hooks';
 import { useDebounce } from '@shared/hooks/useDebounce';
 import { drawingSlots } from '../warehouse-3d/drawing-slots';
 import { dimensionsInMetres, errorText, kinds, toggleLocationStatus } from './common';
+import { WeightReadinessPanel } from './WeightReadinessPanel';
 import {
   useNativeLocationsQuery,
   useSaveNativeLocationMutation,
@@ -61,7 +62,8 @@ export function NativeWarehouseDetailPage() {
   const canEdit = useHasPermission('warehouse_location:update');
   const row = warehouse.currentData ?? warehouse.data;
   const totals = useWarehouseProductsQuery({ id, page: 1, limit: 1 }, { skip: !canReadStock || !row });
-  const tab = canReadStock && params.get('tab') !== 'locations' ? 'products' : 'locations';
+  const asked = params.get('tab');
+  const tab = asked === 'weight' ? 'weight' : canReadStock && asked !== 'locations' ? 'products' : 'locations';
   const locations = row?.locations ?? [];
   const activeLocations = locations.filter(location => location.isActive).length;
   const back = <Link className="wh-back" to="/warehouses"><ArrowLeftOutlined aria-hidden="true" />Kho & vị trí lưu trữ</Link>;
@@ -133,6 +135,8 @@ export function NativeWarehouseDetailPage() {
             label: tabLabel('Vị trí lưu trữ', locations.length),
             children: <LocationsPanel warehouseId={id} warehouseName={row.name} layout={row.layout3d} canCreate={canCreate} canEdit={canEdit} onChanged={() => void warehouse.refetch?.()} />,
           },
+          // 09/12/2026: staged weight rollout — readiness report and the MONITOR / ENFORCED switch.
+          { key: 'weight', label: 'Tải trọng', children: <WeightReadinessPanel warehouseId={id} updatedAt={row.updatedAt} canEdit={canEdit} /> },
         ]}
       />
     </main>
