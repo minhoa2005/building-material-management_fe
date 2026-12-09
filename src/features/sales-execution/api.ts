@@ -12,6 +12,7 @@ export type Item = {
     /** Base unit the `*QtyBase` quantities are expressed in (document item snapshot). */
     baseUnitSnapshot?: string;
     unitSellingPrice?: string;
+    lineAmount?: string;
     actualQtyBase?: string;
     grossIssuedQtyBase?: string;
     details: Record<string, string>;
@@ -29,6 +30,7 @@ export type Document = {
     header: Record<string, string>;
     /** ISO 4217 code of a sales order; the price fields of its lines are in this currency. */
     currencyCode?: string;
+    orderAmount?: string;
     source?: {
         sourceSystem: string;
         referenceNo: string;
