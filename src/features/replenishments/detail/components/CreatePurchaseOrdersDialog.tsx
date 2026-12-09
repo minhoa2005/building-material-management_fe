@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ShoppingCartOutlined } from '@ant-design/icons';
 
-import { useCurrentRole } from '@shared/hooks';
+import { useHasPermission } from '@shared/hooks';
 import { Button, DatePicker, Dialog, Input, Select, Table, Tag, message } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui/Table';
 import { formatCurrency, VND_ONLY } from '@shared/lib/format';
@@ -25,7 +25,7 @@ interface Props {
 }
 
 export function CreatePurchaseOrdersDialog({ order, onClose, onCreated }: Props) {
-  const role = useCurrentRole();
+  const canCreate = useHasPermission('purchase_order:create');
   const navigate = useNavigate();
   const [suppliers] = useState(() => ownerStore.getSuppliers().filter((supplier) => supplier.status === 'active'));
   const eligibleLines = eligiblePurchaseLines(order);
@@ -68,7 +68,7 @@ export function CreatePurchaseOrdersDialog({ order, onClose, onCreated }: Props)
   };
   const selectionError = !selectedLines.length ? 'Vui lòng chọn ít nhất một mặt hàng đã duyệt chưa được lập đơn mua.' : undefined;
   const handleConfirm = () => {
-    if (role !== 'accountant' || saving || createdOrders.length > 0) return;
+    if (!canCreate || saving || createdOrders.length > 0) return;
     setSubmitted(true);
     if (selectionError || selectedLines.some((line) => Object.values(lineError(line)).some(Boolean)) ||
       Array.from(groupedLines.keys()).some((id) => Object.values(groupError(id)).some(Boolean))) {

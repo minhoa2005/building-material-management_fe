@@ -885,7 +885,7 @@ export const routesConfig: AppRouteItem[] = [
       title: 'Thêm nhà cung cấp',
       requiresAuth: true,
       requiredPermission: 'supplier:create',
-      allowedRoles: ['accountant'],
+      allowedRoles: ['owner', 'accountant'],
     },
   },
   {
@@ -1103,7 +1103,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Tổng quan kế toán',
       requiresAuth: true,
-      allowedRoles: ['accountant'],
+      allowedRoles: ['owner', 'accountant'],
       sidebar: {
         label: 'Tổng quan kế toán',
         key: '/accountant',
@@ -1119,7 +1119,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Tổng quan kho',
       requiresAuth: true,
-      allowedRoles: ['warehouse'],
+      allowedRoles: ['owner', 'warehouse'],
       sidebar: {
         label: 'Tổng quan kho',
         sectionTitle: 'PHÂN HỆ KHO VẬN',

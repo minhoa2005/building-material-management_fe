@@ -1,6 +1,6 @@
 import { clearAccessToken } from './authToken';
 
-export const SESSION_PROFILE_KEY = 'tile_erp_user_static_v1';
+export const SESSION_PROFILE_KEY = 'tile_erp_user_static_v2';
 
 let sessionGeneration = 0;
 export function getSessionGeneration(): number {
