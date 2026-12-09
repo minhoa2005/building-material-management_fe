@@ -73,7 +73,7 @@ export function PutawayTaskForm({ id, onClose, onDone }: { id: string; onClose?:
   // 09/12/2026: every active storage location is offered; stock already there (any product or lot) only uses volume.
   const slotsOf=(_group:PutawayGroup)=>locations;
   const allocationsOf = (group: PutawayGroup): Allocation[] => edited[group.key]
-    ?? [{ key: group.key, locationId: group.lines.find(line => line.toLocationId)?.toLocationId ?? undefined, qtyBase: group.total }];
+    ?? [{ key: group.key, qtyBase: group.total }];
   const allocations = Object.fromEntries(groups.map(group => [group.key, allocationsOf(group)]));
   const chosen = (group: PutawayGroup) => waiting(group) ? allocations[group.key].filter(row => row.locationId) : [];
   const fit = usePutawayFit(workable ? groups.flatMap(group => chosen(group).flatMap(row => {
@@ -221,13 +221,10 @@ export function PutawayTaskForm({ id, onClose, onDone }: { id: string; onClose?:
       {onClose && <Button htmlType="button" variant="outline" disabled={locked} onClick={onClose}>Đóng</Button>}
       {open && !retry.uncertain && <Button htmlType="button" variant="outline" loading={reserving.isLoading}
         disabled={locked || options.isFetching || !binsReady || 'error' in allocationCheck} onClick={() => void hold()}>Giữ chỗ vị trí đã chọn</Button>}
-      {open && (() => {
-        const override = !retry.uncertain && fit.lift.length > 0 && !fit.base.length;
-        return <Button htmlType="button" variant="primary" leftIcon={<CheckOutlined aria-hidden />} loading={state.isLoading}
-          disabled={state.isLoading || options.isFetching || !!options.isError || (!retry.uncertain && (!binsReady || fit.base.length > 0 || 'error' in allocationCheck))} onClick={() => onClose || override || retry.uncertain ? void submit(override) : setReview(true)}>
-          {retry.uncertain ? 'Kiểm tra / thử lại' : override ? 'Bỏ qua cảnh báo và cất hàng' : onClose ? 'Xác nhận cất hàng' : 'Cất hàng'}
-        </Button>;
-      })()}
+      {open && <Button htmlType="button" variant="primary" leftIcon={<CheckOutlined aria-hidden />} loading={state.isLoading}
+          disabled={state.isLoading || reserving.isLoading || releasing.isLoading || options.isFetching || !!options.isError || (!retry.uncertain && (!binsReady || fit.base.length > 0 || 'error' in allocationCheck))} onClick={() => setReview(true)}>
+          {retry.uncertain ? 'Kiểm tra lại lần cất' : 'Kiểm tra vị trí và số lượng'}
+        </Button>}
     </div>
     <Dialog open={!!releaseFor} onClose={() => { if (!releasing.isLoading) setReleaseFor(undefined); }} title="Bỏ giữ chỗ">
       {releaseFor && <div className="space-y-4">
@@ -245,6 +242,7 @@ export function PutawayTaskForm({ id, onClose, onDone }: { id: string; onClose?:
       </div>}
     </Dialog>
     <Dialog open={review} onClose={()=>{if (!locked) setReview(false);}} title="Xác nhận cất hàng">
+      {fit.lift.map(row => <Alert key={row.locationId} type="warning" showIcon title={row.code} description={row.text} />)}
       {groups.filter(group => chosen(group).length).map(group => {
         const now = chosen(group).reduce<bigint>((sum, row) => sum + (quantityUnits(row.qtyBase.trim()) ?? 0n), 0n);
         const after = (quantityUnits(group.total) ?? 0n) - now;
@@ -257,7 +255,8 @@ export function PutawayTaskForm({ id, onClose, onDone }: { id: string; onClose?:
       {error && <Alert type="error" title={error}/>}
       <div className="flex flex-wrap justify-end gap-2">
         <Button variant="outline" disabled={locked} onClick={()=>setReview(false)}>Quay lại</Button>
-        <Button variant="primary" loading={state.isLoading} onClick={()=>void submit()}>{retry.uncertain?'Kiểm tra / thử lại':'Xác nhận cất hàng'}</Button>
+        <Button variant="primary" loading={state.isLoading} disabled={!open || (!retry.uncertain && (!binsReady || fit.base.length > 0 || 'error' in allocationCheck))}
+          onClick={()=>void submit(!retry.uncertain && fit.lift.length > 0)}>{retry.uncertain?'Kiểm tra / thử lại':fit.lift.length ? 'Bỏ qua cảnh báo và xác nhận cất hàng' : 'Xác nhận cất hàng'}</Button>
       </div>
     </Dialog>
   </div>;

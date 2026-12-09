@@ -73,7 +73,7 @@ export function TransferDifferences({ transfer, refresh }: { transfer: TransferD
   const differences = transfer.differences ?? [];
   const hasDifferences = differences.length > 0;
   const canCreateDifference =
-    canReport && transfer.status === 'APPROVED' && Boolean(getCurrentUser()?.warehouseIds?.includes(transfer.destinationWarehouseId));
+    canReport && transfer.status === 'APPROVED' && (getCurrentUser()?.role === 'owner' || Boolean(getCurrentUser()?.warehouseIds?.includes(transfer.destinationWarehouseId)));
   if (!hasDifferences && !canCreateDifference) {
     return <p className="m-0 text-sm text-text-secondary">Chưa có hồ sơ chênh lệch.</p>;
   }

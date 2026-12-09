@@ -472,7 +472,7 @@ export function TransferFlowPage() {
   );
   // 30/11/2026: an open pick task can be handed over from the detail page's bottom-right "Bàn giao" button.
   const canHandover = transfer.status === 'APPROVED' && openPickTasks.length > 0;
-  const destinationAssigned=Boolean(getCurrentUser()?.warehouseIds?.includes(transfer.destinationWarehouseId));
+  const destinationAssigned = destinationAccess;
   // 30/11/2026: "Nhận hàng" sits with the other actions at the bottom right of the lines card.
   const canOpenReceipt = transfer.status === 'APPROVED' && canReceive && destinationAssigned && receivableDispatchIds.length > 0;
   // 30/11/2026: open putaway tasks are confirmed from a bottom-right "Cất hàng" button and dialog.
