@@ -46,6 +46,8 @@ const api=baseApi.injectEndpoints({endpoints:b=>({
  nativeLocation:b.query<LocationDetail,string>({query:id=>'/warehouse-locations/'+id,transformResponse:data,providesTags:['WarehouseLocations']}),
  saveNativeLocation:b.mutation<{id:string;version:number},{id?:string;body:LocationInput|{isActive:boolean;expectedVersion:number;idempotencyKey:string}}>({query:({id,body})=>({url:'/warehouse-locations'+(id?'/'+id:''),method:id?'PATCH':'POST',body}),transformResponse:data,invalidatesTags:['WarehouseLocations','NativeStock']}),
  createRack:b.mutation<{id:string},{warehouseId:string;rackCode:string;locationIds:string[];heightMm:number;liftMm:number;idempotencyKey:string}>({query:body=>({url:'/warehouse-locations/rack',method:'POST',body}),transformResponse:data,invalidatesTags:(_result,error)=>error?[]:['WarehouseLocations','NativeStock']}),
+ // 09/12/2026: maximum load (kg) of one or several cells at once; null clears it.
+ setLocationsMaxLoad:b.mutation<{id:string},{warehouseId:string;locationIds:string[];maxLoadKg:string|null;idempotencyKey:string}>({query:body=>({url:'/warehouse-locations/max-load',method:'POST',body}),transformResponse:data,invalidatesTags:(_result,error)=>error?[]:['WarehouseLocations','NativeStock']}),
  deleteRackCells:b.mutation<{id:string},{warehouseId:string;locationIds:string[];idempotencyKey:string}>({query:body=>({url:'/warehouse-locations/rack-cells/delete',method:'POST',body}),transformResponse:data,invalidatesTags:(_result,error)=>error?[]:['WarehouseLocations','NativeStock']}),
  deleteNativeLocation:b.mutation<{id:string;workflowStatus:string},{id:string;body:{expectedVersion:number;idempotencyKey:string}}>({query:({id,body})=>({url:'/warehouse-locations/'+id,method:'DELETE',body}),transformResponse:data,invalidatesTags:['WarehouseLocations','NativeStock']}),
  nativeInventory:b.query<Omit<Page<BalanceSummary>,'warehouses'>,ListQuery>({query:params=>({url:'/inventory',params:{...params,view:'summary'}}),transformResponse:data,providesTags:['NativeStock']}),
@@ -54,4 +56,4 @@ const api=baseApi.injectEndpoints({endpoints:b=>({
  nativeMovement:b.query<Movement,string>({query:id=>'/stock-movements/'+id,transformResponse:data,providesTags:['NativeStock']}),
 })});
 export const {useWeightReadinessQuery,useSetWeightEnforcementMutation,useWarehouseOptionsQuery,useWarehouseOverviewQuery,useWarehouseCatalogueQuery,useWarehouseDetailQuery,useWarehouseProductsQuery,useSaveWarehouseMutation,useNativeLocationsQuery,useNativeLocationQuery,useSaveNativeLocationMutation,useDeleteNativeLocationMutation,useNativeInventoryQuery,useNativeBalanceQuery,useNativeMovementsQuery,useNativeMovementQuery}=api;
-export const {useCreateRackTierMutation,useDeleteRackCellsMutation,useCreateRackMutation}=api;
+export const {useCreateRackTierMutation,useDeleteRackCellsMutation,useCreateRackMutation,useSetLocationsMaxLoadMutation}=api;

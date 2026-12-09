@@ -11,6 +11,7 @@ import { BinInventory } from './BinInventory';
 import { RackViewer } from './RackViewer';
 import { RackPanel } from './RackPanel';
 import { RackCellsDelete, SlotsDelete } from './RackCellsDelete';
+import { CellsMaxLoad } from './CellsMaxLoad';
 import { CreateRack } from './CreateRack';
 import { Scene } from './Scene';
 import { PlanCanvas } from './PlanCanvas';
@@ -735,6 +736,13 @@ function Editor({
       onSlotsDrag={delta => { if (editable && !isLoading && closed) moveSlots(moveSlotGroup(layout.zones ?? [], new Set(selectedSlots), delta)); }}
       selected={selectedPallet} onSelect={selectPallet} onSelectSlot={selectSlot} onMove={movePallet} />
   );
+  // 09/12/2026: cells whose maximum load the panel edits — the picked rack cells, or the locations of the selected
+  // drawing cells (a rack bay on the plan stands for every tier of that bay).
+  const loadCellIds = rackCell && rackCellIds.length ? rackCellIds
+    : [...new Set((selectedSlots.length ? selectedSlots : selectedSlot !== 'new' ? [selectedSlot] : [])
+      .map(id => warehouse.locations.find(row => row.id === slots.find(slot => slot.id === id)?.locationId))
+      .flatMap(row => !row ? [] : row.rack ? warehouse.locations.filter(cell => cell.rack?.code === row.rack!.code && cell.rack.bay === row.rack!.bay) : [row])
+      .map(row => row.id))];
 
   return (
     <main className="warehouse3d-page design-page">
@@ -818,6 +826,7 @@ function Editor({
                 slotIds={selectedSlots.length ? selectedSlots : selectedSlot !== 'new' ? [selectedSlot] : []} />
             </div>}
             {rackCell && canDeleteCells && rackCellIds.length > 0 && <RackCellsDelete warehouse={warehouse} ids={rackCellIds} busy={deleting.isLoading} onDelete={() => void removeCells()} />}
+            {canDeleteCells && loadCellIds.length > 0 && <CellsMaxLoad warehouseId={warehouse.id} locations={warehouse.locations} ids={loadCellIds} disabled={isLoading || deleting.isLoading} />}
             {editable && closed && (selectedSlots.length > 0 || selectedSlot !== 'new') && <div className="warehouse3d-actions">
               <Button size="sm" variant="outline" leftIcon={<RotateLeftOutlined aria-hidden />} onClick={rotateSelected} disabled={isLoading}
                 title="Xoay cả kệ của ô đã chọn 90° trên mặt bằng (phím R)">Xoay 90° (R)</Button>
