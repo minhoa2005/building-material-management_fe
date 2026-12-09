@@ -1,4 +1,4 @@
-import { isOperationalShortcutVisible } from '@config/salesVisibility';
+import { warehouseTransfersVisible } from '@config/salesVisibility';
 import { BellOutlined, EllipsisOutlined } from '@ant-design/icons';
 import clsx from 'clsx';
 import { useEffect, useState } from 'react';
@@ -11,6 +11,7 @@ import type { NotificationListDto, NotificationUnreadCountDto } from './types';
 import { formatDateTimeVi } from '@shared/lib/format';
 
 const PAGE_SIZE = 6;
+const view = warehouseTransfersVisible ? 'operational-with-transfers' : 'operational';
 
 const api = baseApi.enhanceEndpoints({ addTagTypes: ['Notifications'] }).injectEndpoints({
   endpoints: builder => ({
@@ -18,15 +19,14 @@ const api = baseApi.enhanceEndpoints({ addTagTypes: ['Notifications'] }).injectE
       keepUnusedDataFor: 0,
       infiniteQueryOptions: {
         initialPageParam: 'start',
-        refetchCachedPages: false,
         getNextPageParam: data => data.nextCursor ?? undefined,
       },
-      query: ({ queryArg, pageParam }) => ({ url: '/notifications', params: { after: pageParam, limit: PAGE_SIZE, unread: queryArg.unread } }),
+      query: ({ queryArg, pageParam }) => ({ url: '/notifications', params: { after: pageParam, limit: PAGE_SIZE, unread: queryArg.unread, view } }),
       transformResponse: (response: { data: NotificationListDto }) => response.data,
       providesTags: ['Notifications'],
     }),
     inboxCount: builder.query<NotificationUnreadCountDto, void>({
-      query: () => '/notifications/unread-count?cap=100',
+      query: () => '/notifications/unread-count?cap=100&view=' + view,
       transformResponse: (response: { data: NotificationUnreadCountDto }) => response.data,
       providesTags: ['Notifications'],
     }),
@@ -35,7 +35,7 @@ const api = baseApi.enhanceEndpoints({ addTagTypes: ['Notifications'] }).injectE
       invalidatesTags: ['Notifications'],
     }),
     markAllNotificationsRead: builder.mutation<{ data: { markedCount: number } }, void>({
-      query: () => ({ url: '/notifications/read-all', method: 'POST' }),
+      query: () => ({ url: '/notifications/read-all?view=' + view, method: 'POST' }),
       invalidatesTags: (_result, error) => error ? [] : ['Notifications'],
     }),
   }),
@@ -92,7 +92,7 @@ function NotificationList({ page = false, onClose }: { page?: boolean; onClose?:
   const read = (id: string) => {
     if (!markAllState.isLoading) void markRead(id).unwrap().catch(() => undefined);
   };
-  const items = (currentData?.pages ?? []).flatMap(batch => batch.items).filter(item => isOperationalShortcutVisible(item.href));
+  const items = (currentData?.pages ?? []).flatMap(batch => batch.items);
   const totalUnread = count.currentData?.count ?? 0;
   const loadingFirst = isFetching && !currentData;
   const Heading = page ? 'h1' : 'h2';

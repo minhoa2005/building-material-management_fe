@@ -33,6 +33,10 @@ export function WorkflowDetailPage({ resource, editDraft = false }: { resource: 
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const queue = new URLSearchParams(searchParams.get('queue') ?? '');
+  const queueSearch = queue.size ? '?' + queue.toString() : '';
+  const requestListPath = paths[resource] + (searchParams.get('from') ? '' : queueSearch);
+  const inspectionListPath = inspectionPath + (searchParams.get('from') === 'return-inspections' ? queueSearch : '');
   const [action, setAction] = useState<Action>();
   const [returnTab, setReturnTab] = useState('items');
   const [commandLocked, setCommandLocked] = useState(false);
@@ -48,7 +52,7 @@ export function WorkflowDetailPage({ resource, editDraft = false }: { resource: 
           type="error"
           showIcon
           message={errorText(query.error)}
-          action={<Link to={paths[resource]}>Về danh sách</Link>}
+          action={<Link to={requestListPath}>Về danh sách</Link>}
         />
       </PageContainer>
     );
@@ -140,15 +144,24 @@ export function WorkflowDetailPage({ resource, editDraft = false }: { resource: 
   const inspectionRecord = searchParams.get('inspectionRecord');
   const fromInspectionList = searchParams.get('from') === 'return-inspections';
   const parentPath = `${paths[resource]}/${encodeURIComponent(id)}`;
-  const listLink = fromInspectionList && <Button variant="outline" to={inspectionPath}>Về danh sách phiếu kiểm</Button>;
+  const queueContext = new URLSearchParams();
+  if (fromInspectionList) queueContext.set('from', 'return-inspections');
+  if (queueSearch) queueContext.set('queue', queue.toString());
+  const requestLink = queueContext.size ? parentPath + '?' + queueContext : parentPath;
+  const listLink = fromInspectionList && <Button variant="outline" to={inspectionListPath}>Về danh sách phiếu kiểm</Button>;
   function showInspection(mode: 'inspect' | 'reassess' | 'supplier' | null, replace = false) {
     const params = new URLSearchParams(searchParams);
     if (mode) params.set('inspection', mode);
     else params.delete('inspection');
     params.delete('inspectionRecord');
-    params.delete('from');
     setSearchParams(params, { replace });
   }
+  const inspectionRecordPath = (recordId: string) => {
+    const params = new URLSearchParams(searchParams);
+    params.delete('inspection');
+    params.set('inspectionRecord', recordId);
+    return parentPath + '?' + params;
+  };
   async function afterSupplierInspection(result?: WorkflowCommandResult) {
     const issues = (result?.resultRefs ?? []).filter(ref => ['supplier_return_issues', 'custody_releases'].includes(ref.documentType));
     if (issues.length === 1) {
@@ -157,7 +170,7 @@ export function WorkflowDetailPage({ resource, editDraft = false }: { resource: 
     }
     const fresh = await query.refetch();
     const latest = result && fresh?.data?.preDispatchInspections?.slice().reverse().find(record => record.status === 'CONFIRMED');
-    if (latest) navigate(`${parentPath}?inspectionRecord=${encodeURIComponent(latest._id)}`);
+    if (latest) navigate(inspectionRecordPath(latest._id));
   }
   const renderAction = ([key, label]: [Action, string], primary: boolean) => key === 'dispatch' && hasDispatchDraft
     ? dispatchDrafts.map(draft => <Button key={draft._id} type={primary ? 'primary' : 'default'} to={issuePath(draft._id)}>
@@ -196,11 +209,11 @@ export function WorkflowDetailPage({ resource, editDraft = false }: { resource: 
 
   if (editDraft) return <PageContainer>
     <PageHeader icon={<CheckSquareOutlined aria-hidden />} title={`Cập nhật đề nghị ${supplierReturn ? 'trả NCC' : 'khách trả'}, ${doc.documentNo}`}
-      breadcrumbItems={[{ title: titles[resource], path: paths[resource] }, { title: doc.documentNo, path: parentPath }, 'Cập nhật']} />
-    <Button to={parentPath} variant="outline" icon={<ArrowLeftOutlined aria-hidden />}>Quay lại</Button>
+      breadcrumbItems={[{ title: titles[resource], path: requestListPath }, { title: doc.documentNo, path: parentPath }, 'Cập nhật']} />
+    <Button to={requestLink} variant="outline" icon={<ArrowLeftOutlined aria-hidden />}>Quay lại</Button>
     {optionsQuery.isLoading ? <DetailPageSkeleton ariaLabel="Đang tải quyền sửa bản nháp…" />
       : doc.canEditDraft ? <ReturnDraftEditor key={doc._id + ':' + doc.version} doc={doc} resource={resource}
-        warehouse={warehouseName} canLinkStocktake={can('stocktake:read')} onSaved={() => navigate(parentPath, { replace: true })} />
+        warehouse={warehouseName} canLinkStocktake={can('stocktake:read')} onSaved={() => navigate(requestLink, { replace: true })} />
         : <Alert type="warning" showIcon message="Bản nháp không thể sửa với tài khoản hoặc trạng thái hiện tại." />}
   </PageContainer>;
 
@@ -209,11 +222,12 @@ export function WorkflowDetailPage({ resource, editDraft = false }: { resource: 
     const permitted = actions.some(([key]) => key === 'dispatch');
     return <PageContainer>
       <PageHeader title={hasDispatchDraft ? 'Phiếu xuất trả NCC nháp' : 'Lập phiếu xuất trả NCC'} subtitle={doc.documentNo}
-        breadcrumbItems={[{ title: titles[resource], path: paths[resource] }, doc.documentNo, 'Phiếu xuất']} />
+        breadcrumbItems={[{ title: titles[resource], path: requestListPath }, doc.documentNo, 'Phiếu xuất']} />
+      {listLink}
       {permitted && <div className="grid gap-6 lg:grid-cols-12">
         <Card title="Thông tin chung" className="min-w-0 lg:col-span-8">
           <dl className="m-0 grid gap-4 sm:grid-cols-3">
-            <div><dt>Đề nghị nguồn</dt><dd className="m-0"><Link to={parentPath}>{doc.documentNo}</Link></dd></div>
+            <div><dt>Đề nghị nguồn</dt><dd className="m-0"><Link to={requestLink}>{doc.documentNo}</Link></dd></div>
             <div><dt>Nhà cung cấp</dt><dd className="m-0">{doc.counterpartyName || '—'}</dd></div>
             <div><dt>Kho xuất</dt><dd className="m-0">{warehouseName || '—'}</dd></div>
           </dl>
@@ -239,8 +253,8 @@ export function WorkflowDetailPage({ resource, editDraft = false }: { resource: 
     const canReadInspection = can(customerReturn ? 'customer_return:inspect' : 'supplier_return:dispatch') ||
       (customerReturn && can('customer_return:accept'));
     if (!canReadInspection) return <PageContainer><Alert type="warning" showIcon message="Phiếu kiểm không khả dụng với tài khoản này."
-      action={<Button variant="outline" to={parentPath}>Về đề nghị trả hàng</Button>} /></PageContainer>;
-    return <ReturnInspectionSnapshot doc={doc} inspectionId={inspectionRecord} parentPath={parentPath} warehouse={warehouseName} customer={customerReturn}
+      action={<Button variant="outline" to={requestLink}>Về đề nghị trả hàng</Button>} /></PageContainer>;
+    return <ReturnInspectionSnapshot doc={doc} inspectionId={inspectionRecord} parentPath={parentPath} warehouse={warehouseName} customer={customerReturn} listPath={inspectionListPath} queueContext={queueContext}
       canOpenSupplierEditor={canInspectSupplier && supplierInspection?._id === inspectionRecord}
       correctionAction={customerReturn && doc.inspectionCorrection?.inspectionVersion != null &&
         doc.inspections?.find(record => record._id === inspectionRecord)?.returnVersion === doc.inspectionCorrection.inspectionVersion
@@ -249,7 +263,7 @@ export function WorkflowDetailPage({ resource, editDraft = false }: { resource: 
   if (supplierInspectionMode) {
     return <PageContainer>
       <PageHeader title="Kiểm hàng trước khi trả NCC"
-        breadcrumbItems={[{ title: titles[resource], path: paths[resource] }, doc.documentNo, 'Phiếu kiểm']}
+        breadcrumbItems={[{ title: titles[resource], path: requestListPath }, doc.documentNo, 'Phiếu kiểm']}
         />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Button variant="outline" leftIcon={<ArrowLeftOutlined aria-hidden />} onClick={() => showInspection(null, true)}>Về đề nghị trả hàng</Button>
@@ -267,7 +281,7 @@ export function WorkflowDetailPage({ resource, editDraft = false }: { resource: 
     return <PageContainer>
       <PageHeader
         title={title}
-        breadcrumbItems={[{ title: titles[resource], path: paths[resource] }, {
+        breadcrumbItems={[{ title: titles[resource], path: requestListPath }, {
           title: doc.documentNo, path: `${paths[resource]}/${encodeURIComponent(id)}`,
         }, title]}
       />
@@ -288,7 +302,7 @@ export function WorkflowDetailPage({ resource, editDraft = false }: { resource: 
               void query.refetch().then(fresh => {
                 if (savedDraft) return;
                 const latest = fresh?.data?.inspections?.at(-1);
-                if (latest) navigate(`${parentPath}?inspectionRecord=${encodeURIComponent(latest._id)}`, { replace: true });
+                if (latest) navigate(inspectionRecordPath(latest._id), { replace: true });
                 else showInspection(null, true);
               });
             }} />
@@ -481,18 +495,18 @@ export function WorkflowDetailPage({ resource, editDraft = false }: { resource: 
           : <span className="flex min-w-0 flex-wrap items-center gap-3 break-words">
             {doc.documentNo}<Tag color={statusColor(s)}>{status(s)}</Tag>
           </span>}
-        breadcrumbItems={[{ title: titles[resource], path: paths[resource] }, doc.documentNo]}
+        breadcrumbItems={[{ title: titles[resource], path: requestListPath }, doc.documentNo]}
       />
       <div className={returns
         ? "flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:justify-between"
         : "flex min-w-0 flex-wrap items-center justify-between gap-3"}>
-        <Button className={returns ? 'self-start' : undefined} to={paths[resource]} variant="outline" leftIcon={<ArrowLeftOutlined aria-hidden />}>Quay lại</Button>
+        <Button className={returns ? 'self-start' : undefined} to={requestListPath} variant="outline" leftIcon={<ArrowLeftOutlined aria-hidden />}>Quay lại</Button>
         <div className="flex min-w-0 flex-wrap items-center gap-2 max-md:w-full">
           <Button variant="outline" loading={query.isFetching} icon={<ReloadOutlined />} onClick={() => query.refetch()}>Làm mới</Button>
           {doc.canWithdraw && <ReturnWithdrawAction doc={doc} supplier={supplierReturn} refresh={() => void query.refetch()} />}
           {(resource === 'customer-returns' || resource === 'supplier-returns') && s === 'PENDING_APPROVAL' &&
             can(supplierReturn ? 'supplier_return:review' : 'customer_return:review') && <ReturnRequestReview doc={doc} resource={resource} />}
-          {returns && doc.canEditDraft && <Button type="primary" to={`${parentPath}/edit`}>
+          {returns && doc.canEditDraft && <Button type="primary" to={`${parentPath}/edit${queueContext.size ? '?' + queueContext : ''}`}>
             {s === 'REVISION_REQUIRED' ? 'Sửa đề nghị' : 'Sửa bản nháp'}
           </Button>}
           {canCreateReceipt && (
