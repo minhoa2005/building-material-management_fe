@@ -1,6 +1,3 @@
-packages:
-  - '.'
-
 allowBuilds:
   '@parcel/watcher': false
-  msw: true
+  msw: false
