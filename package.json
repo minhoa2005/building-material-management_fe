@@ -31,6 +31,14 @@
     "react-router-dom": "^7.18.4",
     "three": "^0.187.0"
   },
+  "packageManager": "pnpm@12.15.0",
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "12.15.0",
+      "onFail": "download"
+    }
+  },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@jest/globals": "30.5.2",
