@@ -1,49 +1,23 @@
-import { useCallback, useMemo } from 'react';
-import { useGetUomLookupQuery } from '@features/uoms/api/uomsApi';
+import { FIXED_UNITS } from './fixedUnits';
 import { parseExactDecimal } from './exactDecimal';
 
 export type UnitName = (code?: string | null) => string;
 
 export type UomLookupFn = (code?: string | null) => string | undefined;
 
-/**
- * Codes are stored, names are shown (plan "Đơn vị tính lấy từ danh mục", rule 5).
- * Reads the whole catalogue via `/uoms/lookup` (no `uom:read` needed), switched-off units included,
- * so old documents keep their names. A code missing from the catalogue is shown as the code itself.
- */
+const lookupName: UomLookupFn = (code) => {
+  const key = code?.trim().toLowerCase();
+  return FIXED_UNITS.find((unit) => unit.toLowerCase() === key);
+};
+
+const unitName: UnitName = (code) => lookupName(code) ?? code ?? '';
+
 export function useUomCatalog(): {
   unitName: UnitName;
   lookupName: UomLookupFn;
   isLoaded: boolean;
 } {
-  const { data } = useGetUomLookupQuery();
-  const { names, namesLower } = useMemo(() => {
-    const exactMap = new Map<string, string>();
-    const lowerMap = new Map<string, string>();
-    for (const uom of data?.data.items ?? []) {
-      if (!uom.code) continue;
-      exactMap.set(uom.code, uom.name);
-      const lower = uom.code.toLowerCase();
-      if (!lowerMap.has(lower)) lowerMap.set(lower, uom.name);
-    }
-    return { names: exactMap, namesLower: lowerMap };
-  }, [data]);
-
-  const lookupName = useCallback<UomLookupFn>(
-    (code?: string | null) => {
-      const key = code?.trim();
-      if (!key) return undefined;
-      return names.get(key) ?? namesLower.get(key.toLowerCase());
-    },
-    [names, namesLower],
-  );
-
-  const unitName = useCallback<UnitName>(
-    (code?: string | null) => (code ? lookupName(code) ?? code : ''),
-    [lookupName],
-  );
-
-  return { unitName, lookupName, isLoaded: Boolean(data?.data.items) };
+  return { unitName, lookupName, isLoaded: true };
 }
 
 export function useUnitName(): UnitName {

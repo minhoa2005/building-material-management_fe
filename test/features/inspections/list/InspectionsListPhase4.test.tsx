@@ -6,7 +6,7 @@ import { afterEach, expect, it } from 'vitest';
 import { server } from '@test/msw/server';
 import { loginAs, renderPage } from '@test/helpers/renderPage';
 import { InspectionsListPage } from '@features/inspections/list/InspectionsListPage';
-import { PERMS_RECEIVE, uoms, wrap } from '../phase4Fixture';
+import { PERMS_RECEIVE, wrap } from '../phase4Fixture';
 
 afterEach(() => { cleanup(); localStorage.clear(); });
 
@@ -32,7 +32,6 @@ function renderList() {
   loginAs(PERMS_RECEIVE);
   server.use(
     http.get('*/goods-inspections', () => wrap({ items, total: items.length, page: 1, limit: 10 })),
-    http.get('*/uoms/lookup', () => wrap(uoms)),
   );
   renderPage({ '/inspections': <InspectionsListPage /> }, '/inspections');
 }

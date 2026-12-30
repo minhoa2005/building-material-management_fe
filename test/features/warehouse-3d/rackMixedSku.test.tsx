@@ -2,9 +2,7 @@
 // move with volumes the server already computed (every product and lot), so the server RACK_FIT_WARNING matches.
 // Phase 5D/5E: other tasks' reserved volume counts in the move check; the load line never shows missing data as OK.
 import { cleanup, screen, within } from '@testing-library/react';
-import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it } from 'vitest';
-import { server } from '@test/msw/server';
 import { loginAs, renderPage } from '@test/helpers/renderPage';
 import type { Location, RackContents, RackEntry } from '@features/warehouse-stock/api';
 import { destinationProblem, freeVolume, loadSummary, moveVolumeFit } from '@features/warehouse-3d/rackMoveFit';
@@ -16,7 +14,7 @@ afterEach(() => { cleanup(); localStorage.clear(); });
 // 600 × 600 × 10 mm tile = 3 600 000 mm³; 600 × 600 × 1000 mm cell = 360 000 000 mm³ (100 tiles).
 const TILE = 3_600_000;
 const CELL = 360_000_000;
-const entry = (fields: Partial<RackEntry>): RackEntry => ({ balanceId: 'b', batchId: 'lot', quantityBase: '10', baseUnit: 'PIECE', cartons: 1,
+const entry = (fields: Partial<RackEntry>): RackEntry => ({ balanceId: 'b', batchId: 'lot', quantityBase: '10', baseUnit: 'Viên', cartons: 1,
   qualityStatus: 'GOOD', ownerType: 'STORE', ...fields });
 /** Contents the way the server builds them: occupied volume adds every balance with its own product volume. */
 function contents(entries: RackEntry[], unitVolume: Record<string, number> = {}): RackContents {
@@ -75,10 +73,8 @@ describe('sức chứa khi chuyển nguyên ô', () => {
 });
 
 describe('panel ô trên sơ đồ 3D', () => {
-  const uoms = { items: [{ code: 'PIECE', name: 'Viên', isCarton: false, isActive: true }, { code: 'BOX', name: 'Hộp', isCarton: true, isActive: true }] };
   function renderPanel(location: Location) {
     loginAs(['warehouse_location:read']);
-    server.use(http.get('*/uoms/lookup', () => HttpResponse.json({ success: true, data: uoms })));
     const warehouse = { id: 'wh1', code: 'K', name: 'Kho', isActive: true, locations: [location] } as unknown as Parameters<typeof RackPanel>[0]['warehouse'];
     renderPage({ '/': <RackPanel warehouse={warehouse} location={location} cellSelected onSelect={() => undefined} /> }, '/');
   }
@@ -95,7 +91,7 @@ describe('panel ô trên sơ đồ 3D', () => {
     expect(screen.getByText('Có hàng')).toBeTruthy();
   });
   it('ô một mã hàng vẫn hiện số lượng tối đa như trước', async () => {
-    const single = { ...contents([entry({ productId: 'P1', sku: 'SKU-A', lot: 'LOT-1', quantityBase: '30' })]), baseUnit: 'PIECE', maxQuantityBase: '100', remainingQuantityBase: '70' };
+    const single = { ...contents([entry({ productId: 'P1', sku: 'SKU-A', lot: 'LOT-1', quantityBase: '30' })]), baseUnit: 'Viên', maxQuantityBase: '100', remainingQuantityBase: '70' };
     renderPanel(slot('O-ONE', { contents: single }));
     expect(screen.getByText('Tối đa theo thể tích')).toBeTruthy();
     expect(await screen.findByText('70 Viên')).toBeTruthy();
