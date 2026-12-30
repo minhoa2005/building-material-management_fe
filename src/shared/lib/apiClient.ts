@@ -3,7 +3,12 @@ import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
 import { env } from "@app/env";
 
 import { getAccessToken, setAccessToken } from "./authToken";
-import { clearSession, getSessionGeneration, saveSessionProfile, type SessionProfile } from "./authSession";
+import {
+  clearSession,
+  getSessionGeneration,
+  saveSessionProfile,
+  type SessionProfile,
+} from "./authSession";
 import { getCsrfTokenFromCookie } from "./csrf";
 import { Mutex } from "async-mutex";
 import { BaseQueryFn, FetchArgs } from "@reduxjs/toolkit/query";
@@ -25,6 +30,7 @@ const rawBaseQuery = fetchBaseQuery({
     if (csrfToken) {
       headers.set("X-CSRF-Token", csrfToken);
     }
+    headers.set("bypass-tunnel-reminder", "true");
     return headers;
   },
 });
@@ -41,7 +47,12 @@ const baseQueryWithReauth: BaseQueryFn<
   const generation = getSessionGeneration();
   const hadSession = Boolean(getAccessToken());
   const isCurrentSession = () => generation === getSessionGeneration();
-  const sessionEnded = { error: { status: 401 as const, data: { message: "Phiên đăng nhập đã kết thúc." } } };
+  const sessionEnded = {
+    error: {
+      status: 401 as const,
+      data: { message: "Phiên đăng nhập đã kết thúc." },
+    },
+  };
 
   await mutex.waitForUnlock();
   if (!isCurrentSession()) return sessionEnded;
@@ -68,7 +79,9 @@ const baseQueryWithReauth: BaseQueryFn<
             if (typeof newAccessToken !== "string" || !newAccessToken) {
               throw new Error("Thông tin phiên đăng nhập không hợp lệ.");
             }
-            const loggedUser = (refreshResult.data as { data: { user: SessionProfile } }).data.user;
+            const loggedUser = (
+              refreshResult.data as { data: { user: SessionProfile } }
+            ).data.user;
             saveSessionProfile(loggedUser);
             setAccessToken(newAccessToken);
             result = await rawBaseQuery(args, api, extraOptions);
@@ -78,7 +91,12 @@ const baseQueryWithReauth: BaseQueryFn<
           }
         } catch (error) {
           if (isCurrentSession()) clearSession();
-          result = { error: { status: 401, data: error instanceof Error ? error.message : "Invalid session" } };
+          result = {
+            error: {
+              status: 401,
+              data: error instanceof Error ? error.message : "Invalid session",
+            },
+          };
         } finally {
           release();
         }
@@ -95,7 +113,8 @@ const baseQueryWithReauth: BaseQueryFn<
 export const baseApi = createApi({
   reducerPath: "api",
   baseQuery: baseQueryWithReauth,
-  tagTypes: ["NativeStock",
+  tagTypes: [
+    "NativeStock",
     "WarehouseLocations",
     "Orders",
     "Transfers",
