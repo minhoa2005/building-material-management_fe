@@ -14,7 +14,10 @@ import {
 import { Alert, Button, Checkbox, Input, Spin, message } from "@shared/ui";
 import { getAccessToken, setAccessToken } from "@shared/lib/authToken";
 import { clearSession, saveSessionProfile } from "@shared/lib/authSession";
-import { getFirstSidebarRouteForRole, roleLandingFirstOrder } from "@app/routes.config";
+import {
+  getFirstSidebarRouteForRole,
+  roleLandingFirstOrder,
+} from "@app/routes.config";
 import { useAppDispatch } from "@app/store";
 import { baseApi } from "@shared/lib";
 import { getCurrentUser } from "@shared/hooks";
@@ -82,7 +85,9 @@ export const LoginPage: React.FC = () => {
   );
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [selectedDemoId, setSelectedDemoId] = useState<DemoAccountPreset["id"] | null>(null);
+  const [selectedDemoId, setSelectedDemoId] = useState<
+    DemoAccountPreset["id"] | null
+  >(null);
   const [rememberMe, setRememberMe] = useState(true);
   const [loading, setLoading] = useState(false);
   const [authRetry, setAuthRetry] = useState(0);
@@ -109,17 +114,31 @@ export const LoginPage: React.FC = () => {
 
     let isMounted = true;
 
-    triggerGetMe().unwrap().then((res) => {
-      if (!isMounted) return;
-      const role = saveSessionProfile(res.data);
-      navigate(getFirstSidebarRouteForRole(role, [role], res.data.permissions ?? []), { replace: true });
-    }).catch((error: unknown) => {
-      if (!isMounted) return;
-      const status = typeof error === 'object' && error !== null && 'status' in error ? error.status : undefined;
-      if (status === 401 || error instanceof Error && error.message === 'Thông tin phiên đăng nhập không hợp lệ.') clearSession();
-      else setAuthError(true);
-      setIsCheckingAuth(false);
-    });
+    triggerGetMe()
+      .unwrap()
+      .then((res) => {
+        if (!isMounted) return;
+        const role = saveSessionProfile(res.data);
+        navigate(
+          getFirstSidebarRouteForRole(role, [role], res.data.permissions ?? []),
+          { replace: true },
+        );
+      })
+      .catch((error: unknown) => {
+        if (!isMounted) return;
+        const status =
+          typeof error === "object" && error !== null && "status" in error
+            ? error.status
+            : undefined;
+        if (
+          status === 401 ||
+          (error instanceof Error &&
+            error.message === "Thông tin phiên đăng nhập không hợp lệ.")
+        )
+          clearSession();
+        else setAuthError(true);
+        setIsCheckingAuth(false);
+      });
 
     return () => {
       isMounted = false;
@@ -172,9 +191,15 @@ export const LoginPage: React.FC = () => {
         dispatch(baseApi.util.resetApiState());
         const role = saveSessionProfile(loggedUser);
         setAccessToken(token);
-        const targetRoute = getFirstSidebarRouteForRole(role, [role], loggedUser.permissions ?? []);
+        const targetRoute = getFirstSidebarRouteForRole(
+          role,
+          [role],
+          loggedUser.permissions ?? [],
+        );
 
-        message.success(`Đăng nhập thành công! Chào mừng ${loggedUser.fullName}`);
+        message.success(
+          `Đăng nhập thành công! Chào mừng ${loggedUser.fullName}`,
+        );
         setLoading(false);
         navigate(targetRoute, { replace: true });
       })
@@ -188,7 +213,10 @@ export const LoginPage: React.FC = () => {
             "Bạn đã nhập sai 5 lần liên tiếp. Tài khoản tạm khoá 5 phút.",
           );
         } else {
-          const apiMsg = err?.data?.message || err?.message || "Tên đăng nhập hoặc mật khẩu không chính xác.";
+          const apiMsg =
+            err?.data?.message ||
+            err?.message ||
+            "Tên đăng nhập hoặc mật khẩu không chính xác.";
           setErrorMessage(apiMsg);
         }
       });
@@ -199,11 +227,33 @@ export const LoginPage: React.FC = () => {
   // refused by the API and ends the session there.
   const saved = getAccessToken() ? getCurrentUser() : null;
   if (saved?.role && !authError) {
-    return <Navigate to={getFirstSidebarRouteForRole(saved.role, [saved.role], saved.permissions ?? [])} replace />;
+    return (
+      <Navigate
+        to={getFirstSidebarRouteForRole(
+          saved.role,
+          [saved.role],
+          saved.permissions ?? [],
+        )}
+        replace
+      />
+    );
   }
 
   if (authError) {
-    return <div role="alert"><p>Không thể kiểm tra phiên đăng nhập. Vui lòng thử lại.</p><Button onClick={() => { setAuthError(false); setIsCheckingAuth(true); setAuthRetry((value) => value + 1); }}>Thử lại</Button></div>;
+    return (
+      <div role="alert">
+        <p>Không thể kiểm tra phiên đăng nhập. Vui lòng thử lại.</p>
+        <Button
+          onClick={() => {
+            setAuthError(false);
+            setIsCheckingAuth(true);
+            setAuthRetry((value) => value + 1);
+          }}
+        >
+          Thử lại
+        </Button>
+      </div>
+    );
   }
 
   if (isCheckingAuth) {
@@ -222,7 +272,10 @@ export const LoginPage: React.FC = () => {
       {/* Brand header */}
       <div className="mb-6 flex flex-col items-center text-center">
         <div className="relative mb-3 flex h-14 w-14 items-center justify-center rounded-md bg-brand text-white">
-          <AppstoreOutlined aria-hidden="true" className="text-(length:--font-size-2xl)" />
+          <AppstoreOutlined
+            aria-hidden="true"
+            className="text-(length:--font-size-2xl)"
+          />
         </div>
 
         <h1 className="text-(length:--font-size-2xl) font-bold leading-tight text-text-main">
@@ -297,24 +350,6 @@ export const LoginPage: React.FC = () => {
             );
           })}
         </div>
-
-        {selectedDemoAccount && (
-          <div
-            role="status"
-            aria-live="polite"
-            className="mt-3 flex items-center justify-between gap-2 rounded-md border border-border-divider bg-bg-card px-3 py-2 text-(length:--font-size-sm)"
-          >
-            <span className="min-w-0 truncate text-text-secondary">
-              Đã điền{" "}
-              <strong className="font-semibold text-text-main">
-                {selectedDemoAccount.roleLabel}
-              </strong>
-            </span>
-            <span className="shrink-0 font-medium text-text-brand">
-              Sẵn sàng đăng nhập
-            </span>
-          </div>
-        )}
       </section>
 
       {/* Error Alert */}
@@ -348,7 +383,12 @@ export const LoginPage: React.FC = () => {
               setSelectedDemoId(null);
             }}
             placeholder="Tên đăng nhập hoặc email"
-            prefix={<UserOutlined aria-hidden="true" className="text-text-secondary" />}
+            prefix={
+              <UserOutlined
+                aria-hidden="true"
+                className="text-text-secondary"
+              />
+            }
             autoComplete="username"
             allowClear
             className="rounded-md h-11! border-border-standard hover:border-brand focus:border-brand focus:shadow-xs"
@@ -382,7 +422,12 @@ export const LoginPage: React.FC = () => {
               setSelectedDemoId(null);
             }}
             placeholder="••••••••"
-            prefix={<LockOutlined aria-hidden="true" className="text-text-secondary" />}
+            prefix={
+              <LockOutlined
+                aria-hidden="true"
+                className="text-text-secondary"
+              />
+            }
             autoComplete="current-password"
             className="rounded-md h-11! border-border-standard hover:border-brand focus:border-brand focus:shadow-xs"
           />
