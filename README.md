@@ -1,85 +1,84 @@
-# Tân Thương
+# WMSD · Quản lý kho gạch Tân Thương
 
-Frontend quản lý kinh doanh và kho gạch ốp lát Tân Thương.
+Đây là giao diện web của WMSD, hệ thống quản lý kho gạch ốp lát cho Tân Thương Tile. Nhân viên thao tác theo quyền của mình và theo dõi hàng theo lô, quy cách đóng gói và vị trí lưu trữ.
 
-Tên thương hiệu hiển thị được cấu hình tại `src/config/branding.ts`; metadata của trang chính nằm trong `index.html`. Tiêu đề tab, tên ứng dụng, logo chữ và nội dung thương hiệu dùng Tân Thương. Giữ nguyên định danh đăng nhập và các khóa lưu trữ để tương thích tài khoản/dữ liệu hiện có.
+Dữ liệu và các nghiệp vụ kho được xử lý qua API của dự án. [WMSD Backend](https://github.com/minhoa2005/building-material-management)
 
-## Tech Stack
+## Nghiệp vụ chính
 
-- **React 19** + **TypeScript** (strict) + **Vite**
-- **React Router** (data routing, lazy load, RBAC)
-- **Redux Toolkit** + **RTK Query** (server state, caching)
-- **Ant Design** (UI primitives qua wrapper `@shared/ui`) + **Tailwind CSS**
-- **Vitest** + **React Testing Library** + **MSW**
-- **pnpm**
+| Quy trình | Thao tác được hỗ trợ |
+| --- | --- |
+| Mua hàng, nhận hàng và cất hàng | Lập đề nghị bổ sung, theo dõi đơn mua, kiểm hàng theo đợt giao và cất hàng từ khu tập kết vào vị trí lưu trữ. |
+| Bán hàng và xuất kho | Tiếp nhận yêu cầu của khách, kiểm tra lượng có thể bán, lấy hàng và ghi nhận xuất kho. |
+| Chuyển vị trí trong kho | Chuyển một phần hoặc toàn bộ lượng hàng giữa các vị trí và ghi nhận số lượng thực tế. |
+| Kiểm kê | Lập kế hoạch, ghi nhận số đếm, yêu cầu đếm lại khi cần và chốt kết quả. |
+| Khách trả hàng | Duyệt đề nghị trả, tiếp nhận và kiểm tra hàng trả theo từng đợt. |
+| Trả hàng nhà cung cấp | Lập và duyệt đề nghị, lấy hàng, đóng gói và ghi nhận xuất trả. |
 
-## Cấu trúc thư mục
+Giao diện còn hỗ trợ quản lý danh mục và tồn đầu kỳ, tra cứu tồn kho, xem sơ đồ kho 2D/3D và theo dõi báo cáo nhập xuất tồn.
 
-```text
-src/
-├── app/                  # Khởi động & kết nối app (Router, Store, Layout, Error handling, Pages hệ thống)
-│   ├── App.tsx
-│   ├── MainLayout.tsx
-│   ├── router.tsx
-│   ├── routes.config.ts  # Khai báo route tập trung (RBAC, redirect, lazy loading, sidebar meta)
-│   ├── store.ts          # Redux store (baseApi + errorMiddleware)
-│   ├── errorMiddleware.ts
-│   └── pages/            # NotFoundPage (404), ForbiddenPage (403)
-├── config/               # Single source of truth cho branding, màu sắc, theme token
-│   ├── branding.ts
-│   ├── colors.ts
-│   └── theme.ts
-├── features/             # Modules nghiệp vụ độc lập (chỉ export qua index.ts)
-│   └── orders/
-│       ├── api/          # ordersApi.ts (inject vào baseApi), orderMapping.ts
-│       ├── components/   # OrderPage.tsx, OrderTable.tsx, OrderDetail.tsx
-│       ├── lib/          # Logic thuần riêng feature (orderStatus.ts)
-│       ├── types.ts      # DTO & Domain types
-│       ├── constants.ts
-│       └── index.ts      # Public API duy nhất của feature
-├── shared/
-│   ├── ui/               # Controls bọc Antd (Button, Input, Select, Table, Modal, Tag, Space, Tooltip)
-│   ├── components/       # Presentational components (PageContainer, PageHeader, SectionCard)
-│   ├── hooks/            # Hooks dùng chung (useDebounce)
-│   └── lib/              # apiClient (baseApi), formatters (currency, date)
-mocks/                    # MSW handlers mock API
-test/                     # Test setup & MSW node server
-```
+## Công nghệ
 
-## Dependency Rules
+- **Giao diện** dùng React 19, TypeScript, Vite và React Router.
+- **Thành phần giao diện** dùng Ant Design, Tailwind CSS và Three.js cho sơ đồ kho 3D.
+- **Dữ liệu từ API** được tải và lưu đệm qua Redux Toolkit và RTK Query.
+- **Kiểm thử** dùng Vitest, React Testing Library và MSW.
 
-Luồng import một chiều bắt buộc:
+## Chạy tại máy cá nhân
 
-$$\text{app} \longrightarrow \text{features} \longrightarrow \text{shared} \longrightarrow \text{config}$$
+Chuẩn bị Git, Node.js 26 để chạy đồng bộ với backend và pnpm theo phiên bản khai báo trong dự án. [package.json](package.json)
 
-- `shared` **không bao giờ** import từ `features`.
-- Feature không deep-import code nội bộ của feature khác (chỉ qua `@features/<name>`).
-- UI component không gọi API trực tiếp; Page/Container điều phối dữ liệu.
-- Feature không import trực tiếp từ `antd`; dùng wrapper qua `@shared/ui`.
+### 1. Khởi động backend
 
-## Path Aliases
+Làm theo hướng dẫn backend với `PORT=3333` và `APP_URL=http://localhost:5173`. Kiểm tra API tại `http://localhost:3333/api/health` trước khi chạy giao diện. [Hướng dẫn khởi động backend](https://github.com/minhoa2005/building-material-management/blob/main/README.md#1-khởi-động-backend)
 
-| Alias | Đường dẫn |
-|---|---|
-| `@app/*` | `src/app/*` |
-| `@features/*` | `src/features/*` |
-| `@shared/*` | `src/shared/*` |
-| `@config/*` | `src/config/*` |
-| `@test/*` | `test/*` |
+### 2. Khởi động giao diện web
 
-## Scripts
+Clone frontend vào thư mục cạnh backend và tạo cấu hình local. [.env.example](.env.example)
 
 ```bash
-pnpm dev        # Chạy dev server Vite
-pnpm build      # Typecheck & build production
-pnpm typecheck  # Kiểm tra kiểu TypeScript (tsc --noEmit)
-pnpm lint       # Kiểm tra chuẩn code (eslint .)
-pnpm test       # Chạy unit & integration test (vitest run)
-pnpm test:jest  # Chạy các test Jest trong test/jest/
+git clone https://github.com/minhoa2005/building-material-management_fe.git
+cd building-material-management_fe
+pnpm install --frozen-lockfile
+cp .env.example .env
 ```
 
-Đặt test Jest trong `test/jest/` với đuôi `.jest.ts` hoặc `.jest.tsx`. `jest.config.mjs` nạp alias từ `tsconfig.json` và dùng jsdom cho test React.
+Điền các giá trị sau vào `.env` để Vite chuyển tiếp yêu cầu `/api` tới backend local.
 
-## Contract bổ sung hàng và thông báo — 3.3.0
+```dotenv
+VITE_API_URL=/api
+VITE_API_PROXY_TARGET=http://127.0.0.1:3333
+VITE_ENABLE_MOCKS=false
+```
 
-`src/features/owner/replenishmentContracts.ts` mô tả một form điền sẵn, nguồn SO-line/kiểm kê, evaluationKey và quantity dạng decimal string. `src/features/notifications/types.ts` mô tả Notification theo recipient và readAt. Đây là contract chuẩn bị tích hợp theo [đề xuất](../be/git_doc/docs/03_thiet_ke/De_xuat_bo_sung_hang_theo_nguon_2026-10-27.md); chưa có API/consumer/UI thông báo chạy thật. ownerTypes/ownerStore vẫn dùng định dạng demo local và cần adapter khi nối HTTP.
+```bash
+pnpm dev --port 5173
+```
+
+Mở `http://localhost:5173` và đăng nhập bằng tài khoản đã được thiết lập trong cơ sở dữ liệu phát triển. Lệnh trên chỉ định cổng `5173` để khớp với `APP_URL` của backend. Nếu chạy `pnpm dev` mặc định, Vite dùng cổng `3334`.
+
+Khi triển khai, đặt `VITE_API_URL` theo địa chỉ API của môi trường trước khi chạy `pnpm build`. Proxy Vite chỉ áp dụng khi phát triển local.
+
+## Cấu trúc mã nguồn
+
+| Thư mục | Nội dung |
+| --- | --- |
+| [`src/app/`](src/app) | Khung ứng dụng, router, điều hướng theo quyền và Redux store. |
+| [`src/features/`](src/features) | Màn hình và mã gọi API theo từng nhóm nghiệp vụ. |
+| [`src/shared/`](src/shared) | Thành phần giao diện, hook và các tiện ích dùng chung. |
+| [`src/config/`](src/config) | Thương hiệu, màu sắc và cấu hình giao diện. |
+| [`test/`](test) | Kiểm thử frontend và cấu hình MSW. |
+
+## Kiểm thử và tài liệu
+
+```bash
+pnpm typecheck  # Kiểm tra kiểu TypeScript
+pnpm lint       # Kiểm tra quy tắc mã nguồn
+pnpm test       # Chạy bộ kiểm thử Vitest
+pnpm build      # Kiểm tra kiểu và tạo bản build triển khai
+```
+
+- Quy trình, vai trò và kết quả của từng bước. [Sổ tay nghiệp vụ](https://github.com/minhoa2005/building-material-management/blob/main/git_doc/README.md)
+- Tra chức năng theo mã UC. [Danh mục use case](https://github.com/minhoa2005/building-material-management/blob/main/git_doc/USE_CASES.md)
+- Quy tắc bố cục và thành phần giao diện. [Hướng dẫn thiết kế](DESIGN.md)
+- Quy ước tổ chức mã nguồn và đặt kiểm thử. [Hướng dẫn phát triển frontend](AGENTS.md)
