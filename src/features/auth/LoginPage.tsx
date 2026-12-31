@@ -1,9 +1,14 @@
 import React, { useEffect, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import {
+  AccountBookOutlined,
   AppstoreOutlined,
-
+  CheckCircleOutlined,
+  CrownOutlined,
+  InboxOutlined,
   LockOutlined,
+  ShopOutlined,
+  ShoppingOutlined,
   UserOutlined,
 } from "@ant-design/icons";
 import { Alert, Button, Checkbox, Input, Spin, message } from "@shared/ui";
@@ -18,6 +23,54 @@ import { useLazyGetMeQuery, useLoginMutation } from "./authApi";
 export const ROLE_ROUTE_MAP = roleLandingFirstOrder;
 export const getTargetRouteByRole = getFirstSidebarRouteForRole;
 
+export interface DemoAccountPreset {
+  id: "owner" | "warehouse" | "sales" | "accountant" | "admin";
+  roleLabel: string;
+  username: string;
+  password: string;
+  icon: React.ReactNode;
+  fullWidth?: boolean;
+}
+
+export const DEMO_ACCOUNTS: DemoAccountPreset[] = [
+  {
+    id: "owner",
+    roleLabel: "Chủ kho",
+    username: "minhtdhe4122005",
+    password: "Tanthuong@123",
+    icon: <ShopOutlined aria-hidden="true" />,
+  },
+  {
+    id: "warehouse",
+    roleLabel: "Warehouse",
+    username: "trunghieuhn2004",
+    password: "Tanthuong@123",
+    icon: <InboxOutlined aria-hidden="true" />,
+  },
+  {
+    id: "sales",
+    roleLabel: "Sale",
+    username: "minhtdhe190690",
+    password: "Tanthuong@123",
+    icon: <ShoppingOutlined aria-hidden="true" />,
+  },
+  {
+    id: "accountant",
+    roleLabel: "Kế toán",
+    username: "phamhaitrung03@gmail.com",
+    password: "Tanthuong@123",
+    icon: <AccountBookOutlined aria-hidden="true" />,
+  },
+  {
+    id: "admin",
+    roleLabel: "Quản trị viên (Admin)",
+    username: "admin@ceratile.vn",
+    password: "Admin@123",
+    icon: <CrownOutlined aria-hidden="true" />,
+    fullWidth: true,
+  },
+];
+
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
@@ -29,6 +82,7 @@ export const LoginPage: React.FC = () => {
   );
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [selectedDemoId, setSelectedDemoId] = useState<DemoAccountPreset["id"] | null>(null);
   const [rememberMe, setRememberMe] = useState(true);
   const [loading, setLoading] = useState(false);
   const [authRetry, setAuthRetry] = useState(0);
@@ -37,6 +91,16 @@ export const LoginPage: React.FC = () => {
 
   const [failedAttempts, setFailedAttempts] = useState<number>(0);
   const [lockedUntil, setLockedUntil] = useState<number | null>(null);
+
+  const selectedDemoAccount =
+    DEMO_ACCOUNTS.find((account) => account.id === selectedDemoId) ?? null;
+
+  const handleSelectDemoAccount = (account: DemoAccountPreset) => {
+    setSelectedDemoId(account.id);
+    setUsername(account.username);
+    setPassword(account.password);
+    setErrorMessage(null);
+  };
 
   // Nếu đã đăng nhập (có token), gọi API getMe để xác minh danh tính rồi đưa về trang chủ theo role
   useEffect(() => {
@@ -158,16 +222,100 @@ export const LoginPage: React.FC = () => {
       {/* Brand header */}
       <div className="mb-6 flex flex-col items-center text-center">
         <div className="relative mb-3 flex h-14 w-14 items-center justify-center rounded-md bg-brand text-white">
-          <AppstoreOutlined className="text-2xl" />
+          <AppstoreOutlined aria-hidden="true" className="text-(length:--font-size-2xl)" />
         </div>
 
-        <h2 className="text-2xl font-bold text-text-main">
+        <h1 className="text-(length:--font-size-2xl) font-bold leading-tight text-text-main">
           Tân Thương
-        </h2>
-        <p className="mt-1 text-xs text-text-secondary">
+        </h1>
+        <p className="mt-1 text-(length:--font-size-sm) text-text-secondary">
           Hệ thống Quản lý Kho Gạch Ốp Lát
         </p>
       </div>
+
+      {/* Demo Account Quick-Fill Selector */}
+      <section
+        aria-labelledby="demo-accounts-heading"
+        className="mb-6 rounded-xl border border-border-divider bg-bg-app p-4"
+      >
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <h2
+            id="demo-accounts-heading"
+            className="text-(length:--font-size-sm) font-semibold text-text-main"
+          >
+            Tài khoản demo nhanh
+          </h2>
+          <span className="text-(length:--font-size-sm) text-text-secondary">
+            Nhấn để điền sẵn
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {DEMO_ACCOUNTS.map((account) => {
+            const isSelected = selectedDemoId === account.id;
+            return (
+              <Button
+                key={account.id}
+                htmlType="button"
+                variant="outline"
+                disabled={loading}
+                aria-pressed={isSelected}
+                title={`${account.roleLabel}: ${account.username}`}
+                onClick={() => handleSelectDemoAccount(account)}
+                className={`h-auto! min-h-12! w-full justify-start! rounded-md px-3! py-2! text-left transition-colors [&>span]:w-full [&>span]:min-w-0 ${
+                  account.fullWidth ? "sm:col-span-2" : ""
+                } ${
+                  isSelected
+                    ? "border-border-brand! bg-bg-brand-soft! text-text-brand-dark!"
+                    : "border-border-standard! bg-bg-card! text-text-main! hover:border-border-brand! hover:bg-brand-50!"
+                }`}
+              >
+                <span className="flex w-full min-w-0 items-center gap-2">
+                  <span className="shrink-0 text-(length:--font-size-md) text-brand">
+                    {account.icon}
+                  </span>
+                  <span className="min-w-0 flex-1 text-left">
+                    <span
+                      className={`block truncate text-(length:--font-size-sm) font-semibold leading-tight ${
+                        isSelected ? "text-text-brand-dark" : "text-text-main"
+                      }`}
+                    >
+                      {account.roleLabel}
+                    </span>
+                    <span className="mt-0.5 block truncate text-(length:--font-size-sm) font-normal leading-tight text-text-secondary">
+                      {account.username}
+                    </span>
+                  </span>
+                  {isSelected && (
+                    <CheckCircleOutlined
+                      aria-hidden="true"
+                      className="shrink-0 text-(length:--font-size-md) text-brand"
+                    />
+                  )}
+                </span>
+              </Button>
+            );
+          })}
+        </div>
+
+        {selectedDemoAccount && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="mt-3 flex items-center justify-between gap-2 rounded-md border border-border-divider bg-bg-card px-3 py-2 text-(length:--font-size-sm)"
+          >
+            <span className="min-w-0 truncate text-text-secondary">
+              Đã điền{" "}
+              <strong className="font-semibold text-text-main">
+                {selectedDemoAccount.roleLabel}
+              </strong>
+            </span>
+            <span className="shrink-0 font-medium text-text-brand">
+              Sẵn sàng đăng nhập
+            </span>
+          </div>
+        )}
+      </section>
 
       {/* Error Alert */}
       {errorMessage && (
@@ -187,7 +335,7 @@ export const LoginPage: React.FC = () => {
         <div>
           <label
             htmlFor="username"
-            className="mb-2 block text-xs font-semibold text-text-main"
+            className="mb-2 block text-(length:--font-size-sm) font-semibold text-text-main"
           >
             Tên đăng nhập hoặc Email
           </label>
@@ -195,9 +343,12 @@ export const LoginPage: React.FC = () => {
             id="username"
             size="large"
             value={username}
-            onChange={(e) => setUsername(e.target.value)}
+            onChange={(e) => {
+              setUsername(e.target.value);
+              setSelectedDemoId(null);
+            }}
             placeholder="Tên đăng nhập hoặc email"
-            prefix={<UserOutlined className="text-text-muted" />}
+            prefix={<UserOutlined aria-hidden="true" className="text-text-secondary" />}
             autoComplete="username"
             allowClear
             className="rounded-md h-11! border-border-standard hover:border-brand focus:border-brand focus:shadow-xs"
@@ -208,15 +359,16 @@ export const LoginPage: React.FC = () => {
           <div className="mb-2 flex items-center justify-between">
             <label
               htmlFor="password"
-              className="text-xs font-semibold text-text-main"
+              className="text-(length:--font-size-sm) font-semibold text-text-main"
             >
               Mật khẩu
             </label>
             <Button
+              htmlType="button"
               variant="link"
               size="sm"
               onClick={() => navigate("/forgot")}
-              className="h-auto! min-h-0! p-0! text-xs! font-medium text-brand hover:underline"
+              className="h-auto! min-h-0! p-0! text-(length:--font-size-sm)! font-medium text-brand hover:underline"
             >
               Quên mật khẩu?
             </Button>
@@ -225,9 +377,12 @@ export const LoginPage: React.FC = () => {
             id="password"
             size="large"
             value={password}
-            onChange={(e) => setPassword(e.target.value)}
+            onChange={(e) => {
+              setPassword(e.target.value);
+              setSelectedDemoId(null);
+            }}
             placeholder="••••••••"
-            prefix={<LockOutlined className="text-text-muted" />}
+            prefix={<LockOutlined aria-hidden="true" className="text-text-secondary" />}
             autoComplete="current-password"
             className="rounded-md h-11! border-border-standard hover:border-brand focus:border-brand focus:shadow-xs"
           />
@@ -238,7 +393,7 @@ export const LoginPage: React.FC = () => {
             checked={rememberMe}
             onChange={(e) => setRememberMe(e.target.checked)}
           >
-            <span className="text-xs text-text-secondary select-none">
+            <span className="text-(length:--font-size-sm) text-text-secondary select-none">
               Ghi nhớ đăng nhập
             </span>
           </Checkbox>
@@ -249,7 +404,7 @@ export const LoginPage: React.FC = () => {
           variant="primary"
           size="large"
           loading={loading}
-          className="mt-3! h-11! w-full! rounded-md text-sm font-semibold"
+          className="mt-3! h-11! w-full! rounded-md text-(length:--font-size-md) font-semibold"
         >
           {loading ? "Đang xác thực..." : "Đăng nhập hệ thống"}
         </Button>
