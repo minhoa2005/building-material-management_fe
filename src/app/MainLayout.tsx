@@ -17,6 +17,7 @@ import {
   InboxOutlined,
   RollbackOutlined,
   SafetyCertificateOutlined,
+  ScheduleOutlined,
   SettingOutlined,
   ShopOutlined,
   ShoppingOutlined,
@@ -42,6 +43,8 @@ import { AppSidebar, type MenuGroup } from './AppSidebar';
 import { getAccessibleSidebarRoutes, roleLandingFirstOrder } from './routes.config';
 import { groupRoleNavigation } from './roleNavigation';
 
+const DESKTOP_SIDEBAR_QUERY = '(min-width: 1024px)';
+
 export interface MainLayoutProps {
   groups?: MenuGroup[];
   userName?: string;
@@ -65,13 +68,13 @@ export const MainLayout: FC<MainLayoutProps> = ({
   notificationsSlot,
   title,
 }) => {
-  const [sidebarOpen, setSidebarOpen] = useState(() => window.matchMedia('(min-width: 768px)').matches);
-  const [mobile, setMobile] = useState(() => !window.matchMedia('(min-width: 768px)').matches);
+  const [sidebarOpen, setSidebarOpen] = useState(() => window.matchMedia(DESKTOP_SIDEBAR_QUERY).matches);
+  const [mobile, setMobile] = useState(!sidebarOpen);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   // Stocktake slips waiting for this user's reconciliation decision (0 unless the user may approve).
   const pendingPlans = usePendingReconciliationCount();
   useEffect(() => {
-    const breakpoint = window.matchMedia('(min-width: 768px)');
+    const breakpoint = window.matchMedia(DESKTOP_SIDEBAR_QUERY);
     const onChange = (event: MediaQueryListEvent) => { setSidebarOpen(event.matches); setMobile(!event.matches); };
     breakpoint.addEventListener('change', onChange);
     return () => breakpoint.removeEventListener('change', onChange);
@@ -164,6 +167,8 @@ export const MainLayout: FC<MainLayoutProps> = ({
           return <AccountBookOutlined />;
         case '/warehouse':
           return <InboxOutlined />;
+        case '/delivery-calendar':
+          return <ScheduleOutlined />;
         default:
           return <DashboardOutlined />;
       }
@@ -201,7 +206,15 @@ export const MainLayout: FC<MainLayoutProps> = ({
   const groups = propGroups ?? defaultGroups;
 
   return (
-    <div className="app-shell flex h-dvh flex-col overflow-hidden bg-bg-app text-text-main">
+    <div
+      className="app-shell flex h-dvh flex-col overflow-hidden bg-bg-app text-text-main"
+      onKeyDown={event => {
+        if (mobile && sidebarOpen && event.key === 'Escape' && !event.defaultPrevented) {
+          setSidebarOpen(false);
+          document.querySelector<HTMLElement>('[aria-controls="app-navigation"]')?.focus();
+        }
+      }}
+    >
       <a className="skip-navigation" href="#main-content-area">Đến nội dung chính</a>
       <AppHeader
         onToggleMenu={() => setSidebarOpen((prev) => !prev)}
@@ -212,16 +225,24 @@ export const MainLayout: FC<MainLayoutProps> = ({
       />
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
         {sidebarOpen && mobile && <Button type="text" aria-label="Đóng menu" className="absolute inset-0 z-10 !h-full !w-full !border-0 bg-bg-app/80" onClick={() => setSidebarOpen(false)} />}
-        <div className="absolute inset-y-0 left-0 z-20 md:static" inert={!sidebarOpen} aria-hidden={!sidebarOpen} onClick={event => { if (!window.matchMedia('(min-width: 768px)').matches && (event.target as HTMLElement).closest('a')) setSidebarOpen(false); }}>
-        <AppSidebar
-          groups={groups}
-          isOpen={sidebarOpen}
-          userName={currentUserName}
-          onLogout={handleLogout}
-          isLoggingOut={isLoggingOut}
-        />
+        <div
+          className="absolute inset-y-0 left-0 z-20 lg:static"
+          inert={!sidebarOpen}
+          aria-hidden={!sidebarOpen}
+          onClick={event => {
+            if (mobile && event.target instanceof Element && event.target.closest('a')) setSidebarOpen(false);
+          }}
+        >
+          <AppSidebar
+            groups={groups}
+            isOpen={sidebarOpen}
+            userName={currentUserName}
+            onLogout={handleLogout}
+            isLoggingOut={isLoggingOut}
+          />
         </div>
         <main
+          inert={mobile && sidebarOpen}
           className="relative flex min-w-0 w-full flex-1 flex-col overflow-y-auto overflow-x-hidden bg-bg-app"
           id="main-content-area" tabIndex={-1}
         >

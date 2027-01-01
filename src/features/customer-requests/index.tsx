@@ -11,10 +11,14 @@ import { type Draft, type Detail, requestId, requestPath, useCreateCustomerReque
   useCustomerRequestQuery, useCustomerRequestsQuery, useUpdateCustomerRequestMutation } from './api';
 import { RequestDraftForm, storeDay, validQty } from './RequestDraftForm';
 
+export { requestId, requestPath, useCustomerRequestsQuery, type Summary as CustomerRequestSummary } from './api';
+export { storeDay } from './RequestDraftForm';
+
 const statuses: Record<string, string> = {
-  DRAFT: 'Nháp', CONFIRMED: 'Đã xác nhận', PARTIAL: 'Đã giao một phần', COMPLETED: 'Hoàn tất', CANCELLED: 'Đã hủy',
+  DRAFT: 'Nháp', CONFIRMED: 'Đã xác nhận', PARTIAL: 'Đã giao một phần', COMPLETED: 'Hoàn tất', CLOSED: 'Đã đóng', CANCELLED: 'Đã hủy',
 };
 const statusLabel = (status: string) => statuses[status] ?? status;
+export { statusLabel as customerRequestStatusLabel };
 const listPath = '/orders';
 const createPath = '/orders/create';
 const pageSize = 20;

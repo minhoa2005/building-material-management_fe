@@ -151,6 +151,8 @@ export interface ListPurchaseOrdersParams {
   status?: string;
   createdFrom?: string;
   createdTo?: string;
+  expectedFrom?: string;
+  expectedTo?: string;
   outstanding?: 'YES' | 'NO' | 'UNKNOWN';
 }
 

@@ -12,7 +12,8 @@ type DocumentRef = { id: string; documentNo: string };
 export type IssueTask = DocumentRef & { workflowStatus: string; version: number; canConfirm: boolean;
   items: { _id: string; productNameSnapshot: string; lotLabel: string; sourceLocation: string; stagingLocation: string; qtyBase: string; actualQtyBase: string; baseUnitSnapshot: string }[] };
 export type GoodsIssue = DocumentRef & { workflowStatus: string; version: number; createdAt: string; occurredAt?: string; postedAt?: string; note?: string; cancelReason?: string;
-  header: { issueKind: 'SALE' | 'OTHER' | 'SUPPLIER_RETURN' | 'SUPPLIER_CUSTODY_RELEASE' | 'TRANSFER'; referenceNo?: string; reasonText?: string; customerName?: string; customerPhone?: string; fulfillmentMode?: 'DIRECT'; issuedToName?: string; completedAt?: string; recipientName?: string }; manualReference?: boolean;
+  header: { issueKind: 'SALE' | 'OTHER' | 'SUPPLIER_RETURN' | 'SUPPLIER_CUSTODY_RELEASE' | 'TRANSFER'; referenceNo?: string; reasonText?: string; customerName?: string; customerPhone?: string; fulfillmentMode?: 'DIRECT'; issuedToName?: string; completedAt?: string; recipientName?: string; plannedDeliveryOn?: string | null }; manualReference?: boolean;
+  customerRequest?: (DocumentRef & { customerName?: string }) | null;
   supplierReturn?: DocumentRef; supplierName?: string;
   warehouse: { id: string; code: string; name: string }; deliveryOrder: DocumentRef | null; issueRequest: DocumentRef | null; salesOrder: DocumentRef | null;
   stockSources?: { id: string; productId: string; lotLabel: string; location: string; availableQtyBase: string }[];
@@ -25,12 +26,12 @@ export type IssueOptions = { deliveries?: DocumentRef[]; delivery?: DocumentRef 
   salesOnly?: boolean; availableByProduct?: Record<string, string>; warehouses?: { id: string; code: string; name: string }[]; products?: { id: string; sku: string; name: string; baseUnit: string; baseUnitName?: string; wholeBaseUnits: boolean }[];
   conversions?: { id: string; productId: string; unit: string; basePerUnit: string; isArea?: boolean }[];
   lines: { reservationId: string; productName: string; lotLabel: string; sourceLocation: string; baseUnit: string; remainingQtyBase: string }[] };
-export type IssueFilters = { salesOrderId?: string; warehouseId?: string; page: number; q?: string; sourceRequest?: string; status?: string; from?: string; to?: string; issueKind?: string };
+export type IssueFilters = { salesOrderId?: string; warehouseId?: string; page: number; limit?: number; q?: string; sourceRequest?: string; status?: string; from?: string; to?: string; deliveryFrom?: string; deliveryTo?: string; issueKind?: string };
 export type Versioned = { idempotencyKey: string; expectedVersion: number };
 type Envelope<T> = { data: T };
 const api = baseApi.injectEndpoints({ endpoints: b => ({
   directIssueOptions: b.query<DirectOptions, void>({ query: () => '/goods-issues/direct-options', transformResponse: (r: Envelope<DirectOptions>) => r.data, providesTags: ['Orders', 'NativeStock'] }),
-  goodsIssues: b.query<{ items: GoodsIssue[]; total: number }, IssueFilters>({ query: params => ({ url: '/goods-issues', params: { ...params, limit: 20 } }), transformResponse: (r: Envelope<{ items: GoodsIssue[]; total: number }>) => r.data, providesTags: ['Orders'] }),
+  goodsIssues: b.query<{ items: GoodsIssue[]; total: number }, IssueFilters>({ query: ({ limit = 20, ...params }) => ({ url: '/goods-issues', params: { ...params, limit } }), transformResponse: (r: Envelope<{ items: GoodsIssue[]; total: number }>) => r.data, providesTags: ['Orders'] }),
   goodsIssue: b.query<GoodsIssue, string>({ query: id => `/goods-issues/${encodeURIComponent(id)}`, transformResponse: (r: Envelope<GoodsIssue>) => r.data, providesTags: ['Orders'] }),
   goodsIssueOptions: b.query<IssueOptions, { warehouseId?: string }>({ query: params => ({ url: '/goods-issues/other-options', params }), transformResponse: (r: Envelope<IssueOptions>) => r.data, providesTags: (_result, _error, { warehouseId }) => warehouseId ? ['NativeStock'] : ['Orders'] }),
   createGoodsIssue: b.mutation<{ id: string }, Versioned & { warehouseId: string; issueKind: 'OTHER'; referenceNo: string; reasonText: string; note?: string; lines: { productId: string; quantity: string; conversionId?: string; note?: string }[] }>({ query: body => ({ url: '/goods-issues', method: 'POST', body }), transformResponse: (r: Envelope<{ id: string }>) => r.data, invalidatesTags: ['Orders', 'NativeStock'] }),

@@ -1123,6 +1123,16 @@ export const routesConfig: AppRouteItem[] = [
     },
   },
   {
+    path: '/delivery-calendar',
+    lazyComponent: lazy(() => import('@features/delivery-calendar').then(m => ({ default: m.DeliveryCalendarPage }))),
+    meta: {
+      title: 'Công việc trong ngày',
+      requiresAuth: true,
+      anyPermissions: ['customer_request:read', 'goods_issue:read', 'purchase_order:read', 'customer_return:read', 'supplier_return:read'],
+      sidebar: { label: 'Công việc trong ngày', key: '/delivery-calendar', order: 34 },
+    },
+  },
+  {
     path: '/orders',
     lazyComponent: lazy(() => import('@features/customer-requests').then((m) => ({ default: m.CustomerRequestListPage }))),
     meta: {

@@ -49,6 +49,7 @@ const menu: MenuExpectation[] = [
   { path: '/transfers', visibleTo: [] },
   { path: '/stocktake-plans', visibleTo: inventoryRoles },
   { path: '/stocktakes', visibleTo: inventoryRoles },
+  { path: '/delivery-calendar', visibleTo: businessRoles },
   { path: '/orders', visibleTo: customerRequestRoles},
   { path: '/goods-issues', visibleTo: businessRoles },
   { path: '/sales-delivery', visibleTo: [] },
@@ -120,6 +121,10 @@ describe('đích sau đăng nhập', () => {
 
   it('đưa bán hàng vào Yêu cầu khách sau khi nối lại chức năng', () => {
     expect(routes.getFirstSidebarRouteForRole('sales', ['sales'], permissions.sales)).toBe('/orders');
+  });
+
+  it('giữ Phiếu xuất kho là đích dự phòng nếu đây là quyền đọc duy nhất', () => {
+    expect(routes.getFirstSidebarRouteForRole('sales', ['sales'], ['goods_issue:read'])).toBe('/goods-issues');
   });
 
   it('không chọn vai trò quản trị khi phiên thiếu hoặc sai vai trò', () => {
@@ -194,7 +199,12 @@ describe('kiểm tra đích của lối tắt', () => {
     expect(routes.accessibleAppHref('/accounts/roles', 'owner', permissions.owner)).toBeUndefined();
     expect(routes.accessibleAppHref('/accounts/roles', 'admin', permissions.admin)).toBe('/accounts/roles');
     expect(routes.accessibleAppHref('//other-host/orders', 'owner', permissions.owner)).toBeUndefined();
-    expect(routes.accessibleAppHref('/delivery-calendar', 'warehouse', permissions.warehouse)).toBeUndefined();
+  });
+
+  it('chỉ mở lịch khi phiên có quyền đọc ít nhất một loại chứng từ', () => {
+    expect(routes.accessibleAppHref('/delivery-calendar?day=2027-02-10', 'warehouse', ['goods_issue:read']))
+      .toBe('/delivery-calendar?day=2027-02-10');
+    expect(routes.accessibleAppHref('/delivery-calendar', 'warehouse', ['inventory:read'])).toBeUndefined();
   });
 
   it('kiểm tra quyền của loại phiếu nhập được chọn', () => {

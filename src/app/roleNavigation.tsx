@@ -1,4 +1,13 @@
-import { AuditOutlined, BarChartOutlined, CloudServerOutlined, DatabaseOutlined, ExportOutlined, ImportOutlined, SafetyCertificateOutlined, SettingOutlined, SwapOutlined, WarningOutlined, AppstoreOutlined } from '@ant-design/icons';
+import {
+  AppstoreOutlined,
+  AuditOutlined,
+  BarChartOutlined,
+  DatabaseOutlined,
+  ExportOutlined,
+  ImportOutlined,
+  RollbackOutlined,
+  SafetyCertificateOutlined,
+} from '@ant-design/icons';
 import type { MenuGroup, MenuItem } from './AppSidebar';
 
 export const navigationCaption = (role: string) => ({
@@ -9,23 +18,67 @@ export const navigationCaption = (role: string) => ({
 // This only organizes entries that have already passed route/session permission checks.
 export function groupRoleNavigation(entries: MenuGroup[], role: string): MenuGroup[] {
   const definitions = [
-    { key: 'stock', label: 'Kho & hàng hóa', icon: <DatabaseOutlined />, paths: ['/inventory', '/inventory/stock-alerts', '/inventory/movements', '/products', '/lots', '/warehouses'], prefixes: [] },
-    { key: 'receiving', label: role === 'accountant' ? 'Mua hàng & nhập kho' : 'Mua & nhập hàng', icon: <ImportOutlined />, paths: ['/replenishments', '/purchase-orders', '/inspections', '/receipts', '/custody-receipts', '/suppliers'], prefixes: [] },
-    { key: 'outbound', label: role === 'sales' ? 'Bán hàng' : 'Xuất kho', icon: <ExportOutlined />, paths: ['/orders', '/goods-issues'], prefixes: [] },
-    { key: 'movement', label: 'Di chuyển hàng', icon: <SwapOutlined />, paths: ['/location-moves', '/putaways'], prefixes: [] },
-    { key: 'counting', label: 'Kiểm kê & điều chỉnh', icon: <AuditOutlined />, paths: ['/stocktake-plans', '/stocktakes'], prefixes: [] },
-    { key: 'returns', label: role === 'accountant' ? 'Trả hàng & đối chiếu' : 'Trả hàng', icon: <WarningOutlined />, paths: ['/supplier-returns', '/returns', '/return-inspections'], prefixes: [] },
-    { key: 'reports', label: role === 'accountant' ? 'Báo cáo & chứng từ' : 'Báo cáo & tra cứu', icon: <BarChartOutlined />, paths: ['/external-references'], prefixes: ['/reports/'] },
-    { key: 'administration', label: 'Quản lý tài khoản', icon: <SafetyCertificateOutlined />, paths: ['/accounts'], prefixes: ['/accounts/'] },
-    { key: 'settings', label: 'Cài đặt & danh mục', icon: <SettingOutlined />, paths: [], prefixes: ['/settings/'] },
-    { key: 'system', label: 'Quản trị hệ thống', icon: <CloudServerOutlined />, paths: ['/system/settings', '/system/audit-logs', '/system/monitor'], prefixes: ['/system/'] },
+    {
+      key: 'receiving',
+      label: role === 'accountant' ? 'Mua hàng & nhập kho' : 'Nhập hàng',
+      icon: <ImportOutlined />,
+      paths: ['/replenishments', '/purchase-orders', '/inspections', '/receipts', '/putaways', '/custody-receipts'],
+      prefixes: [],
+    },
+    {
+      key: 'outbound',
+      label: role === 'sales' ? 'Bán hàng' : 'Xuất hàng',
+      icon: <ExportOutlined />,
+      paths: ['/orders', '/goods-issues'],
+      prefixes: [],
+    },
+    {
+      key: 'returns',
+      label: 'Trả hàng',
+      icon: <RollbackOutlined />,
+      paths: ['/returns', '/supplier-returns', '/return-inspections'],
+      prefixes: [],
+    },
+    {
+      key: 'stock',
+      label: 'Tồn kho',
+      icon: <DatabaseOutlined />,
+      paths: ['/inventory', '/inventory/movements', '/inventory/stock-alerts', '/location-moves'],
+      prefixes: [],
+    },
+    {
+      key: 'counting',
+      label: 'Kiểm kê',
+      icon: <AuditOutlined />,
+      paths: ['/stocktake-plans', '/stocktakes'],
+      prefixes: [],
+    },
+    {
+      key: 'catalog',
+      label: 'Danh mục',
+      icon: <AppstoreOutlined />,
+      paths: ['/products', '/lots', '/suppliers', '/warehouses', '/settings/opening-stocks'],
+      prefixes: ['/settings/'],
+    },
+    {
+      key: 'reports',
+      label: 'Báo cáo',
+      icon: <BarChartOutlined />,
+      paths: ['/external-references'],
+      prefixes: ['/reports/'],
+    },
+    {
+      key: 'administration',
+      label: 'Quản trị',
+      icon: <SafetyCertificateOutlined />,
+      paths: ['/accounts', '/system/settings', '/system/audit-logs', '/system/monitor'],
+      prefixes: ['/accounts/', '/system/'],
+    },
   ];
   const priorities: Record<string, string[]> = {
-    owner: ['stock', 'receiving', 'outbound', 'movement', 'counting', 'returns', 'reports', 'settings', 'system', 'administration'],
-    warehouse: ['stock', 'receiving', 'outbound', 'movement', 'counting', 'returns', 'reports', 'settings', 'system', 'administration'],
-    sales: ['outbound', 'stock', 'receiving', 'returns', 'reports', 'movement', 'counting', 'settings', 'system', 'administration'],
-    accountant: ['receiving', 'returns', 'reports', 'stock', 'outbound', 'movement', 'counting', 'settings', 'system', 'administration'],
-    admin: ['administration', 'system', 'settings', 'stock', 'receiving', 'outbound', 'movement', 'counting', 'returns', 'reports'],
+    sales: ['outbound', 'returns', 'stock', 'catalog', 'receiving', 'counting', 'reports', 'administration'],
+    accountant: ['receiving', 'returns', 'outbound', 'reports', 'stock', 'catalog', 'counting', 'administration'],
+    admin: ['administration', 'catalog', 'receiving', 'outbound', 'returns', 'stock', 'counting', 'reports'],
   };
   const order = priorities[role];
   if (order) definitions.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
@@ -47,8 +100,14 @@ export function groupRoleNavigation(entries: MenuGroup[], role: string): MenuGro
   const overviewLabels: Record<string, string> = { '/owner': 'Bảng điều hành', '/warehouse': 'Tổng quan kho', '/accountant': 'Tổng quan kế toán' };
   const remaining = entries.filter(entry => !assigned.has(entry.key));
   const overviews = remaining.filter(entry => entry.path && overviewLabels[entry.path]).map(entry => ({ ...entry, sectionTitle: undefined, label: overviewLabels[entry.path!] }));
-  const others = remaining.filter(entry => !entry.path || !overviewLabels[entry.path]);
+  const dailyWork = remaining.find(entry => entry.path === '/delivery-calendar');
+  const others = remaining.filter(entry => entry !== dailyWork && (!entry.path || !overviewLabels[entry.path]));
   if (others.length) groups.push({ key: `${role}-other`, label: 'Chức năng khác', icon: <AppstoreOutlined />,
     items: others.flatMap(entry => entry.items ?? (entry.path ? [{ key: entry.key, label: entry.label, path: entry.path, badge: entry.badge }] : [])) });
-  return [...overviews, ...groups];
+  return [
+    ...overviews.slice(0, 1),
+    ...(dailyWork ? [{ ...dailyWork, sectionTitle: undefined }] : []),
+    ...overviews.slice(1),
+    ...groups,
+  ];
 }

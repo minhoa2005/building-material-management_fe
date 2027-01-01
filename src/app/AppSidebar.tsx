@@ -43,14 +43,15 @@ const AVATAR_STYLE = {
   backgroundColor: COLORS.brand.primaryLight,
   color: COLORS.text.brandDark,
   fontWeight: 600,
-  fontSize: 13,
+  fontSize: 'var(--font-size-md)',
 };
 
 const OPEN_STYLE: CSSProperties = {
   backgroundColor: COLORS.sidebar.bg,
   borderRight: `1px solid ${COLORS.sidebar.border}`,
   width: `${COLORS.sidebar.width}px`,
-  minWidth: `${COLORS.sidebar.width}px`,
+  maxWidth: 'calc(100vw - var(--spacing) * 12)',
+  flexShrink: 0,
 };
 
 const CLOSED_STYLE: CSSProperties = {

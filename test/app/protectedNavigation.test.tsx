@@ -217,6 +217,72 @@ describe('lối tắt theo quyền truy cập đích', () => {
 });
 
 describe('hợp đồng dữ liệu của các mục menu đang được căn chỉnh', () => {
+  it('xếp việc trong ngày theo lịch hẹn và chỉ tải nhóm kho được quyền đọc', async () => {
+    signIn('warehouse', ['inventory:read', 'goods_issue:read', 'customer_return:read', 'purchase_order:read']);
+    const loaded = new Map<string, URLSearchParams>();
+    server.use(
+      http.get('*/goods-issues', ({ request }) => {
+        loaded.set('issues', new URL(request.url).searchParams);
+        return HttpResponse.json({ data: { total: 1, items: [{
+          id: 'PXK-01', documentNo: 'PXK-01', workflowStatus: 'RELEASED',
+          header: { issueKind: 'SALE', plannedDeliveryOn: '2027-02-09T17:00:00.000Z', customerName: 'Khách A' },
+        }] } });
+      }),
+      http.get('*/purchase-orders', ({ request }) => {
+        loaded.set('purchases', new URL(request.url).searchParams);
+        return HttpResponse.json({ data: { total: 1, items: [{
+          id: 'PO-01', documentNo: 'PO-01', workflowStatus: 'OPEN', expectedOn: '2027-02-10',
+        }] } });
+      }),
+      http.get('*/customer-returns', ({ request }) => {
+        loaded.set('returns', new URL(request.url).searchParams);
+        return HttpResponse.json({
+          data: [{ _id: 'CR-01', documentNo: 'CR-01', workflowStatus: 'OPEN',
+            items: [{ details: { plannedDate: '2027-02-10' } }, { details: { plannedDate: '2027-02-11' } }],
+          }],
+          meta: { total: 1 },
+        });
+      }),
+      http.get('*/customer-requests', () => {
+        loaded.set('requests', new URLSearchParams());
+        return HttpResponse.json({ data: { items: [], total: 0 } });
+      }),
+      http.get('*/supplier-returns', () => {
+        loaded.set('supplier-returns', new URLSearchParams());
+        return HttpResponse.json({ data: [], meta: { total: 0 } });
+      }),
+    );
+
+    const router = openRoute('/delivery-calendar?day=2027-02-10');
+    await screen.findByRole('heading', { name: 'Công việc trong ngày' });
+    const sidebar = menu();
+    expect(sidebar.getAllByRole('link').slice(0, 2).map(link => link.textContent)).toEqual(['Tổng quan kho', 'Công việc trong ngày']);
+    fireEvent.click(screen.getByRole('button', { name: 'Đóng / Mở menu' }));
+    const day = within(await screen.findByRole('list', { name: 'Việc ngày 10/02/2027' }));
+    expect(await day.findByRole('link', { name: 'PXK-01' })).toHaveAttribute('href', '/goods-issues/PXK-01');
+    expect(await day.findByRole('link', { name: 'PO-01' })).toHaveAttribute('href', '/purchase-orders/PO-01');
+    expect(await day.findByRole('link', { name: 'CR-01' })).toHaveAttribute('href', '/returns/CR-01');
+    expect(loaded.get('issues')?.get('deliveryFrom')).toBe('2027-02-01');
+    expect(loaded.get('purchases')?.get('expectedTo')).toBe('2027-02-28');
+    expect(loaded.get('returns')?.get('compact')).toBeNull();
+    expect(loaded.has('requests')).toBe(false);
+    expect(loaded.has('supplier-returns')).toBe(false);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ngày sau' }));
+    const nextDay = within(await screen.findByRole('list', { name: 'Việc ngày 11/02/2027' }));
+    expect(nextDay.getByRole('link', { name: 'CR-01' })).toBeInTheDocument();
+    expect(nextDay.queryByRole('link', { name: 'PXK-01' })).not.toBeInTheDocument();
+    expect(router.state.location.search).toBe('?day=2027-02-11');
+  });
+
+  it('ẩn lịch và từ chối URL trực tiếp khi chỉ có quyền đọc tồn kho', async () => {
+    signIn('warehouse', ['inventory:read']);
+    const router = openRoute('/delivery-calendar');
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/forbidden'));
+    expect(menu().queryByRole('link', { name: 'Công việc trong ngày' })).not.toBeInTheDocument();
+  });
+
   it('Tổng quan của Nhân viên kho lấy danh sách việc từ API work-queue', async () => {
     signIn('warehouse', ['inventory:read', 'stock_transfer:receive', 'stocktake:read']);
     const views: Array<string | null> = [];

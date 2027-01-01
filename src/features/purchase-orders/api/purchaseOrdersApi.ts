@@ -251,6 +251,8 @@ export const purchaseOrdersApi = baseApi.injectEndpoints({
           if (params.status && params.status !== 'ALL') cleanParams.status = params.status;
           if (params.createdFrom) cleanParams.createdFrom = params.createdFrom;
           if (params.createdTo) cleanParams.createdTo = params.createdTo;
+          if (params.expectedFrom) cleanParams.expectedFrom = params.expectedFrom;
+          if (params.expectedTo) cleanParams.expectedTo = params.expectedTo;
           if (params.outstanding) cleanParams.outstanding = params.outstanding;
         }
         return {

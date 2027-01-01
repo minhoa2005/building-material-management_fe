@@ -65,8 +65,8 @@ export const workflowApi = baseApi.injectEndpoints({ endpoints: (build) => ({
     transformResponse: (r: Envelope<ReturnInspectionRow[]>) => ({ items: r.data, total: r.meta?.total ?? r.data.length }),
     providesTags: ['ReturnWorkflows'],
   }),
-  workflowList: build.query<{ items: WorkflowDocument[]; total: number }, { resource: string; search?: string; page: number; filters?: Record<string, string> }>({
-    query: ({ resource, filters, ...params }) => ({ url: `/${resource}`, params: { ...params, ...filters, limit: 25 } }),
+  workflowList: build.query<{ items: WorkflowDocument[]; total: number }, { resource: string; search?: string; page: number; limit?: number; filters?: Record<string, string> }>({
+    query: ({ resource, filters, limit = 25, ...params }) => ({ url: `/${resource}`, params: { ...params, ...filters, limit } }),
     transformResponse: (r: Envelope<WorkflowDocument[]>) => ({ items: r.data, total: r.meta?.total ?? r.data.length }),
     providesTags: ['ReturnWorkflows'],
   }),
