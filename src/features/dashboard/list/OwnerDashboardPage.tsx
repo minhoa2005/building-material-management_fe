@@ -4,6 +4,7 @@
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { isOperationalShortcutVisible } from '@config/salesVisibility';
+import { useAccessibleHref } from '@app/useAccessibleHref';
 import type { FC, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Alert, Button, Card, DetailPageSkeleton, EmptyState, PageContainer, PageHeader, Table, Tag } from '@shared/ui';
@@ -58,7 +59,13 @@ function Approvals({ queues }: { queues: OwnerDashboard['approvals'] }) {
   );
 }
 
+function DashboardLink({ to, className, children }: { to: string; className: string; children: ReactNode }) {
+  const href = useAccessibleHref()(to);
+  return href ? <Link to={href} className={className}>{children}</Link> : <span className={className}>{children}</span>;
+}
+
 function Warnings({ data }: { data: OwnerDashboard }) {
+  const accessibleHref = useAccessibleHref();
   const holds = Object.entries(data.warnings.qualityHolds);
   return (
     <Card title={<span className="inline-flex items-center gap-2 text-(length:--font-size-lg) font-semibold"><WarningOutlined aria-hidden="true" />Cảnh báo tồn kho</span>} className="h-full">
@@ -66,7 +73,7 @@ function Warnings({ data }: { data: OwnerDashboard }) {
         <section aria-labelledby="dash-low-stock">
           <div className="mb-2 flex items-center justify-between gap-2">
             <h3 id="dash-low-stock" className="font-semibold text-text-main">Dưới ngưỡng tối thiểu</h3>
-            <Link to="/inventory/stock-alerts" className="text-(length:--font-size-sm) text-text-brand">Xem tất cả</Link>
+            {accessibleHref("/inventory/stock-alerts") && <Link to="/inventory/stock-alerts" className="text-(length:--font-size-sm) text-text-brand">Xem tất cả</Link>}
           </div>
           {data.warnings.lowStock.length === 0 ? (
             <p className="text-(length:--font-size-sm) text-text-secondary">
@@ -76,10 +83,10 @@ function Warnings({ data }: { data: OwnerDashboard }) {
             <ul className="space-y-2">
               {data.warnings.lowStock.map((row) => (
                 <li key={`${row.product.id}:${row.warehouse.id}`} className="flex items-start justify-between gap-2">
-                  <Link to={`/products/${row.product.id}`} className="min-w-0">
+                  <DashboardLink to={`/products/${encodeURIComponent(row.product.id)}`} className="min-w-0">
                     <span className="block truncate font-medium text-text-main">{row.product.sku}, {row.product.name}</span>
                     <span className="block text-(length:--font-size-sm) text-text-secondary">{row.warehouse.name}</span>
-                  </Link>
+                  </DashboardLink>
                   <span className="shrink-0 text-right text-(length:--font-size-sm) tabular-nums">
                     <span className="block font-semibold text-text-danger">{row.availableQty} {row.product.baseUnit}</span>
                     <span className="block text-text-secondary">tối thiểu {row.minimumQty}</span>
@@ -103,7 +110,7 @@ function Warnings({ data }: { data: OwnerDashboard }) {
             <ul className="space-y-1">
               {data.warnings.agingLots.items.map((lot) => (
                 <li key={lot.id} className="flex justify-between gap-2 text-(length:--font-size-sm)">
-                  <Link to={lot.href} className="truncate text-text-main hover:text-text-brand">{lot.sku}, Lô {lot.lot}</Link>
+                  <DashboardLink to={lot.href} className="truncate text-text-main hover:text-text-brand">{lot.sku}, Lô {lot.lot}</DashboardLink>
                   <span className="shrink-0 tabular-nums text-text-secondary">từ {dayjs(lot.since).format('DD/MM/YYYY')}</span>
                 </li>
               ))}
@@ -119,6 +126,7 @@ function Warnings({ data }: { data: OwnerDashboard }) {
 }
 
 export const OwnerDashboardPage: FC = () => {
+  const accessibleHref = useAccessibleHref();
   const { data, error, isLoading, isFetching, refetch } = useGetOwnerDashboardQuery(undefined, { refetchOnMountOrArgChange: true });
   const dashboard = data?.data;
 
@@ -132,7 +140,15 @@ export const OwnerDashboardPage: FC = () => {
     );
   }
   const { kpis } = dashboard;
-  const approvals = dashboard.approvals.filter(queue => isOperationalShortcutVisible(queue.href));
+  const approvals = dashboard.approvals.flatMap(queue => {
+    const href = isOperationalShortcutVisible(queue.href) && accessibleHref(queue.href);
+    if (!href) return [];
+    const items = queue.items.flatMap(item => {
+      const detail = isOperationalShortcutVisible(item.href) && accessibleHref(item.href);
+      return detail ? [{ ...item, href: detail }] : [];
+    });
+    return [{ ...queue, href, items }];
+  });
   return (
     <PageContainer>
       <PageHeader
@@ -142,15 +158,15 @@ export const OwnerDashboardPage: FC = () => {
         breadcrumbItems={[TITLE]}
         extra={<>
           <Button variant="outline" leftIcon={<ReloadOutlined aria-hidden="true" />} loading={isFetching} onClick={() => void refetch()}>Làm mới</Button>
-          <Button leftIcon={<LineChartOutlined aria-hidden="true" />} to="/reports/stock-balance">Báo cáo nhập xuất tồn</Button>
+          {accessibleHref("/reports/stock-balance") && <Button leftIcon={<LineChartOutlined aria-hidden="true" />} to="/reports/stock-balance">Báo cáo nhập xuất tồn</Button>}
         </>}
       />
 
       <section aria-label="Chỉ số chính" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi icon={<AuditOutlined />} label="Việc chờ phê duyệt" value={approvals.reduce((total, queue) => total + queue.count, 0)} hint={approvals.map(queue => queue.label).join(', ')} />
-        <Kpi icon={<AlertOutlined />} label="Mặt hàng dưới ngưỡng" value={kpis.lowStockItems} hint={`${kpis.nearThresholdItems ? `${kpis.nearThresholdItems} mặt hàng sắp hết, ` : ''}trên ${kpis.thresholdsConfigured} ngưỡng`} to="/inventory/stock-alerts" />
-        <Kpi icon={<SafetyCertificateOutlined />} label="Dòng tồn chưa đạt chất lượng" value={kpis.qualityHoldLines} hint="Chờ kiểm, hư hỏng, phong toả" to="/defective-goods" />
-        <Kpi icon={<InboxOutlined />} label="Lô tồn lâu" value={kpis.agingLots} hint={`${kpis.activeProducts} sản phẩm, ${kpis.activeWarehouses} kho đang hoạt động`} to="/lots" />
+        <Kpi icon={<AlertOutlined />} label="Mặt hàng dưới ngưỡng" value={kpis.lowStockItems} hint={`${kpis.nearThresholdItems ? `${kpis.nearThresholdItems} mặt hàng sắp hết, ` : ''}trên ${kpis.thresholdsConfigured} ngưỡng`} to={accessibleHref("/inventory/stock-alerts")} />
+        <Kpi icon={<SafetyCertificateOutlined />} label="Dòng tồn chưa đạt chất lượng" value={kpis.qualityHoldLines} hint="Chờ kiểm, hư hỏng, phong toả" />
+        <Kpi icon={<InboxOutlined />} label="Lô tồn lâu" value={kpis.agingLots} hint={`${kpis.activeProducts} sản phẩm, ${kpis.activeWarehouses} kho đang hoạt động`} to={accessibleHref("/lots")} />
       </section>
 
       <div className="grid gap-6 lg:grid-cols-12">

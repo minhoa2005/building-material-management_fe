@@ -20,7 +20,7 @@ import {
 } from "@app/routes.config";
 import { useAppDispatch } from "@app/store";
 import { baseApi } from "@shared/lib";
-import { getCurrentUser } from "@shared/hooks";
+import { useAuthenticatedUser } from "@shared/hooks/useCurrentRole";
 import { useLazyGetMeQuery, useLoginMutation } from "./authApi";
 
 export const ROLE_ROUTE_MAP = roleLandingFirstOrder;
@@ -222,7 +222,7 @@ export const LoginPage: React.FC = () => {
   // Opening "/" while signed in went through this page and flashed "Đang xác thực phiên đăng nhập…" (25/11/2026).
   // With a token and a saved profile the user goes straight to their landing page; an expired token is still
   // refused by the API and ends the session there.
-  const saved = getAccessToken() ? getCurrentUser() : null;
+  const saved = useAuthenticatedUser();
   if (saved?.role && !authError) {
     return (
       <Navigate

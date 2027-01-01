@@ -1,4 +1,4 @@
-import { isDocumentKindVisible } from '@config/salesVisibility';
+import { isReceiptCreateKindVisible } from '@config/salesVisibility';
 import { ExcelExportButton } from '@shared/components/ExcelExportButton';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -11,9 +11,9 @@ import { formatDate } from '@shared/lib';
 import { useUnitName } from '@shared/lib/useUnitName';
 import { getReceiptStatusTag } from '../detail/utils';
 import { GOODS_RECEIPT_KINDS, receiptCreatePermission, useGetReceiptsListQuery } from '../api/receiptsApi';
+import { canReadReceiptKind } from '../api/receiptPermissions';
 import type { GenericReceiptDocument } from '@shared/types/receipts/receipt.types';
 
-const visibleKinds = GOODS_RECEIPT_KINDS.filter(item => isDocumentKindVisible(item.value));
 const RECEIPT_STATUS_TABS: readonly StatusTabDefinition[] = [
   { key: 'all', label: 'Tất cả' },
   { key: 'pending_approval', label: getReceiptStatusTag('PENDING_APPROVAL').label, status: 'PENDING_APPROVAL' },
@@ -36,14 +36,21 @@ function monthRange(month: string) {
 export function ReceiptsListPage() {
   const isMobile = useIsMobile();
   const unitName = useUnitName();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const permissions = useSessionPermissions();
   const [page, setPage] = useState(1);
   const { activeKey: activeTab, statusParam: status, tabItems, handleTabChange } = useStatusTabParam({
     tabs: RECEIPT_STATUS_TABS,
     onChangeTab: () => setPage(1),
   });
-  const [kind, setKind] = useState(() => visibleKinds.find(kind => kind.value === params.get('kind'))?.value);
+  const visibleKinds = GOODS_RECEIPT_KINDS.filter(item => canReadReceiptKind(item.value, permissions));
+  const kind = visibleKinds.find(item => item.value === params.get('kind'))?.value;
+  const setKind = (value: GenericReceiptDocument['documentKind'] | undefined) => setParams(previous => {
+    const next = new URLSearchParams(previous);
+    if (value) next.set('kind', value);
+    else next.delete('kind');
+    return next;
+  }, { replace: true });
   const [search, setSearch] = useState('');
   const [month, setMonth] = useState('');
   const [warehouseId, setWarehouseId] = useState<string>();
@@ -51,8 +58,8 @@ export function ReceiptsListPage() {
   const canListWarehouses = permissions.includes('warehouse_location:read');
   const warehouses = useGetWarehouseOptionsQuery(undefined, { skip: !canListWarehouses });
   const query = useGetReceiptsListQuery({ page, limit: 10, status, kind, warehouseId, q: q || undefined, ...monthRange(month) });
-  const canCreateDirect = visibleKinds.some(
-    item => item.value !== 'PURCHASE' && permissions.includes(receiptCreatePermission[item.value]),
+  const canCreateDirect = GOODS_RECEIPT_KINDS.some(
+    item => item.value !== 'PURCHASE' && isReceiptCreateKindVisible(item.value) && permissions.includes(receiptCreatePermission[item.value]),
   );
   const canCreatePurchase = permissions.includes(receiptCreatePermission.PURCHASE);
   const hasToolbarFilters = Boolean(kind || warehouseId || month || search);
@@ -105,7 +112,7 @@ export function ReceiptsListPage() {
           </Button>
         ) : null}
         <div className="flex-1 min-[769px]:flex-none [&_button]:w-full min-[769px]:[&_button]:w-auto">
-          <ExcelExportButton url="/goods-receipts" title="Phieu nhap kho" params={{ limit: 10, status, kind, warehouseId, q: q || undefined, ...monthRange(month) }} filterRows={rows => rows.filter(row => isDocumentKindVisible(row.documentKind))} disabled={query.isFetching || query.isError} />
+          <ExcelExportButton url="/goods-receipts" title="Phieu nhap kho" params={{ limit: 10, status, kind, warehouseId, q: q || undefined, ...monthRange(month) }} filterRows={rows => rows.filter(row => canReadReceiptKind(String(row.documentKind), permissions))} disabled={query.isFetching || query.isError} />
         </div>
       </div>
     </div>
@@ -119,7 +126,7 @@ export function ReceiptsListPage() {
       {query.isError && <Alert type="error" showIcon message="Không tải được phiếu nhập kho" action={<Button icon={<ReloadOutlined />} onClick={() => void query.refetch()}>Thử lại</Button>} />}
       {isMobile ? (
         (() => {
-          const visibleItems = (query.currentData?.data.items ?? []).filter(row => isDocumentKindVisible(row.documentKind));
+          const visibleItems = (query.currentData?.data.items ?? []).filter(row => canReadReceiptKind(String(row.documentKind), permissions));
           const total = query.currentData?.data.total ?? 0;
           if (query.isLoading) {
             return <TableSkeleton rows={4} columns={3} ariaLabel="Đang tải danh sách phiếu nhập kho" />;
@@ -192,7 +199,7 @@ export function ReceiptsListPage() {
           );
         })()
       ) : (
-        <Table<GenericReceiptDocument> rowKey="_id" scroll={{ x: 'max-content' }} loading={query.isFetching && Boolean(query.currentData?.data.items?.length)} dataSource={(query.currentData?.data.items ?? []).filter(row => isDocumentKindVisible(row.documentKind))}
+        <Table<GenericReceiptDocument> rowKey="_id" scroll={{ x: 'max-content' }} loading={query.isFetching && Boolean(query.currentData?.data.items?.length)} dataSource={(query.currentData?.data.items ?? []).filter(row => canReadReceiptKind(String(row.documentKind), permissions))}
           pagination={{ current: page, pageSize: 10, total: query.currentData?.data.total, onChange: setPage, showSizeChanger: false }}
           locale={{ emptyText: query.isLoading ? <TableSkeleton rows={5} columns={8} ariaLabel="Đang tải danh sách phiếu nhập kho" /> : <div className="py-6"><EmptyState description={hasActiveFilters ? 'Chưa có phiếu nhập kho phù hợp.' : 'Chưa có phiếu nhập kho nào.'} /></div> }}
           columns={[

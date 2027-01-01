@@ -1,3 +1,4 @@
+import { ReceiptPutawayAction } from './ReceiptPutawayAction';
 import { isDocumentKindVisible } from '@config/salesVisibility';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
@@ -136,10 +137,8 @@ function PurchaseReceiptDetail({ receipt, reload }: { receipt: ReceivingDocument
         </Button>
       )}
 
-      {receipt.putawayTaskId && (
-        <Button type="primary" leftIcon={<DragOutlined />} className="w-full md:order-2 md:w-auto"
-          to={'/transfer-tasks/' + encodeURIComponent(receipt.putawayTaskId)}>Yêu cầu cất hàng</Button>
-      )}
+      <ReceiptPutawayAction id={receipt._id} taskId={receipt.putawayTaskId}
+        mayOpen={receipt.workflowStatus === 'POSTED' && receipt.version > 0 && receipt.capabilities?.putaway} />
       {canCreateRelocation && receipt.capabilities?.relocate && relocationSearch && (
         <Button
           type="primary"

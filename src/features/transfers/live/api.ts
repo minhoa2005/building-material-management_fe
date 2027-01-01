@@ -74,22 +74,6 @@ export type PutawaySuggestions = { taskId: string; version: number; status: stri
     unavailable?: { locationId: string; locationCode: string; reason: UnavailableReason; load?: SuggestionLoad }[] }[] };
 
 const api = baseApi.injectEndpoints({ endpoints: (b) => ({
-  putawaySuggestions: b.query<PutawaySuggestions, string>({ query: id => `/warehouse-transfers/tasks/${encodeURIComponent(id)}/putaway-suggestions`,
-    transformResponse: (r: Envelope<PutawaySuggestions>) => r.data, keepUnusedDataFor: 0, providesTags: ['Transfers', 'NativeStock'] }),
-  putawayList: b.query<{ items: PutawaySummary[]; total: number }, { status: string; page: number; q?: string }>({
-    query: params => ({ url: '/warehouse-transfers/tasks', params }),
-    transformResponse: (r: Envelope<{ items: PutawaySummary[]; total: number }>) => r.data,
-    providesTags: ['Transfers', 'NativeStock'],
-  }),
-  // An empty destinations list only releases the TO's active reservations.
-  reservePutawayDestinations: b.mutation<TransferDoc, { id: string; body: Versioned & { destinations: { receiptLineId: string; locationId: string; qtyBase: string }[] } }>({
-    query: ({ id, body }) => ({ url: '/warehouse-transfers/tasks/' + encodeURIComponent(id) + '/destination-reservations', method: 'POST', body }),
-    transformResponse: (r: Envelope<TransferDoc>) => r.data, invalidatesTags: ['Transfers', 'NativeStock'] }),
-  /** 09/12/2026: release one reservation by id with a reason code (note required for OTHER). */
-  releasePutawayReservation: b.mutation<TransferDoc, { id: string; reservationId: string; body: Versioned & { reasonCode: ReservationReleaseReason; note?: string } }>({
-    query: ({ id, reservationId, body }) => ({ url: '/warehouse-transfers/tasks/' + encodeURIComponent(id) + '/destination-reservations/' + encodeURIComponent(reservationId) + '/release', method: 'POST', body }),
-    transformResponse: (r: Envelope<TransferDoc>) => r.data, invalidatesTags: ['Transfers', 'NativeStock'] }),
-  transferPutawayTask:b.query<TransferPutawayTask,string>({query:id=>'/warehouse-transfers/tasks/'+encodeURIComponent(id),transformResponse:(response:Envelope<TransferPutawayTask>)=>response.data,providesTags:['Transfers','NativeStock']}),
   liveTransfers: b.query<MovementListData<ReturnType<typeof presentTransferSummary>>, MovementQuery>({
     query: (params) => ({ url: '/warehouse-transfers', params:{...params,view:'summary'} }),
     transformResponse: (r: Envelope<MovementListData<Parameters<typeof presentTransferSummary>[0]>>) => ({ ...r.data, items: r.data.items.map(presentTransferSummary) }),
@@ -135,7 +119,7 @@ const api = baseApi.injectEndpoints({ endpoints: (b) => ({
   cancelTransfer: b.mutation<TransferDoc, { id: string; body: Versioned & { reason: string } }>({ query: ({ id, body }) => ({ url: `/warehouse-transfers/${id}/cancel`, method: 'POST', body }), transformResponse: (r: Envelope<TransferDoc>) => r.data, invalidatesTags: ['Transfers'] }),
 }) });
 
-export const { usePutawayListQuery, usePutawaySuggestionsQuery, useLazyPutawaySuggestionsQuery, useReleasePutawayReservationMutation, usePickAssigneesQuery, useTransferPutawayTaskQuery,useLiveTransfersQuery, useLiveTransferQuery, useTransferOptionsQuery, useCreateTransferMutation,
-  useReviewTransferMutation, useUpdateTransferMutation, useProposeTransferDifferenceMutation, useReviewTransferDifferenceMutation, useCreateDispatchMutation, useCreateRequirementMutation, useConfirmTransferTaskMutation, useReservePutawayDestinationsMutation,
+export const { usePickAssigneesQuery, useLiveTransfersQuery, useLiveTransferQuery, useTransferOptionsQuery, useCreateTransferMutation,
+  useReviewTransferMutation, useUpdateTransferMutation, useProposeTransferDifferenceMutation, useReviewTransferDifferenceMutation, useCreateDispatchMutation, useCreateRequirementMutation, useConfirmTransferTaskMutation,
   useCancelDraftDispatchMutation, useUpdateDraftDispatchMutation, useReceiveTransferMutation, useReceivableDispatchesQuery, useDispatchReceiptSourceQuery,
   useCloseTransferMutation, useClosePartialTransferMutation, useCancelTransferMutation } = api;

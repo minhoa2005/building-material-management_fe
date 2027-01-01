@@ -1,4 +1,3 @@
-import { warehouseTransfersVisible } from '@config/salesVisibility';
 import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -11,36 +10,37 @@ import { useGoodsIssueOptionsQuery, useCreateGoodsIssueMutation, type IssueOptio
 import { errorText, issuePath } from './presentation';
 import { quantityError, convertedQuantity } from './QuantityField';
 import { NativeIssueForm } from './NativeIssueForm';
-import { DirectIssueForm } from './DirectSales';
 
-type Reason = 'SALE' | 'TRANSFER' | 'SUPPLIER_RETURN' | 'SCRAP' | 'OTHER';
-type Values = { warehouseId: string; referenceNo: string; customerName?: string; customerPhone?: string; reasonText?: string; note?: string; lines: { productId: string; quantity: string; conversionId?: string; note?: string }[] };
+type Reason = 'SUPPLIER_RETURN' | 'OTHER';
+type Values = { warehouseId: string; referenceNo: string; reasonText: string; note?: string; lines: { productId: string; quantity: string; conversionId?: string; note?: string }[] };
 export function GoodsIssueCreatePage() {
-  const allowed = useHasPermission('goods_issue:create'), transfer = useHasPermission('stock_transfer:dispatch') && warehouseTransfersVisible, supplier = useHasPermission('supplier_return:dispatch'), scrap = useHasPermission('defect:execute');
+  const canCreate = useHasPermission('goods_issue:create');
+  const canDispatch = useHasPermission('supplier_return:dispatch');
+  const canReadSupplier = useHasPermission('supplier_return:read');
+  const supplier = canDispatch && canReadSupplier;
   const [params] = useSearchParams();
-  const [reason, setReason] = useState<Reason>(() => transfer && (params.get('reason') === 'TRANSFER' || !allowed) ? 'TRANSFER' : allowed && params.get('salesOrderId') ? 'SALE' : 'OTHER'), [locked, setLocked] = useState(false);
-  const catalogue = useGoodsIssueOptionsQuery({}, { skip: !allowed || reason === 'TRANSFER' });
-  const options = catalogue.currentData || catalogue.data;
-  const selected: Reason = !allowed && transfer ? 'TRANSFER' : options?.salesOnly ? 'SALE' : reason;
-  const reasons = options?.salesOnly ? [{ value: 'SALE', label: 'Xuất bán' }] : [
-    ...(allowed ? [{ value: 'SALE', label: 'Xuất bán hàng' }] : []), ...(transfer ? [{ value: 'TRANSFER', label: 'Xuất điều chuyển' }] : []), ...(allowed && supplier ? [{ value: 'SUPPLIER_RETURN', label: 'Trả nhà cung cấp' }] : []),
-    ...(allowed && scrap ? [{ value: 'SCRAP', label: 'Hủy hàng' }] : []), ...(allowed ? [{ value: 'OTHER', label: 'Xuất khác' }] : []),
-  ];
-  const reasonControl = <Select aria-label="Lý do xuất" className="w-full" value={selected} disabled={locked || catalogue.isFetching} options={reasons} onChange={value => setReason(value as Reason)} />;
-  const reasonSelector = <label className="block space-y-2"><span>Lý do xuất *</span>{reasonControl}</label>;
-  const manualReasonSelector = <Form.Item label="Lý do xuất" required>{reasonControl}</Form.Item>;
-  return <PageContainer><PageHeader title="Tạo phiếu xuất kho" subtitle="Chọn lý do xuất kho để lập phiếu." extra={<Button variant="outline" to="/goods-issues">Danh sách phiếu xuất</Button>} />
-    {options?.salesOnly ? <Alert type="error" title="Sales không lập phiếu xuất. Kho lập phiếu xuất từ yêu cầu mua hàng của khách." /> : !allowed && !transfer ? <Alert type="error" title="Bạn không có quyền tạo phiếu xuất." /> : <>
-      {!options && catalogue.isFetching && selected !== 'TRANSFER' ? <p role="status">Đang tải danh mục tạo phiếu…</p> : !options && catalogue.error && selected !== 'TRANSFER' ? <><SectionCard title="Lý do xuất">{reasonSelector}</SectionCard><Alert type="error" title="Chưa tải được danh mục tạo phiếu." action={<Button onClick={() => void catalogue.refetch()}>Thử lại</Button>} /></> : selected === 'SALE' ? <DirectIssueForm setLocked={setLocked} reasonSelector={manualReasonSelector} /> : selected === 'OTHER' ? <ManualIssueForm options={options} reason={selected} reasonSelector={manualReasonSelector} setLocked={setLocked} /> : <>
-        {selected !== 'SUPPLIER_RETURN' && <SectionCard title="Lý do xuất">{reasonSelector}</SectionCard>}
-        <NativeIssueForm key={selected + (selected === 'TRANSFER' ? params.get('transferId') || '' : '')} reason={selected}
-          initialSourceId={selected === 'TRANSFER' ? params.get('transferId') || '' : ''} locked={locked} setLocked={setLocked}
-          reasonSelector={selected === 'SUPPLIER_RETURN' ? manualReasonSelector : undefined} />
-      </>}
-    </>}
+  const [reason, setReason] = useState<Reason>(() => supplier && params.get('reason') === 'SUPPLIER_RETURN' ? 'SUPPLIER_RETURN' : 'OTHER');
+  const [locked, setLocked] = useState(false);
+  const selected = reason === 'SUPPLIER_RETURN' && supplier ? reason : 'OTHER';
+  const catalogue = useGoodsIssueOptionsQuery({}, { skip: !canCreate || selected !== 'OTHER' });
+  const reasons = [{ value: 'OTHER', label: 'Xuất khác' }, ...(supplier ? [{ value: 'SUPPLIER_RETURN', label: 'Trả nhà cung cấp' }] : [])];
+  const reasonSelector = <Form.Item label="Lý do xuất" required>
+    <Select aria-label="Lý do xuất" value={selected} disabled={locked} options={reasons} onChange={value => setReason(value as Reason)} />
+  </Form.Item>;
+
+  return <PageContainer>
+    <PageHeader title="Tạo phiếu xuất kho" extra={<Button variant="outline" to="/goods-issues">Danh sách phiếu xuất</Button>} />
+    {!canCreate ? <Alert type="error" title="Bạn không có quyền tạo phiếu xuất." />
+      : selected === 'SUPPLIER_RETURN'
+        ? <NativeIssueForm reason={selected} locked={locked} setLocked={setLocked} reasonSelector={reasonSelector} />
+        : catalogue.isError ? <Alert type="error" title="Chưa tải được danh mục tạo phiếu."
+          action={<Button onClick={() => void catalogue.refetch()}>Thử lại</Button>} />
+        : catalogue.isLoading ? <p role="status">Đang tải danh mục tạo phiếu…</p>
+        : <ManualIssueForm options={catalogue.currentData} reasonSelector={reasonSelector} setLocked={setLocked} />}
   </PageContainer>;
 }
-function ManualIssueForm({ options, reason, reasonSelector, setLocked }: { options?: IssueOptions; reason: 'SALE' | 'OTHER'; reasonSelector: ReactNode; setLocked: (value: boolean) => void }) {
+
+function ManualIssueForm({ options, reasonSelector, setLocked }: { options?: IssueOptions; reasonSelector: ReactNode; setLocked: (value: boolean) => void }) {
   const {name: packagingName} = usePackagingUnit();
 
   const [form] = Form.useForm<Values>(), navigate = useNavigate(), retry = useRetryableCommand();
@@ -63,8 +63,8 @@ function ManualIssueForm({ options, reason, reasonSelector, setLocked }: { optio
   const submit = async (values: Values) => {
     setError(''); setLocked(true);
     try {
-      const result = await retry.run('create', { ...values, customerName: values.customerName?.trim() || undefined, customerPhone: values.customerPhone?.trim() || undefined,
-        lines: values.lines.map(({ conversionId, ...line }) => ({ ...line, ...(conversionId && conversionId !== 'BASE' && { conversionId }) })), issueKind: reason, idempotencyKey: crypto.randomUUID(), expectedVersion: 1 }, payload => create(payload).unwrap()) as { id: string };
+      const result = await retry.run('create', { ...values,
+        lines: values.lines.map(({ conversionId, ...line }) => ({ ...line, ...(conversionId && conversionId !== 'BASE' && { conversionId }) })), issueKind: 'OTHER' as const, idempotencyKey: crypto.randomUUID(), expectedVersion: 1 }, payload => create(payload).unwrap()) as { id: string };
       setLocked(false); navigate(issuePath(result.id), { replace: true });
     } catch (cause) {
       setError(errorText(cause)); const status = (cause as { status?: number }).status;
@@ -98,19 +98,19 @@ function ManualIssueForm({ options, reason, reasonSelector, setLocked }: { optio
           <div className="space-y-4">
           <Form.Item
             name="referenceNo"
-            label={<span className="font-semibold text-text-main">{reason === 'SALE' ? 'Mã đơn hàng bên ngoài' : 'Mã chứng từ bên ngoài'}</span>}
-            extra={<span className="text-sm leading-relaxed text-text-secondary">Nhập mã trên chứng từ gốc; mã này chỉ dùng để đối chiếu.</span>}
+            label="Mã chứng từ bên ngoài"
+            extra="Nhập mã trên chứng từ gốc để đối chiếu."
             rules={[{ required: true, whitespace: true, message: 'Nhập mã chứng từ bên ngoài.' }, { max: 160 }]}
           >
-            <Input aria-label={reason === 'SALE' ? 'Mã đơn hàng bên ngoài' : 'Mã chứng từ bên ngoài'} maxLength={160} />
+            <Input aria-label="Mã chứng từ bên ngoài" maxLength={160} />
           </Form.Item>
-          {reason === 'SALE' ? <>
-            <Form.Item name="customerName" label="Tên khách hàng (không bắt buộc)" rules={[{ max: 160 }]}><Input aria-label="Tên khách hàng (không bắt buộc)" maxLength={160} /></Form.Item>
-            <Form.Item name="customerPhone" label="Số điện thoại khách (không bắt buộc)" rules={[{ max: 30 }]}><Input aria-label="Số điện thoại khách (không bắt buộc)" maxLength={30} /></Form.Item>
-          </> : <Form.Item name="reasonText" label="Nội dung lý do xuất khác" rules={[{ required: true, whitespace: true, message: 'Nhập lý do xuất.' }, { max: 500 }]}><Input.TextArea aria-label="Nội dung lý do xuất khác" maxLength={500} rows={2} /></Form.Item>}
+          <Form.Item name="reasonText" label="Nội dung lý do xuất khác"
+            rules={[{ required: true, whitespace: true, message: 'Nhập lý do xuất.' }, { max: 500 }]}>
+            <Input.TextArea aria-label="Nội dung lý do xuất khác" maxLength={500} />
+          </Form.Item>
           <Form.Item name="note" label="Ghi chú" rules={[{ max: 2000 }]}><Input.TextArea aria-label="Ghi chú" rows={3} maxLength={2000} /></Form.Item>
           {error && <Alert type="error" title={error} />}{retry.uncertain && <Alert type="warning" title="Chưa rõ kết quả. Thử lại giữ nguyên dữ liệu và mã thao tác đã gửi." />}
-          <Button htmlType={retry.uncertain ? 'button' : 'submit'} disabled={state.isLoading || !retry.uncertain && (!available || lines?.some(rowStockError))} onClick={retry.uncertain ? () => void submit(form.getFieldsValue()) : undefined} loading={state.isLoading} className="w-full">{retry.uncertain ? 'Kiểm tra / thử lại' : reason === 'SALE' ? 'Gửi phiếu chờ duyệt' : 'Tạo phiếu xuất nháp'}</Button>
+          <Button htmlType={retry.uncertain ? 'button' : 'submit'} disabled={state.isLoading || !retry.uncertain && (!available || lines?.some(rowStockError))} onClick={retry.uncertain ? () => void submit(form.getFieldsValue()) : undefined} loading={state.isLoading} className="w-full">{retry.uncertain ? 'Kiểm tra / thử lại' : 'Tạo phiếu xuất nháp'}</Button>
           </div>
         </SectionCard>
       </aside>

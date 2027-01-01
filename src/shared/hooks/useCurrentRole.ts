@@ -1,4 +1,5 @@
-import { SESSION_PROFILE_KEY, validRoles } from '../lib/authSession';
+import { getAccessToken } from '../lib/authToken';
+import { normalizeRole, SESSION_PROFILE_KEY } from '../lib/authSession';
 import { useMemo, useSyncExternalStore } from 'react';
 
 export type UserRole = string;
@@ -28,7 +29,8 @@ function parseUser(raw: string | null): CurrentUser | null {
   try {
     if (!raw) return null;
     const user = JSON.parse(raw) as CurrentUser | null;
-    return user && validRoles.includes(user.role) ? user : null;
+    const role = user && normalizeRole(user);
+    return user && role ? { ...user, role } : null;
   } catch {
     return null;
   }
@@ -53,13 +55,19 @@ export function useCurrentRole(): UserRole {
 
 const emptyPermissions: readonly string[] = [];
 
-export function useSessionPermissions(): readonly string[] {
+export function useCurrentUser(): CurrentUser | null {
   const profile = useSyncExternalStore(subscribe, readStoredProfile, () => null);
-  return useMemo(() => {
-    const user = parseUser(profile);
-    if (!user) return emptyPermissions;
-    return user.permissions ?? emptyPermissions;
-  }, [profile]);
+  return useMemo(() => parseUser(profile), [profile]);
+}
+
+export function useAuthenticatedUser(): CurrentUser | null {
+  const user = useCurrentUser();
+  const hasToken = useSyncExternalStore(subscribe, () => Boolean(getAccessToken()), () => false);
+  return hasToken ? user : null;
+}
+
+export function useSessionPermissions(): readonly string[] {
+  return useCurrentUser()?.permissions ?? emptyPermissions;
 }
 
 /**

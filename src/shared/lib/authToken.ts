@@ -20,6 +20,7 @@ export function setAccessToken(token: string | null): void {
     } else {
       localStorage.removeItem(ACCESS_TOKEN_KEY);
     }
+    window.dispatchEvent(new StorageEvent('storage', { key: ACCESS_TOKEN_KEY }));
   } catch {
     // Ignore storage quota or security errors
   }

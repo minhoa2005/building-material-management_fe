@@ -66,6 +66,7 @@ export interface ReceivingDocumentLine {
 }
 
 export interface ReceivingDocumentCapabilities {
+  putaway?: boolean;
   createSupplierReturn?: boolean;
   writeWarehouse?: boolean;
   edit?: boolean;

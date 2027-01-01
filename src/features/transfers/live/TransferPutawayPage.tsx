@@ -1,12 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Alert, Button } from '@shared/ui';
-import { Loader, PageContainer } from '@shared/components';
+import { useState } from 'react';
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Alert, Button, Loader, PageContainer, PageHeader } from '@shared/ui';
 import { useRetryableCommand } from '@shared/hooks/useRetryableCommand';
-import { useCreateRequirementMutation } from './api';
+import { commandConflict, commandError } from '@shared/lib/commandReceipt';
+import { useGetGenericReceiptDetailQuery } from '@features/receipts/api/receiptsApi';
+import { useOpenPutawayTaskMutation } from './putawayApi';
 import { PutawayTaskForm } from './PutawayDialog';
-
-const errorText=(cause:unknown)=>(cause as {data?:{message?:string}})?.data?.message||'Không thực hiện được thao tác. Kiểm tra và thử lại.';
 
 export function TransferPutawayPage() {
   const { id = '' } = useParams();
@@ -14,22 +13,54 @@ export function TransferPutawayPage() {
 }
 
 export function TransferPutawayStartPage() {
-  const {id=''}=useParams(),[params]=useSearchParams(),version=Number(params.get('version'));
-  if(!Number.isInteger(version)||version<1)return <PageContainer><Alert type="error" title="Thiếu phiên bản phiếu nhận. Hãy mở lại từ đơn chuyển kho." /></PageContainer>;
-  return <Start key={id+':'+version} id={id} version={version} requestId={params.get('requestId')||''} />;
+  const { id = '' } = useParams();
+  return <Start key={id} id={id} />;
 }
-function Start({id,version,requestId}:{id:string;version:number;requestId:string}) {
-  const navigate=useNavigate(),[create,state]=useCreateRequirementMutation(),{run,uncertain}=useRetryableCommand();
-  const [error,setError]=useState(''),launched=useRef(false),mounted=useRef(false);
-  const start=useCallback(async()=>{
+
+function Start({ id }: { id: string }) {
+  const navigate = useNavigate();
+  const receipt = useGetGenericReceiptDetailQuery(id, { skip: !id, refetchOnMountOrArgChange: true });
+  const [create, state] = useOpenPutawayTaskMutation();
+  const { run, uncertain } = useRetryableCommand();
+  const [error, setError] = useState('');
+  const document = receipt.currentData?.data;
+  const taskId = document?.putawayTaskId ?? document?.purchase?.putawayTaskId;
+  const eligible = document?.workflowStatus === 'POSTED' && document.version > 0 && (
+    (document.documentKind === 'PURCHASE' && document.purchase?.capabilities?.putaway) ||
+    (document.documentKind === 'OTHER' && document.capabilities?.putaway)
+  );
+  const receiptHref = '/receipts/' + encodeURIComponent(id);
+
+  if (taskId && !uncertain && !state.isLoading) return <Navigate replace to={'/transfer-tasks/' + encodeURIComponent(taskId)} />;
+  const start = async () => {
+    if ((!eligible && !uncertain) || !document) return;
+    setError('');
     try {
-      const task=await run('prepare-putaway',{id,body:{idempotencyKey:crypto.randomUUID(),expectedVersion:version}},payload=>create(payload).unwrap()) as {id:string};
-      if(mounted.current)navigate('/transfer-tasks/'+encodeURIComponent(task.id),{replace:true});
-    } catch(cause){if(mounted.current)setError(errorText(cause));}
-  },[create,id,navigate,run,version]);
-  useEffect(()=>{mounted.current=true;if(!launched.current){launched.current=true;void start();}return()=>{mounted.current=false;};},[start]);
-  return <PageContainer>{!error?<Loader text="Đang mở TO cất hàng…" />:<Alert type="error" title={error} />}
-    {error&&<Button htmlType="button" disabled={state.isLoading} onClick={()=>void start()}>{uncertain?'Kiểm tra / thử lại':'Thử lại'}</Button>}
-    <Button htmlType="button" variant="outline" onClick={()=>navigate(requestId?'/transfers/'+encodeURIComponent(requestId):'/transfers')}>Về đơn chuyển kho</Button>
+      const task = await run('prepare-putaway', () => ({ id, body: { idempotencyKey: crypto.randomUUID(), expectedVersion: document.version } }),
+        payload => create(payload).unwrap());
+      navigate('/transfer-tasks/' + encodeURIComponent(task.id), { replace: true });
+    } catch (cause) {
+      if (commandConflict(cause)) {
+        await receipt.refetch();
+        setError('Phiếu nhập vừa thay đổi. Kiểm tra phiên bản hiện tại trước khi mở lệnh.');
+      } else {
+        setError(commandError(cause, 'Không mở được lệnh cất hàng.'));
+      }
+    }
+  };
+
+  return <PageContainer>
+    <PageHeader title="Mở lệnh cất hàng" />
+    {receipt.isLoading ? <Loader text="Đang tải phiếu nhập…" />
+      : receipt.isError ? <Alert type="error" title={commandError(receipt.error, 'Không tải được phiếu nhập.')} />
+      : !eligible && !uncertain ? <Alert type="warning" title="Phiếu nhập chưa đủ điều kiện mở lệnh cất hàng." />
+      : <p>Phiếu nhập {document?.documentNo}</p>}
+    {error && <Alert type={uncertain ? 'warning' : 'error'} title={error} />}
+    <div className="flex flex-wrap items-center gap-2">
+      <Link to={receiptHref}>Về phiếu nhập</Link>
+      {(eligible || uncertain) && <Button variant="primary" onClick={() => void start()} loading={state.isLoading} disabled={receipt.isFetching}>
+        {uncertain ? 'Kiểm tra / thử lại' : 'Mở lệnh cất hàng'}
+      </Button>}
+    </div>
   </PageContainer>;
 }

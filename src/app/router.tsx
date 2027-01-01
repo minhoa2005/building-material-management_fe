@@ -10,13 +10,11 @@ import {
 } from 'react-router-dom';
 import { Button, PageSkeleton } from '@shared/ui';
 import { ForgotPasswordPage, LoginPage } from '@features/auth';
-import { getAccessToken } from '@shared/lib/authToken';
-import { getSessionRole } from '@shared/lib/authSession';
-import { useSessionPermissions } from '@shared/hooks';
+import { useAuthenticatedUser } from '@shared/hooks/useCurrentRole';
 import { AuthLayout } from './AuthLayout';
 import { MainLayout } from './MainLayout';
 import { claimRouteChunkReload } from './route-chunk-recovery';
-import { canAccessAppRoute, getFirstSidebarRouteForRole, routesConfig, type AppRouteItem, type RouteMeta } from './routes.config';
+import { accessibleAppHref, canAccessAppRoute, getFirstSidebarRouteForRole, routesConfig, type AppRouteItem, type RouteMeta } from './routes.config';
 
 type NavigationOrigin = 'initial' | 'history' | 'application';
 const NavigationOriginContext = React.createContext<NavigationOrigin>('initial');
@@ -38,6 +36,7 @@ interface ProtectedRouteProps {
   requiresAuth?: boolean;
   path: string;
   meta?: RouteMeta;
+  redirect?: string;
 }
 
 const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
@@ -45,24 +44,27 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   requiresAuth,
   path,
   meta,
+  redirect,
 }) => {
   const origin = React.useContext(NavigationOriginContext);
-  const isAuth = Boolean(getAccessToken());
-  const permissions = useSessionPermissions();
+  const session = useAuthenticatedUser();
+  const location = useLocation();
+  const role = session?.role;
+  const permissions = session?.permissions ?? [];
+  if (requiresAuth && !session) return <Navigate to="/login" replace />;
 
-  if (requiresAuth && !isAuth) {
-    return <Navigate to="/login" replace />;
-  }
-
-  const role = getSessionRole();
-  if (requiresAuth && !role) return <Navigate to="/login" replace />;
-  if (!canAccessAppRoute(path, meta, role ?? undefined, permissions)) {
+  const href = location.pathname + location.search + location.hash;
+  const allowed = meta?.isPublic
+    ? canAccessAppRoute(path, meta, role, permissions)
+    : accessibleAppHref(href, role, permissions);
+  if (!allowed) {
     const target = origin === 'history' && role
       ? getFirstSidebarRouteForRole(role, [role], permissions)
       : '/forbidden';
     return <Navigate to={target} replace />;
   }
 
+  if (redirect) return <Navigate to={redirect + location.search + location.hash} replace />;
   return <>{children}</>;
 };
 
@@ -74,13 +76,6 @@ function transformRouteItem(item: AppRouteItem): RouteObject {
       path: '',
       index: true,
       element: <RootRedirect />,
-    };
-  }
-
-  if (item.redirect) {
-    return {
-      path: item.path,
-      element: <Navigate to={item.redirect} replace />,
     };
   }
 
@@ -98,6 +93,7 @@ function transformRouteItem(item: AppRouteItem): RouteObject {
         path={item.path}
         requiresAuth={item.meta?.requiresAuth}
         meta={item.meta}
+        redirect={item.redirect}
       >
         {content}
       </ProtectedRoute>

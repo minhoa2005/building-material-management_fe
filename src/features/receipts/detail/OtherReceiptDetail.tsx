@@ -1,3 +1,4 @@
+import { ReceiptPutawayAction } from './ReceiptPutawayAction';
 import { useState } from 'react';
 import { ArrowLeftOutlined, CheckOutlined, CloseOutlined, EditOutlined, ReloadOutlined, RollbackOutlined, SendOutlined } from '@ant-design/icons';
 import { Alert, Button, Card, Modal, PageContainer, PageHeader, Tag, message } from '@shared/ui';
@@ -57,7 +58,8 @@ export function OtherReceiptDetail({ receipt }: { receipt: GenericReceiptDocumen
     }
   };
   return <PageContainer>
-    <PageHeader title={receipt.documentNo} extra={<ExcelDocumentExportButton document={receipt} title={receipt.documentNo} />} />
+    <PageHeader title={receipt.documentNo} extra={<><ReceiptPutawayAction id={receipt._id} taskId={receipt.putawayTaskId} mayOpen={receipt.workflowStatus === 'POSTED' && receipt.version > 0 && capabilities?.putaway} />
+      <ExcelDocumentExportButton document={receipt} title={receipt.documentNo} /></>} />
     <div className="flex flex-wrap items-center justify-between gap-3">
       <Button variant="outline" leftIcon={<ArrowLeftOutlined />} onClick={goBack}>Quay lại</Button>
     </div>

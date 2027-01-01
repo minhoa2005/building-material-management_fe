@@ -47,6 +47,8 @@ export interface GenericReceiptDocument {
   note?: string;
   evidenceIds?: string[];
   lineCount?: number;
+  putawayTaskId?: string;
+  putawayStatus?: string;
   totalQtyBase?: string;
   totalsByBaseUnit?: Array<{ unit: string | null; quantity: string }>;
   updatedAt?: string;
@@ -57,6 +59,7 @@ export interface GenericReceiptDocument {
     approve?: boolean;
     post?: boolean;
     reverse?: boolean;
+    putaway?: boolean;
   };
   header: {
     warehouseId?: string;

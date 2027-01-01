@@ -7,7 +7,7 @@ export function useRetryableCommand() {
   const pending = useRef<{ kind: string; payload: object } | null>(null);
   const [pendingKind, setPendingKind] = useState<string | null>(null);
   const busy = useRef(false);
-  const run = useCallback(async <T extends object>(kind: string, payload: T | (() => T), execute: (value: T) => Promise<unknown>) => {
+  const run = useCallback(async <T extends object, R>(kind: string, payload: T | (() => T), execute: (value: T) => Promise<R>) => {
     if (busy.current) throw new Error('Thao tác đang được xử lý.');
     if (pending.current && pending.current.kind !== kind) throw new Error('Thử lại thao tác trước để xác định kết quả trước khi thực hiện việc khác.');
     const request = pending.current ?? { kind, payload: typeof payload === 'function' ? payload() : payload };

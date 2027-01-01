@@ -1,3 +1,4 @@
+import { ReceiptPutawayAction } from './ReceiptPutawayAction';
 import { warehouseTransfersVisible } from '@config/salesVisibility';
 import { Link } from 'react-router-dom';
 import { ArrowLeftOutlined } from '@ant-design/icons';
@@ -41,6 +42,7 @@ export function SourceReceiptDetail({ receipt, refresh }: { receipt: GenericRece
       <div className="flex w-full flex-wrap items-center gap-2 md:w-auto">
         <ExcelDocumentExportButton document={receipt} title={receipt.documentNo} />
         {inspectionLink}
+        <ReceiptPutawayAction id={receipt._id} taskId={receipt.putawayTaskId} />
         {returnActions}
       </div>
     </div>}

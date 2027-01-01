@@ -35,11 +35,11 @@ import { clearSession } from '@shared/lib/authSession';
 import { clearAccessToken } from '@shared/lib/authToken';
 import { authApi } from '@features/auth/authApi';
 import { baseApi } from '@shared/lib';
-import { getCurrentUser, useCurrentRole, useSessionPermissions } from '@shared/hooks';
+import { useAuthenticatedUser } from '@shared/hooks/useCurrentRole';
 import { useAppDispatch } from './store';
 import { AppHeader } from './AppHeader';
 import { AppSidebar, type MenuGroup } from './AppSidebar';
-import { canAccessAppRoute, routesConfig } from './routes.config';
+import { getAccessibleSidebarRoutes, roleLandingFirstOrder } from './routes.config';
 import { groupRoleNavigation } from './roleNavigation';
 
 export interface MainLayoutProps {
@@ -49,14 +49,6 @@ export interface MainLayoutProps {
   notificationsSlot?: ReactNode;
   title?: string;
 }
-
-export const roleLandingFirstOrder: Record<string, string> = {
-  admin: '/accounts',
-  owner: '/owner',
-  warehouse: '/warehouse',
-  sales: '/inventory',
-  accountant: '/purchase-orders',
-};
 
 export const rolePrimarySection: Record<string, string> = {
   admin: 'Quản trị hệ thống',
@@ -68,7 +60,7 @@ export const rolePrimarySection: Record<string, string> = {
 
 export const MainLayout: FC<MainLayoutProps> = ({
   groups: propGroups,
-  userName: defaultUserName = 'Chủ cửa hàng (Admin)',
+  userName: defaultUserName = '',
   onLogout,
   notificationsSlot,
   title,
@@ -87,12 +79,9 @@ export const MainLayout: FC<MainLayoutProps> = ({
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
 
-  const savedUser = getCurrentUser();
-
-  const activeRole = useCurrentRole();
-  const permissions = useSessionPermissions();
+  const savedUser = useAuthenticatedUser();
   const currentUserName = savedUser?.name || defaultUserName;
-  const currentUserRole = (activeRole || savedUser?.role || 'admin').toLowerCase();
+  const currentUserRole = savedUser?.role ?? '';
 
   const handleLogout = async () => {
     if (isLoggingOut) return;
@@ -181,14 +170,7 @@ export const MainLayout: FC<MainLayoutProps> = ({
     };
 
     const landingPath = roleLandingFirstOrder[currentUserRole];
-    const grants = [...permissions, ...(getCurrentUser()?.permissions ?? [])];
-
-    const filtered = routesConfig
-      .filter(
-        (route) =>
-          Boolean(route.meta?.sidebar) &&
-          canAccessAppRoute(route.path, route.meta, currentUserRole, grants),
-      )
+    const filtered = getAccessibleSidebarRoutes(currentUserRole, savedUser?.permissions ?? [])
       .sort((a, b) => {
         if (a.path === landingPath) return -1;
         if (b.path === landingPath) return 1;
@@ -214,7 +196,7 @@ export const MainLayout: FC<MainLayoutProps> = ({
       };
     });
     return groupRoleNavigation(entries, currentUserRole);
-  }, [currentUserRole, permissions, pendingPlans]);
+  }, [currentUserRole, savedUser, pendingPlans]);
 
   const groups = propGroups ?? defaultGroups;
 

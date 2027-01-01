@@ -38,7 +38,7 @@ function unavailable(_packaging: string, slot: TransferOptions['locations'][numb
   if (slot.lockedByStocktake) return `Ô ${slot.code} đang khóa kiểm kê.`;
   if (reserved.includes(slot.id)) return `Ô ${slot.code} đã chọn cho dòng này.`;
   if (slot.rackSetupPending) return `Ô ${slot.code} chưa cấu hình kệ.`;
-  if (!fitsSlot(slot, Number(quantity), Number(perCarton), productDimensions, measured, true)) return `Ô chưa sẵn sàng để cất hàng.`;
+  if (!fitsSlot(slot, Number(quantity), Number(perCarton), productDimensions, measured)) return `Ô chưa sẵn sàng để cất hàng.`;
   return '';
 }
 
@@ -57,11 +57,10 @@ export function PutawayLocationField({warehouse, locations, label, value, quanti
   const plain = (slot: TransferOptions['locations'][number]) => {
     const why = reason(slot.id);
     const holds = slot.rackOccupied ? ' · Đang có hàng' : '';
-    const suffix = slot.lockedByStocktake ? ' · Đang khóa kiểm kê' : why ? ' · Đã chọn cho dòng này' :
-      slot.id !== value && !fitsSlot(slot, Number(quantity), Number(perCarton), productDimensions, measured) ? holds + ' · Có thể vượt sức chứa' : holds;
+    const suffix = why ? ' · ' + why : holds;
     return {value:slot.id, label:slot.code + suffix + hint(slot.id), disabled:!!why};
   };
-  const fitting = locations.filter(slot => fitsSlot(slot, Number(quantity), Number(perCarton), productDimensions, measured, true));
+  const fitting = locations.filter(slot => fitsSlot(slot, Number(quantity), Number(perCarton), productDimensions, measured));
   // 09/12/2026: with a recommendation the list has three headed groups; without one (loading, error) it stays flat.
   const options = !advice ? fitting.map(plain) : (() => {
     const listed = new Set([...advice.candidates.map(row => row.locationId), ...advice.unavailable.map(row => row.locationId)]);
@@ -70,7 +69,7 @@ export function PutawayLocationField({warehouse, locations, label, value, quanti
       const room = roomText(row.remainingQuantityBase);
       const byLoad = row.maxByLoadBase != null && row.maxByLoadBase === row.remainingQuantityBase ? ' theo tải trọng' : '';
       return { value: row.locationId, disabled: !!why, label: `${row.locationCode} · ${PRIORITY_LABELS[row.priorityCode]} · còn ${room}${byLoad}`
-        + (row.fitsWholeRemaining ? '' : ' (không đủ cho cả lượng)') + hint(row.locationId) + (why ? ' · Đã chọn cho dòng này' : '') };
+        + (row.fitsWholeRemaining ? '' : ' (không đủ cho cả lượng)') + hint(row.locationId) + (why ? ' · ' + why : '') };
     });
     // The best SUGGESTED_COUNT candidates are the suggestion; the other eligible locations follow, ranked first.
     const suggested = ranked.slice(0, SUGGESTED_COUNT);
@@ -82,7 +81,7 @@ export function PutawayLocationField({warehouse, locations, label, value, quanti
   const qty = Number(quantity) || 0;
   const notes: PickerNote[] = [];
   if (value && capacity && qty > Number(capacity.remaining)) notes.push({ tone: 'warning',
-    text: `Vượt thể tích: ô còn ${roomText(String(capacity.remaining))} — cần xác nhận khi cất` });
+    text: `Vượt thể tích: ô còn ${roomText(String(capacity.remaining))} — chọn ô khác hoặc giảm lượng cất` });
   const load = value && advice ? loadNote(advice.loads.get(value), quantity, advice.unitWeightKg, advice.enforced) : undefined;
   if (load && load.tone !== 'info') notes.push(load);
   // 10/12/2026: one short line under the picker: room left by volume, then the load after this putaway.

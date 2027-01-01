@@ -1,5 +1,4 @@
 import { AuditOutlined, BarChartOutlined, CloudServerOutlined, DatabaseOutlined, ExportOutlined, ImportOutlined, SafetyCertificateOutlined, SettingOutlined, SwapOutlined, WarningOutlined, AppstoreOutlined } from '@ant-design/icons';
-import { isSalesRouteVisible } from '@config/salesVisibility';
 import type { MenuGroup, MenuItem } from './AppSidebar';
 
 export const navigationCaption = (role: string) => ({
@@ -9,14 +8,13 @@ export const navigationCaption = (role: string) => ({
 
 // This only organizes entries that have already passed route/session permission checks.
 export function groupRoleNavigation(entries: MenuGroup[], role: string): MenuGroup[] {
-  entries = entries.filter(entry => isSalesRouteVisible(entry.path || ''));
   const definitions = [
-    { key: 'stock', label: 'Kho & hàng hóa', icon: <DatabaseOutlined />, paths: ['/inventory', '/inventory/stock-alerts', '/inventory/movements', '/products', '/lots', '/warehouses', ...(role === 'warehouse' ? ['/settings/uoms'] : [])], prefixes: [] },
+    { key: 'stock', label: 'Kho & hàng hóa', icon: <DatabaseOutlined />, paths: ['/inventory', '/inventory/stock-alerts', '/inventory/movements', '/products', '/lots', '/warehouses'], prefixes: [] },
     { key: 'receiving', label: role === 'accountant' ? 'Mua hàng & nhập kho' : 'Mua & nhập hàng', icon: <ImportOutlined />, paths: ['/replenishments', '/purchase-orders', '/inspections', '/receipts', '/custody-receipts', '/suppliers'], prefixes: [] },
-    { key: 'outbound', label: role === 'sales' ? 'Bán hàng' : 'Xuất kho', icon: <ExportOutlined />, paths: ['/orders', '/sales-delivery', '/delivery-schedules', '/delivery-orders', '/goods-issues'], prefixes: [] },
-    { key: 'movement', label: 'Di chuyển hàng', icon: <SwapOutlined />, paths: ['/location-moves', '/putaways', '/transfers'], prefixes: [] },
+    { key: 'outbound', label: role === 'sales' ? 'Bán hàng' : 'Xuất kho', icon: <ExportOutlined />, paths: ['/orders', '/goods-issues'], prefixes: [] },
+    { key: 'movement', label: 'Di chuyển hàng', icon: <SwapOutlined />, paths: ['/location-moves', '/putaways'], prefixes: [] },
     { key: 'counting', label: 'Kiểm kê & điều chỉnh', icon: <AuditOutlined />, paths: ['/stocktake-plans', '/stocktakes'], prefixes: [] },
-    { key: 'returns', label: role === 'accountant' ? 'Trả hàng & đối chiếu' : 'Hàng lỗi & trả hàng', icon: <WarningOutlined />, paths: ['/defective-goods', '/supplier-returns', '/returns', '/return-inspections'], prefixes: [] },
+    { key: 'returns', label: role === 'accountant' ? 'Trả hàng & đối chiếu' : 'Trả hàng', icon: <WarningOutlined />, paths: ['/supplier-returns', '/returns', '/return-inspections'], prefixes: [] },
     { key: 'reports', label: role === 'accountant' ? 'Báo cáo & chứng từ' : 'Báo cáo & tra cứu', icon: <BarChartOutlined />, paths: ['/external-references'], prefixes: ['/reports/'] },
     { key: 'administration', label: 'Quản lý tài khoản', icon: <SafetyCertificateOutlined />, paths: ['/accounts'], prefixes: ['/accounts/'] },
     { key: 'settings', label: 'Cài đặt & danh mục', icon: <SettingOutlined />, paths: [], prefixes: ['/settings/'] },

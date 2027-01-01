@@ -23,14 +23,6 @@ export function saveSessionProfile(profile: SessionProfile): SessionRole {
   window.dispatchEvent(new StorageEvent('storage', { key: SESSION_PROFILE_KEY }));
   return role;
 }
-export function getSessionRole(): SessionRole | null {
-  try {
-    const raw = localStorage.getItem(SESSION_PROFILE_KEY);
-    if (!raw) return null;
-    const user = JSON.parse(raw);
-    return user && typeof user.role === 'string' ? normalizeRole({ role: user.role, permissions: user.permissions }) : null;
-  } catch { return null; }
-}
 export function clearSession(): void {
   sessionGeneration += 1;
   clearAccessToken();

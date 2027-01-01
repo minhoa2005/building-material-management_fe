@@ -1,8 +1,9 @@
 import { warehouseTransfersVisible, isReceiptCreateKindVisible, isSalesRouteVisible } from '@config/salesVisibility';
-import { canOpenRoute } from './routeAccess';
+import { hasRoutePermissions, isKnownRole, parseInternalHref } from './routeAccess';
+import { matchRoutes } from 'react-router-dom';
 import { getCurrentUser } from '@shared/hooks/useCurrentRole';
 import React, { lazy } from 'react';
-import { receiptReadPermissions, receiptCreatePermission } from '@features/receipts/api/receiptPermissions';
+import { receiptReadPermissions, receiptCreatePermission, canCreateReceiptKind, canReadReceiptKind } from '@features/receipts/api/receiptPermissions';
 
 export interface RouteSidebarMeta {
   label: string;
@@ -25,12 +26,6 @@ export interface RouteMeta {
   sidebar?: RouteSidebarMeta;
 }
 
-export function hasRoutePermissions(meta: RouteMeta | undefined, permissions: readonly string[]) {
-  return (!meta?.requiredPermission || permissions.includes(meta.requiredPermission))
-    && (!meta?.anyPermissions || meta.anyPermissions.some(permission => permissions.includes(permission)))
-    && (!meta?.anyPermissionGroups || meta.anyPermissionGroups.some(group => group.every(permission => permissions.includes(permission))));
-}
-
 export interface AppRouteItem {
   path: string;
   lazyComponent?: React.LazyExoticComponent<React.ComponentType<object>>;
@@ -45,13 +40,39 @@ export function canAccessAppRoute(
   role: string | undefined,
   permissions: readonly string[],
 ) {
-  if (!isSalesRouteVisible(path)) return false;
-  if (meta?.requiredPermission || meta?.anyPermissions || meta?.anyPermissionGroups) {
-    return hasRoutePermissions(meta, permissions)
-      && (!meta.allowedRoles?.length || Boolean(role && meta.allowedRoles.includes(role)));
-  }
+  if (!meta || !isSalesRouteVisible(path)) return false;
+  if (meta.isPublic) return true;
+  return isKnownRole(role)
+    && (!meta.allowedRoles || meta.allowedRoles.includes(role))
+    && hasRoutePermissions(meta, permissions);
+}
 
-  return canOpenRoute(path, meta?.allowedRoles, role, permissions);
+export function accessibleAppHref(href: string, role: string | undefined, permissions: readonly string[]): string | undefined {
+  const url = parseInternalHref(href);
+  if (!url || !isKnownRole(role)) return undefined;
+  const pathname = url.pathname
+    .replace(/^\/customer-requests(?=\/|$)/i, '/orders');
+  const route = matchRoutes(routesConfig, pathname)?.at(-1)?.route;
+  if (!route || route.path === '*' || route.path === '/') return undefined;
+
+  if (route.redirect && !accessibleAppHref(route.redirect, role, permissions)) return undefined;
+  if (!route.redirect && !canAccessAppRoute(route.path, route.meta, role, permissions)) return undefined;
+
+  const kind = url.searchParams.get('kind');
+  if (kind !== null) {
+    if (route.path === '/receipts/create' && !canCreateReceiptKind(kind, permissions)) return undefined;
+    if ((route.path === '/receipts' || route.path === '/receipts/:id') && !canReadReceiptKind(kind, permissions)) return undefined;
+  }
+  if (route.path === '/goods-issues/create') {
+    const reason = url.searchParams.get('reason');
+    if (reason && reason !== 'OTHER'
+      && (reason !== 'SUPPLIER_RETURN' || !permissions.includes('supplier_return:dispatch')
+        || !permissions.includes('supplier_return:read'))) return undefined;
+    if (kind === 'TRANSFER' || url.searchParams.has('salesOrderId')) return undefined;
+  }
+  if (route.path === '/goods-issues/:id' && !warehouseTransfersVisible
+    && (kind === 'TRANSFER' || /^\/goods-issues\/PX(?:Đ|%C4%90)C-/i.test(pathname))) return undefined;
+  return pathname + url.search + url.hash;
 }
 
 export const roleLandingFirstOrder: Record<string, string> = {
@@ -70,42 +91,18 @@ export function getFirstSidebarRouteForRole(
   roles?: string[],
   permissions?: readonly string[],
 ): string {
-  const normalizedRole = (role || '').toLowerCase().trim();
-  const userRoles = (roles && roles.length > 0 ? roles : [normalizedRole])
-    .map((r) => String(r).toLowerCase().trim())
-    .filter(Boolean);
-
-  const primaryRole = userRoles[0] || normalizedRole || 'admin';
-  const landingPath = roleLandingFirstOrder[primaryRole];
+  const primaryRole = (role ?? (roles?.length === 1 ? roles[0] : '')).trim().toLowerCase();
+  if (!isKnownRole(primaryRole)) return '/login';
   const grants = permissions ?? getCurrentUser()?.permissions ?? [];
-  const canAccess = (route: AppRouteItem) => canAccessAppRoute(route.path, route.meta, primaryRole, grants);
-  const allowedSidebarRoutes = routesConfig.filter((route) => route.meta?.sidebar && canAccess(route));
+  const preferred = roleLandingFirstOrder[primaryRole];
+  const routes = getAccessibleSidebarRoutes(primaryRole, grants);
+  return routes.find(route => route.path === preferred)?.path ?? routes[0]?.path ?? '/profile';
+}
 
-  if (allowedSidebarRoutes.length === 0) {
-    const anyAllowedRoute = routesConfig.find((route) => {
-      if (
-        route.redirect ||
-        !route.path ||
-        route.path === '/' ||
-        route.path === '/forbidden' ||
-        route.path === '*'
-      ) {
-        return false;
-      }
-      return canAccess(route);
-    });
-    return anyAllowedRoute?.path || '/forbidden';
-  }
-
-  const sorted = [...allowedSidebarRoutes].sort((a, b) => {
-    if (landingPath) {
-      if (a.path === landingPath && b.path !== landingPath) return -1;
-      if (b.path === landingPath && a.path !== landingPath) return 1;
-    }
-    return (a.meta?.sidebar?.order ?? 0) - (b.meta?.sidebar?.order ?? 0);
-  });
-
-  return sorted[0]?.path || '/forbidden';
+export function getAccessibleSidebarRoutes(role: string | undefined, permissions: readonly string[]) {
+  return routesConfig
+    .filter(route => route.meta?.sidebar && canAccessAppRoute(route.path, route.meta, role, permissions))
+    .sort((a, b) => (a.meta?.sidebar?.order ?? 0) - (b.meta?.sidebar?.order ?? 0));
 }
 
 export const routesConfig: AppRouteItem[] = [
@@ -145,7 +142,7 @@ export const routesConfig: AppRouteItem[] = [
     ),
     meta: {
       title: 'Danh sách sản phẩm',
-      requiresAuth: true,
+      requiresAuth: true, requiredPermission: 'product:read',
       allowedRoles: ['owner', 'warehouse', 'sales', 'accountant'],
       sidebar: {
         label: 'Sản phẩm',
@@ -161,7 +158,7 @@ export const routesConfig: AppRouteItem[] = [
     ),
     meta: {
       title: 'Thêm sản phẩm',
-      requiresAuth: true,
+      requiresAuth: true, requiredPermission: 'product:create',
       allowedRoles: ['owner'],
     },
   },
@@ -184,7 +181,7 @@ export const routesConfig: AppRouteItem[] = [
     ),
     meta: {
       title: 'Chi tiết sản phẩm',
-      requiresAuth: true,
+      requiresAuth: true, requiredPermission: 'product:read',
       allowedRoles: ['owner', 'warehouse', 'sales', 'accountant'],
     },
   },
@@ -195,7 +192,7 @@ export const routesConfig: AppRouteItem[] = [
     ),
     meta: {
       title: 'Quy cách đóng gói',
-      requiresAuth: true,
+      requiresAuth: true, requiredPermission: 'product:update',
       allowedRoles: ['owner'],
     },
   },
@@ -266,7 +263,7 @@ export const routesConfig: AppRouteItem[] = [
     ),
     meta: {
       title: 'Chuyển kho & chênh lệch',
-      requiresAuth: true,
+      requiresAuth: true, requiredPermission: 'stock_transfer:read',
       allowedRoles: ['owner', 'warehouse'],
       sidebar: {
         label: 'Chuyển kho',
@@ -282,7 +279,7 @@ export const routesConfig: AppRouteItem[] = [
     ),
     meta: {
       title: 'Kế hoạch kiểm kê',
-      requiresAuth: true,
+      requiresAuth: true, requiredPermission: 'stocktake:read',
       allowedRoles: ['owner', 'warehouse'],
       sidebar: {
         label: 'Kế hoạch kiểm kê',
@@ -298,7 +295,7 @@ export const routesConfig: AppRouteItem[] = [
     ),
     meta: {
       title: 'Phiếu kiểm kho',
-      requiresAuth: true,
+      requiresAuth: true, requiredPermission: 'stocktake:read',
       allowedRoles: ['owner', 'warehouse'],
       sidebar: {
         label: 'Phiếu kiểm kho',
@@ -337,7 +334,7 @@ export const routesConfig: AppRouteItem[] = [
     ),
     meta: {
       title: 'Kho & vị trí lưu trữ',
-      requiresAuth: true,
+      requiresAuth: true, requiredPermission: 'warehouse_location:read',
       allowedRoles: ['owner', 'warehouse'],
       sidebar: {
         label: 'Kho & vị trí kệ',
@@ -370,8 +367,7 @@ export const routesConfig: AppRouteItem[] = [
     ),
     meta: {
       title: 'Báo cáo nhập xuất tồn',
-      requiresAuth: true,
-      allowedRoles: ['owner', 'warehouse'],
+      requiresAuth: true, allowedRoles: ['owner', 'warehouse', 'accountant'],
       requiredPermission: 'report:read',
       sidebar: {
         label: 'Báo cáo nhập xuất tồn',
@@ -444,7 +440,7 @@ export const routesConfig: AppRouteItem[] = [
     ),
     meta: {
       title: 'Tồn kho theo lô / vị trí',
-      requiresAuth: true,
+      requiresAuth: true, requiredPermission: 'inventory:read',
       allowedRoles: ['owner', 'warehouse', 'accountant', 'sales'],
       sidebar: {
         label: 'Tồn kho',
@@ -460,8 +456,7 @@ export const routesConfig: AppRouteItem[] = [
     ),
     meta: {
       title: 'Lịch sử biến động tồn',
-      requiresAuth: true,
-      allowedRoles: ['owner', 'warehouse'],
+      requiresAuth: true, requiredPermission: 'stock_movement:read',
       sidebar: {
         label: 'Biến động tồn',
         key: '/inventory/movements',
@@ -477,7 +472,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Chi tiết biến động',
       requiresAuth: true,
-      allowedRoles: ['owner', 'warehouse'],
+      requiredPermission: 'stock_movement:read',
     },
   },
   {
@@ -488,11 +483,11 @@ export const routesConfig: AppRouteItem[] = [
       })),
     ),
     meta: {
-      title: 'Tạo phiếu nhập kho',
+      title: 'Phiếu kiểm nhận nhập hàng',
       requiresAuth: true,
       requiredPermission: 'goods_receipt_inspection:read',
       sidebar: {
-        label: 'Tạo phiếu nhập kho',
+        label: 'Phiếu kiểm nhận nhập hàng',
         key: '/inspections',
         order: 15.5,
       },
@@ -507,8 +502,8 @@ export const routesConfig: AppRouteItem[] = [
     ),
     meta: {
       title: 'Tạo phiếu nhập kho',
-      requiresAuth: true,
-      requiredPermission: 'goods_receipt_inspection:read',
+      requiresAuth: true, allowedRoles: ['warehouse'],
+      requiredPermission: 'goods_receipt_inspection:create',
     },
   },
   {
@@ -532,7 +527,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Phiếu nhập kho',
       requiresAuth: true,
-      anyPermissions: receiptReadPermissions.filter(permission => permission !== 'failed_delivery:read'),
+      anyPermissions: receiptReadPermissions,
       sidebar: {
         label: 'Phiếu nhập',
         key: '/receipts',
@@ -561,7 +556,7 @@ export const routesConfig: AppRouteItem[] = [
     meta: {
       title: 'Chi tiết phiếu nhập',
       requiresAuth: true,
-      anyPermissions: receiptReadPermissions.filter(permission => permission !== 'failed_delivery:read'),
+      anyPermissions: receiptReadPermissions,
     },
   },
   {
@@ -677,7 +672,7 @@ export const routesConfig: AppRouteItem[] = [
     ),
     meta: {
       title: 'Chi tiết vị trí',
-      requiresAuth: true,
+      requiresAuth: true, requiredPermission: 'warehouse_location:read',
       allowedRoles: ['owner', 'warehouse'],
     },
   },
@@ -688,7 +683,7 @@ export const routesConfig: AppRouteItem[] = [
     ),
     meta: {
       title: 'Chuyển vị trí trong kho',
-      requiresAuth: true,
+      requiresAuth: true, requiredPermission: 'stock_relocation:read',
       allowedRoles: ['owner', 'warehouse'],
       sidebar: {
         label: 'Chuyển vị trí',
@@ -719,7 +714,7 @@ export const routesConfig: AppRouteItem[] = [
     ),
     meta: {
       title: 'Chi tiết phiếu chuyển vị trí',
-      requiresAuth: true,
+      requiresAuth: true, requiredPermission: 'stock_relocation:read',
       allowedRoles: ['owner', 'warehouse'],
     },
   },
@@ -729,11 +724,11 @@ export const routesConfig: AppRouteItem[] = [
   {
     path: '/putaways',
     lazyComponent: lazy(() => import('@features/transfers/live/PutawayListPage')),
-    meta: { title: 'Yêu cầu cất hàng', requiresAuth: true, requiredPermission: 'stock_transfer:read',
+    meta: { title: 'Yêu cầu cất hàng', requiresAuth: true, allowedRoles: ['warehouse'], requiredPermission: 'stock_transfer:read',
       anyPermissions: ['stock_transfer:receive'], sidebar: { label: 'Cất hàng', key: '/putaways', order: 18 } },
   },
-  {path:'/transfer-tasks/:id',lazyComponent:lazy(()=>import('@features/transfers/live/TransferPutawayPage').then(m=>({default:m.TransferPutawayPage}))),meta:{title:'Chi tiết yêu cầu cất hàng',requiresAuth:true,requiredPermission:'stock_transfer:read',anyPermissions:['stock_transfer:receive']}},
-  {path:'/receipts/:id/putaway',lazyComponent:lazy(()=>import('@features/transfers/live/TransferPutawayPage').then(m=>({default:m.TransferPutawayStartPage}))),meta:{title:'Mở TO cất hàng điều chuyển',requiresAuth:true,requiredPermission:'stock_transfer:read',anyPermissions:['stock_transfer:receive']}},
+  {path:'/transfer-tasks/:id',lazyComponent:lazy(()=>import('@features/transfers/live/TransferPutawayPage').then(m=>({default:m.TransferPutawayPage}))),meta:{title:'Chi tiết yêu cầu cất hàng',requiresAuth:true, allowedRoles: ['warehouse'],requiredPermission:'stock_transfer:read',anyPermissions:['stock_transfer:receive']}},
+  {path:'/receipts/:id/putaway',lazyComponent:lazy(()=>import('@features/transfers/live/TransferPutawayPage').then(m=>({default:m.TransferPutawayStartPage}))),meta:{title:'Mở TO cất hàng điều chuyển',requiresAuth:true, allowedRoles: ['warehouse'],requiredPermission:'stock_transfer:read',anyPermissions:['stock_transfer:receive']}},
   {
     path: '/transfers/:id',
     lazyComponent: lazy(() =>
@@ -741,7 +736,7 @@ export const routesConfig: AppRouteItem[] = [
     ),
     meta: {
       title: 'Chi tiết chuyển kho',
-      requiresAuth: true,
+      requiresAuth: true, requiredPermission: 'stock_transfer:read',
       allowedRoles: ['owner', 'warehouse'],
     },
   },
@@ -763,7 +758,7 @@ export const routesConfig: AppRouteItem[] = [
     ),
     meta: {
       title: 'Chi tiết kế hoạch kiểm kê',
-      requiresAuth: true,
+      requiresAuth: true, requiredPermission: 'stocktake:read',
       allowedRoles: ['owner', 'warehouse'],
     },
   },
@@ -785,7 +780,7 @@ export const routesConfig: AppRouteItem[] = [
     ),
     meta: {
       title: 'Chi tiết phiếu kiểm kho',
-      requiresAuth: true,
+      requiresAuth: true, requiredPermission: 'stocktake:read',
       allowedRoles: ['owner', 'warehouse'],
     },
   },
@@ -937,7 +932,7 @@ export const routesConfig: AppRouteItem[] = [
     lazyComponent: lazy(() => import('@features/return-workflows/list/ReturnInspectionsPage').then(m => ({ default: m.ReturnInspectionsPage }))),
     meta: {
       title: 'Phiếu kiểm hàng trả',
-      requiresAuth: true,
+      requiresAuth: true, allowedRoles: ['warehouse'],
       anyPermissionGroups: [['customer_return:read', 'customer_return:inspect'], ['supplier_return:read', 'supplier_return:dispatch']],
       sidebar: { label: 'Phiếu kiểm hàng trả', key: '/return-inspections', order: 23 },
     },
@@ -1030,7 +1025,7 @@ export const routesConfig: AppRouteItem[] = [
     ),
     meta: {
       title: 'Quản lý tài khoản',
-      requiresAuth: true,
+      requiresAuth: true, requiredPermission: 'user:read',
       allowedRoles: ['admin'],
       sidebar: {
         label: 'Quản lý tài khoản',
@@ -1047,7 +1042,7 @@ export const routesConfig: AppRouteItem[] = [
     ),
     meta: {
       title: 'Tạo tài khoản nhân viên',
-      requiresAuth: true,
+      requiresAuth: true, requiredPermission: 'user:create',
       allowedRoles: ['admin'],
     },
   },
@@ -1058,11 +1053,11 @@ export const routesConfig: AppRouteItem[] = [
     ),
     meta: {
       title: 'Chi tiết tài khoản',
-      requiresAuth: true,
+      requiresAuth: true, requiredPermission: 'user:read',
       allowedRoles: ['admin'],
     },
   },
-  { path: '/accounts/roles', redirect: '/accounts' },
+  { path: '/accounts/roles', redirect: '/accounts', meta: { title: 'Quản lý tài khoản', requiresAuth: true } },
   // System administration (23/11/2026). Access follows the permission, not only the role.
   {
     path: '/system/audit-logs',
@@ -1118,8 +1113,7 @@ export const routesConfig: AppRouteItem[] = [
     ),
     meta: {
       title: 'Tổng quan kho',
-      requiresAuth: true,
-      allowedRoles: ['owner', 'warehouse'],
+      requiresAuth: true, allowedRoles: ['warehouse'], requiredPermission: 'inventory:read',
       sidebar: {
         label: 'Tổng quan kho',
         sectionTitle: 'PHÂN HỆ KHO VẬN',
@@ -1130,28 +1124,27 @@ export const routesConfig: AppRouteItem[] = [
   },
   {
     path: '/orders',
-    lazyComponent: lazy(() => import('@features/sales-execution').then((m) => ({ default: m.SalesOrdersPage }))),
+    lazyComponent: lazy(() => import('@features/customer-requests').then((m) => ({ default: m.CustomerRequestListPage }))),
     meta: {
       title: 'Yêu cầu mua hàng của khách',
-      requiresAuth: true,
-      allowedRoles: ['owner', 'sales'],
+      requiresAuth: true, requiredPermission: 'customer_request:read',
       sidebar: { label: 'Yêu cầu khách', sectionTitle: 'GIÁM SÁT NGHIỆP VỤ', key: '/orders', order: 30 },
     },
   },
   {
     path: '/orders/create',
-    lazyComponent: lazy(() => import('@features/sales-execution').then((m) => ({ default: m.CreateSalesOrderPage }))),
-    meta: { title: 'Tạo yêu cầu mua hàng của khách', requiresAuth: true, requiredPermission: 'sales_order:create' },
+    lazyComponent: lazy(() => import('@features/customer-requests').then((m) => ({ default: m.CustomerRequestCreatePage }))),
+    meta: { title: 'Tạo yêu cầu mua hàng của khách', requiresAuth: true, allowedRoles: ['sales'], requiredPermission: 'customer_request:create' },
   },
   {
     path: '/orders/:id',
-    lazyComponent: lazy(() => import('@features/sales-execution').then((m) => ({ default: m.SalesOrderPage }))),
-    meta: { title: 'Chi tiết yêu cầu mua hàng của khách', requiresAuth: true, requiredPermission: 'sales_order:read' },
+    lazyComponent: lazy(() => import('@features/customer-requests').then((m) => ({ default: m.CustomerRequestDetailPage }))),
+    meta: { title: 'Chi tiết yêu cầu mua hàng của khách', requiresAuth: true, requiredPermission: 'customer_request:read' },
   },
   {
     path: '/goods-issues/create',
     lazyComponent: lazy(() => import('@features/goods-issues').then(m => ({ default: m.GoodsIssueCreatePage }))),
-    meta: { title: 'Tạo phiếu xuất kho', requiresAuth: true, anyPermissions: warehouseTransfersVisible ? ['goods_issue:create', 'stock_transfer:dispatch'] : ['goods_issue:create'] },
+    meta: { title: 'Tạo phiếu xuất kho', requiresAuth: true, allowedRoles: ['warehouse'], requiredPermission: 'goods_issue:create' },
   },
   {
     path: '/goods-issues/:id',

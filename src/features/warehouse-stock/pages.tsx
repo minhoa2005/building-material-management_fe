@@ -1,10 +1,9 @@
-import { warehouseTransfersVisible } from '@config/salesVisibility';
 import { maxLoadKgValue } from './locationLoad';
 import { usePackagingUnit } from '@shared/hooks/usePackagingUnit';
 import { type MeasuredLoad } from '@shared/components/MeasuredLoadFields';
 import { ExcelDocumentExportButton, ExcelExportButton } from '@shared/components/ExcelExportButton';
 import { useId, useState, type ReactNode } from 'react';
-import { BankOutlined, EnvironmentOutlined, AppstoreOutlined, RightOutlined, SearchOutlined } from '@ant-design/icons';
+import { BankOutlined, EnvironmentOutlined, AppstoreOutlined, SearchOutlined } from '@ant-design/icons';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Alert, Button, Checkbox, Input, Select, Table, Tooltip } from '@shared/ui';
 import type { ColumnsType } from '@shared/ui';
@@ -14,7 +13,7 @@ import { useRetryableCommand } from '@shared/hooks/useRetryableCommand';
 import { drawingSlots, locationDesignPath, slotDesignPath } from '../warehouse-3d/drawing-slots';
 import { Header, dimensionInMetres, dimensionInMillimetres, dimensionsInMetres, errorText, kinds, owners, qualities, toggleLocationStatus } from './common';
 export { NativeWarehouseDetailPage } from './WarehouseDetailPage';
-import { useWarehouseOptionsQuery,useWarehouseOverviewQuery,useWarehouseCatalogueQuery,useWarehouseDetailQuery,useSaveWarehouseMutation,useNativeLocationQuery,useSaveNativeLocationMutation,useNativeInventoryQuery,useNativeBalanceQuery,useNativeMovementsQuery,useNativeMovementQuery,type ListQuery,type LocationDetail,type LocationInput,type BalanceSummary,type Movement,type Warehouse,type WarehouseInput } from './api';
+import { useWarehouseOptionsQuery,useWarehouseCatalogueQuery,useWarehouseDetailQuery,useSaveWarehouseMutation,useNativeLocationQuery,useSaveNativeLocationMutation,useNativeInventoryQuery,useNativeBalanceQuery,useNativeMovementsQuery,useNativeMovementQuery,type ListQuery,type LocationDetail,type LocationInput,type BalanceSummary,type Movement,type Warehouse,type WarehouseInput } from './api';
 import { formatCubicMetres } from '@shared/lib/units';
 import { DeleteLocationAction } from './DeleteLocationAction';
 import { OPERATION_LABELS } from './movementLabels';
@@ -270,27 +269,4 @@ export function NativeBalancePage() {
 export function NativeMovementsPage(){const controls=useFilters(),query=useNativeMovementsQuery(controls.query,{skip:controls.invalid});const columns:ColumnsType<Movement>=[{title:'Thời gian',render:(_,r)=><Link to={'/inventory/movements/'+r.id}>{date(r.occurredAt)}</Link>},{title:'Loại giao dịch',render:(_,r)=>OPERATION_LABELS[r.operation]??r.operation},{title:'Sản phẩm / lô',render:(_,r)=>`${(r.from??r.to)?.product??'—'} / ${(r.from??r.to)?.batch??'—'}`},{title:'Nguồn và đích',render:(_,r)=>`${r.from?.location??'Ngoài phạm vi'} → ${r.to?.location??'Ngoài phạm vi'}`},{title:'Lượng',render:(_,r)=>qty(r.quantityBase,(r.from??r.to)?.unit)},{title:'Chứng từ nguồn',render:(_,r)=>r.source?.documentNo??'Không khả dụng'},{title:'Người thực hiện',dataIndex:'performedBy'}];return <main className="operations-page native-stock space-y-5"><Header title="Nhật ký biến động tồn" subtitle="Dữ liệu giao dịch đã ghi; chỉ đọc và truy vết chứng từ nguồn."/>
       <ExcelExportButton url="/stock-movements" title="Bien dong ton" params={controls.query} disabled={controls.invalid || query.isFetching || !!query.error} /><Filters kind="movements" controls={controls}/>{controls.invalid?<Alert type="warning" message="Khoảng ngày không hợp lệ."/>:query.error?<Alert type="error" message={errorText(query.error)}/>:<Table rowKey="id" loading={query.isFetching} columns={columns} dataSource={query.currentData?.items??[]} pagination={pager(controls,query.currentData?.total)}/>}</main>;}
 export function NativeMovementPage(){const {id=''}=useParams(),query=useNativeMovementQuery(id),r=query.data;return <main className="operations-page native-stock space-y-5"><Header title="Chi tiết biến động tồn" back="/inventory/movements" actions={r ? <ExcelDocumentExportButton document={r} title={r.source?.documentNo || String(r.id)}/> : undefined}/>{query.error?<Alert type="error" message={errorText(query.error)}/>:!r?<p>Đang tải…</p>:<><Facts items={[[ 'Loại giao dịch',r.operation],['Thời điểm',date(r.occurredAt)],['Người thực hiện',r.performedBy],['Chứng từ nguồn',r.source?.documentNo],['Lý do',r.source?.reason],['Số lượng',qty(r.quantityBase,(r.from??r.to)?.unit)]]}/>{(['from','to'] as const).map(side=><section key={side} className="space-y-3"><h2>{side==='from'?'Tồn nguồn':'Tồn đích'}</h2>{r[side]?<Facts items={[[ 'Kho',r[side].warehouse],['Vị trí',r[side].location],['Sản phẩm',r[side].product],['Lô',r[side].batch],['Trước giao dịch',qty(r[side].before,r[side].unit)],['Sau giao dịch',qty(r[side].after,r[side].unit)]]}/>:<p>Không có đầu tồn hoặc ngoài phạm vi được phép xem.</p>}</section>)}</>}</main>;}
-/** Warehouse overview (25/11/2026): a to-do list first, then scope figures; every card shows that it opens a page. */
-export function NativeWarehouseOverview(){
-  const query=useWarehouseOverviewQuery(),r=query.data;
-  const tasks:[string,number|undefined,string,string][]=[
-    ['Nhiệm vụ cất hàng chưa xong',r?.openPutaways,'/receipts','Hàng đã nhận, cần cất lên vị trí'],
-    ['Đơn chuyển vị trí đang mở',r?.openRelocations,'/location-moves','Chuyển hàng giữa các vị trí trong kho'],
-    ['Đơn chuyển kho chưa xong',r?.pendingTransfers,'/transfers','Chờ duyệt, xuất hoặc nhận hàng'],
-  ];
-  const todo=tasks.filter(([, , path]) => path !== '/transfers' || warehouseTransfersVisible);
-  const pending=todo.filter(([,v])=>(v??0)>0);
-  const scope:[string,number|undefined,string][]=[['Kho được giao',r?.warehouseCount,'/warehouses'],['Vị trí lưu trữ',r?.locationCount,'/warehouses'],['Số dư có hàng',r?.balanceCount,'/inventory']];
-  return <main className="operations-page native-stock space-y-5"><Header title="Tổng quan kho" subtitle="Việc cần làm và số liệu thực tế theo phạm vi kho được giao." actions={<Button variant="outline" loading={query.isFetching} onClick={()=>void query.refetch()}>Làm mới</Button>}/>
-    {query.error?<Alert type="error" message={errorText(query.error)} action={<Button variant="outline" size="sm" onClick={()=>void query.refetch()}>Thử lại</Button>}/>:<>
-      <section aria-labelledby="wh-todo" className="space-y-3">
-        <h2 id="wh-todo" className="m-0 text-(length:--font-size-lg) font-semibold text-text-main">Việc cần làm{r && <span className="ml-2 text-(length:--font-size-sm) font-normal text-text-secondary">{pending.length?`${pending.length} nhóm việc đang chờ`:'Không có việc nào đang chờ'}</span>}</h2>
-        <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{todo.map(([label,value,path,hint])=><li key={label}><Link to={path} className="group flex items-center justify-between gap-3 rounded-md border border-border-divider bg-bg-card p-4 transition-shadow hover:border-border-brand hover:shadow-md focus-visible:outline-2 focus-visible:outline-border-brand" aria-label={`${label}: ${value??'đang tải'}`}>
-          <span className="min-w-0"><span className="block font-medium text-text-main">{label}</span><span className="block text-(length:--font-size-sm) text-text-secondary">{hint}</span></span>
-          <span className="flex shrink-0 items-center gap-2"><strong className={`text-(length:--font-size-2xl) tabular-nums ${(value??0)>0?'text-text-brand':'text-text-secondary'}`}>{value??'—'}</strong><RightOutlined aria-hidden="true" className="text-text-secondary group-hover:text-text-brand"/></span>
-        </Link></li>)}</ul>
-      </section>
-      <section aria-label="Phạm vi kho" className="grid gap-3 sm:grid-cols-3">{scope.map(([label,value,path])=><Link key={label} to={path} className="group flex items-center justify-between gap-3 rounded-md border border-border-divider bg-bg-card p-4 hover:border-border-brand"><span><span className="block text-(length:--font-size-sm) text-text-secondary">{label}</span><strong className="text-(length:--font-size-xl) tabular-nums text-text-main">{value??'—'}</strong></span><RightOutlined aria-hidden="true" className="text-text-secondary group-hover:text-text-brand"/></Link>)}</section>
-    </>}
-  </main>;
-}
+export { NativeWarehouseOverview } from './WarehouseOverviewPage';

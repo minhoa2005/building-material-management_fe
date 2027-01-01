@@ -1,14 +1,12 @@
-import { isSalesRouteVisible } from '@config/salesVisibility';
+import { useAccessibleHref } from '@app/useAccessibleHref';
 import React from 'react';
 import { ArrowRightOutlined, AccountBookOutlined } from '@ant-design/icons';
 import { Button, Card, PageContainer, PageHeader } from '@shared/ui';
-import { useHasPermission } from '@shared/hooks/useCurrentRole';
 
 interface LandingAction {
   label: string;
   description: string;
   to: string;
-  permission: string;
   /** Live count shown on the card (e.g. open orders); undefined hides it. */
   count?: { value?: number; label: string };
 }
@@ -21,14 +19,14 @@ export interface RoleLandingPageProps {
 }
 
 function ActionCard({ action }: { action: LandingAction }) {
-  const allowed = useHasPermission(action.permission);
-  if (!allowed || !isSalesRouteVisible(action.to)) return null;
+  const href = useAccessibleHref()(action.to);
+  if (!href) return null;
   return (
     <Card className="h-full border-border-divider">
       <div className="flex h-full flex-col gap-3">
         <div className="flex items-start justify-between gap-2"><h2 className="text-(length:--font-size-lg) font-semibold text-text-main">{action.label}</h2>{action.count && <span className="shrink-0 text-right"><strong className="block text-(length:--font-size-2xl) tabular-nums text-text-brand">{action.count.value ?? '—'}</strong><span className="text-(length:--font-size-sm) text-text-secondary">{action.count.label}</span></span>}</div>
         <p className="flex-1 text-(length:--font-size-sm) text-text-secondary">{action.description}</p>
-        <Button variant="outline" rightIcon={<ArrowRightOutlined aria-hidden="true" />} to={action.to}>Mở</Button>
+        <Button variant="outline" rightIcon={<ArrowRightOutlined aria-hidden="true" />} to={href}>Mở</Button>
       </div>
     </Card>
   );
@@ -55,12 +53,12 @@ export const AccountantPage: React.FC = () => (
     description="Lập đơn mua từ đề nghị nhập hàng đã duyệt, đối chiếu chứng từ ngoài và theo dõi trả hàng."
     icon={<AccountBookOutlined />}
     actions={[
-      { label: 'Đề nghị nhập hàng', description: 'Đề nghị đã duyệt đang chờ lập đơn mua.', to: '/replenishments', permission: 'replenishment_request:read' },
-      { label: 'Đơn mua hàng', description: 'Lập và theo dõi đơn mua gửi nhà cung cấp.', to: '/purchase-orders', permission: 'purchase_order:read' },
-      { label: 'Tham chiếu chứng từ ngoài', description: 'Đối chiếu chứng từ giấy/MISA đã gắn vào đơn và phiếu.', to: '/external-references', permission: 'external_reference:read' },
-      { label: 'Trả hàng nhà cung cấp', description: 'Theo dõi đề nghị trả hàng và xác nhận nhà cung cấp.', to: '/supplier-returns', permission: 'supplier_return:read' },
-      { label: 'Hàng khách trả', description: 'Xác minh chứng từ khách trả hàng.', to: '/returns', permission: 'customer_return:read' },
-      { label: 'Báo cáo mua hàng & nhập hàng', description: 'Đối chiếu đơn mua với hàng đã nhập kho.', to: '/reports/purchase-receipt', permission: 'report:read' },
+      { label: 'Đề nghị nhập hàng', description: 'Đề nghị đã duyệt đang chờ lập đơn mua.', to: '/replenishments' },
+      { label: 'Đơn mua hàng', description: 'Lập và theo dõi đơn mua gửi nhà cung cấp.', to: '/purchase-orders' },
+      { label: 'Tham chiếu chứng từ ngoài', description: 'Đối chiếu chứng từ giấy/MISA đã gắn vào đơn và phiếu.', to: '/external-references' },
+      { label: 'Trả hàng nhà cung cấp', description: 'Theo dõi đề nghị trả hàng và xác nhận nhà cung cấp.', to: '/supplier-returns' },
+      { label: 'Hàng khách trả', description: 'Xác minh chứng từ khách trả hàng.', to: '/returns' },
+      { label: 'Báo cáo nhập xuất tồn', description: 'Tra cứu số liệu nhập, xuất và tồn theo kỳ.', to: '/reports/stock-balance' },
     ]}
   />
 );

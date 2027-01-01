@@ -35,7 +35,11 @@ const api=baseApi.injectEndpoints({endpoints:b=>({
    invalidatesTags:(_result,error)=>error?[]:['WarehouseLocations','NativeStock'],
  }),
  warehouseOptions:b.query<{warehouses:WarehouseOption[];locations?:{id:string;warehouseId:string;code:string;name:string}[];products?:{id:string;sku:string;name:string}[];batches?:{id:string;productId:string;manufacturerLot:string}[];operations?:string[]},'locations'|'inventory'|'movements'>({query:kind=>kind==='locations'?'/warehouses':kind==='inventory'?'/inventory/options':'/stock-movements/options',transformResponse:data,providesTags:['NativeStock']}),
- warehouseOverview:b.query<{warehouseCount:number;locationCount:number;balanceCount:number;openRelocations:number;pendingTransfers:number;openPutaways?:number;openPicks?:number;draftIssues?:number},void>({query:()=>'/warehouse-overview',transformResponse:data,providesTags:['NativeStock']}),
+ warehouseOverview:b.query<{warehouses:WarehouseOption[];warehouseCount:number;locationCount:number;storageLocationCount:number;occupiedLocationCount:number;productCount:number;balanceCount:number},void>({query:()=>'/warehouse-overview',transformResponse:data,providesTags:['NativeStock']}),
+ warehouseWorkQueue:b.query<{ today:string; generatedAt:string; items:{key:string;label:string;hint:string;href:string;count:number}[] },void>({
+   query:()=>({ url:'/dashboard/work-queue', params:{ view:'warehouse' } }),transformResponse:data,
+   providesTags:['Transfers','NativeStock','PurchaseOrders','ReturnWorkflows'],
+ }),
  warehouseCatalogue:b.query<{items:Warehouse[];total:number;capturedAt:string},void>({query:()=>'/warehouse-catalogue',transformResponse:data,providesTags:['NativeStock']}),
  warehouseProducts:b.query<{items:WarehouseProduct[];total:number;page:number;limit:number;productCount:number;totalCartons:number;capturedAt:string},{id:string;page:number;limit:number;q?:string}>({query:({id,...params})=>({url:'/warehouse-catalogue/'+id+'/products',params}),transformResponse:data,providesTags:['NativeStock']}),
  warehouseDetail:b.query<Warehouse & {locations:Location[];weightEnforcement?:WeightMode},string>({query:id=>'/warehouse-catalogue/'+id,transformResponse:data,providesTags:['NativeStock']}),
@@ -55,5 +59,5 @@ const api=baseApi.injectEndpoints({endpoints:b=>({
  nativeMovements:b.query<Page<Movement>,ListQuery>({query:params=>({url:'/stock-movements',params}),transformResponse:data,providesTags:['NativeStock']}),
  nativeMovement:b.query<Movement,string>({query:id=>'/stock-movements/'+id,transformResponse:data,providesTags:['NativeStock']}),
 })});
-export const {useWeightReadinessQuery,useSetWeightEnforcementMutation,useWarehouseOptionsQuery,useWarehouseOverviewQuery,useWarehouseCatalogueQuery,useWarehouseDetailQuery,useWarehouseProductsQuery,useSaveWarehouseMutation,useNativeLocationsQuery,useNativeLocationQuery,useSaveNativeLocationMutation,useDeleteNativeLocationMutation,useNativeInventoryQuery,useNativeBalanceQuery,useNativeMovementsQuery,useNativeMovementQuery}=api;
+export const {useWeightReadinessQuery,useSetWeightEnforcementMutation,useWarehouseOptionsQuery,useWarehouseOverviewQuery,useWarehouseWorkQueueQuery,useWarehouseCatalogueQuery,useWarehouseDetailQuery,useWarehouseProductsQuery,useSaveWarehouseMutation,useNativeLocationsQuery,useNativeLocationQuery,useSaveNativeLocationMutation,useDeleteNativeLocationMutation,useNativeInventoryQuery,useNativeBalanceQuery,useNativeMovementsQuery,useNativeMovementQuery}=api;
 export const {useCreateRackTierMutation,useDeleteRackCellsMutation,useCreateRackMutation,useSetLocationsMaxLoadMutation}=api;

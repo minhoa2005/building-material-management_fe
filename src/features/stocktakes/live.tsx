@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeftOutlined } from '@ant-design/icons';
 import { Alert, Button, Result, Skeleton, Tag } from '@shared/ui';
-import { getCurrentUser, useHasPermission } from '@shared/hooks/useCurrentRole';
+import { useHasPermission } from '@shared/hooks/useCurrentRole';
 import { ActionForm } from '@shared/components/DocumentActionForm';
 import { errorText } from '@shared/lib/documentError';
 import { ExcelDocumentExportButton } from '@shared/components/ExcelExportButton';
@@ -84,16 +84,13 @@ export function LiveStocktakePage() {
   if (!doc || !progress) return <main className={pageClass} style={pageStyle}><section className="!p-6"><div role="status" aria-label="Đang tải chi tiết phiếu kiểm kho"><Skeleton active paragraph={{ rows: 6 }}/></div></section></main>;
 
   const status = doc.workflowStatus;
-  const userId = getCurrentUser()?.id;
-  const assigned = !!userId && doc.header.assignedCounterIds.includes(userId);
   const legacy = isLegacyStatus(status);
   const recounting = (doc.header.recountLines ?? []).length > 0;
   const plans = [...doc.resolutionPlans].sort(byPlanVersionDesc);
   const discrepancy = doc.lines.some(isDifferent);
   const hasSettled = doc.lines.some(line => line.status === 'SETTLED');
-  // Mirrors the backend: only an activated slip has a snapshot; the Owner or an assigned counter may print it.
-  const canPrintSheet = canExport && status !== 'PLANNED' && status !== 'CANCELLED' && (getCurrentUser()?.role === 'owner' || assigned);
-  const staffBlocked = (canUpdate || canReconcile) && !assigned && status !== 'COMPLETED' && status !== 'CANCELLED';
+  // The detail API has already checked the warehouse scope. Printing still requires an activation snapshot.
+  const canPrintSheet = canExport && status !== 'PLANNED' && status !== 'CANCELLED';
   const next = nextStep(status, recounting, discrepancy);
   const canCancel = canEditSlip && CANCELLABLE_STATUSES.includes(status) && !hasSettled;
   const showLines = status !== 'PLANNED' && doc.lines.length + progress.total > 0;
@@ -118,18 +115,17 @@ export function LiveStocktakePage() {
       description="Lịch sử phương án chỉ để xem. Chủ cửa hàng yêu cầu đếm lại để đưa phiếu về bước đếm, sau đó duyệt chênh lệch theo quy trình hiện tại."/>}
     <StocktakeOverview doc={doc} labels={labels}/>
     {q.isFetching && <Alert type="info" message="Đang cập nhật…"/>}
-    {staffBlocked && <Alert type="warning" showIcon message="Bạn không được giao thực hiện phiếu kiểm kho này."/>}
 
     {status === 'PLANNED' && canEditSlip && <SlipEditPanel doc={doc}/>}
-    {status === 'PLANNED' && canUpdate && assigned && <ActionForm title="Kích hoạt đóng băng vị trí" url={`/stocktakes/${doc.id}/activate`} version={doc.version} prepare={() => ({})}>
+    {status === 'PLANNED' && canUpdate && <ActionForm title="Kích hoạt đóng băng vị trí" url={`/stocktakes/${doc.id}/activate`} version={doc.version} prepare={() => ({})}>
       <Alert type="warning" showIcon message="Kích hoạt chụp nhanh số sổ và khóa toàn bộ vị trí kiểm kho. Nếu không đóng băng được an toàn, hệ thống không để lại khóa hay ảnh chụp từng phần."/>
     </ActionForm>}
 
     {status === 'COUNTING' && <section className="min-w-0 space-y-4 !p-6" aria-label="Bảng đếm">
       <h2 className="!text-lg font-semibold">Nhập số lượng thực tế</h2>
       <Alert type="info" showIcon message={`Đã đếm ${progress.counted}/${progress.total} mục. Nhập số lượng thực tế vào từng dòng; kết quả được lưu khi rời ô nhập hoặc nhấn Enter.`}/>
-      <CountTable doc={doc} labels={labels} canCount={canUpdate && assigned}/>
-      {canReconcile && assigned && <ReconcileAction doc={doc}/>}
+      <CountTable doc={doc} labels={labels} canCount={canUpdate}/>
+      {canReconcile && <ReconcileAction doc={doc}/>}
     </section>}
 
     {(status === 'RECONCILING' || legacy || status === 'COMPLETED' || status === 'CANCELLED') && showLines && <ReconciliationTable doc={doc} labels={labels}

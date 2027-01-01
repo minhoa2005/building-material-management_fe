@@ -1,3 +1,4 @@
+import { useSessionPermissions } from '@shared/hooks';
 import { useState } from 'react';
 import { ReloadOutlined } from '@ant-design/icons';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -78,14 +79,20 @@ export function ReturnInspectionsPage() {
   const debouncedTerm = useDebounce(term.trim(), 300);
   const rawStatus = params.get('status');
   const status = statusTabs.some(tab => tab.key === rawStatus) && rawStatus !== 'all' ? rawStatus as ReturnInspectionStatus : undefined;
+  const permissions = useSessionPermissions();
+  const customer = permissions.includes('customer_return:read') && permissions.includes('customer_return:inspect');
+  const supplier = permissions.includes('supplier_return:read') && permissions.includes('supplier_return:dispatch');
+  const permittedFlows = flowOptions.filter(option => option.value === 'CUSTOMER' ? customer : supplier);
   const rawFlow = params.get('flow');
-  const flow = flowOptions.some(option => option.value === rawFlow) ? rawFlow as ReturnInspectionFlow : undefined;
+  const flow = permittedFlows.some(option => option.value === rawFlow) ? rawFlow as ReturnInspectionFlow : undefined;
+  // A customer-only session can request its exact flow. The API scopes an unfiltered supplier-only request to all supplier flows.
+  const queryFlow = customer && !supplier ? 'CUSTOMER' : flow;
   const rawWarehouse = params.get('warehouse');
   const warehouseId = rawWarehouse && /^[a-f\d]{24}$/i.test(rawWarehouse) ? rawWarehouse : undefined;
   const requestedPage = Number(params.get('page'));
   const page = Number.isInteger(requestedPage) && requestedPage >= 1 && requestedPage <= 10000 ? requestedPage : 1;
-  const { currentData, isFetching, isError, refetch } = useReturnInspectionsQuery({ page, status, flow, warehouseId, search: term.trim() ? debouncedTerm : undefined });
-  const options = useWorkflowOptionsQuery(undefined, { skip: !filterOpen && !warehouseId });
+  const { currentData, isFetching, isError, refetch } = useReturnInspectionsQuery({ page, status, flow: queryFlow, warehouseId, search: term.trim() ? debouncedTerm : undefined }, { skip: !customer && !supplier });
+  const options = useWorkflowOptionsQuery(undefined, { skip: !permissions.includes('warehouse_location:read') || (!filterOpen && !warehouseId) });
   const warehouses = options.data?.warehouses ?? [];
   const warehouse = warehouses.find(item => item._id === warehouseId);
   const filtered = Boolean(term || status || flow || warehouseId);
@@ -124,7 +131,7 @@ export function ReturnInspectionsPage() {
         action={<Button variant="outline" onClick={() => void refetch()}>Thử lại</Button>} />
         : <Table<ReturnInspectionRow>
           rowKey={row => `${row.flow}:${row.returnId}:${row.inspectionId ?? row.status}`}
-          columns={columns(params.toString())} dataSource={currentData?.items ?? []} loading={isFetching}
+          columns={columns(params.toString())} dataSource={(currentData?.items ?? []).filter(row => row.flow === 'CUSTOMER' ? customer : supplier)} loading={isFetching}
           scroll={{ x: 'max-content' }}
           pagination={{ current: page, pageSize, total: currentData?.total, showSizeChanger: false, onChange: next => update({ page: next === 1 ? undefined : String(next) }) }}
           locale={{ emptyText: !isFetching && <EmptyState variant="simple"
@@ -134,18 +141,18 @@ export function ReturnInspectionsPage() {
     </div>
     <AdvancedSearchDrawer open={filterOpen} onClose={() => setFilterOpen(false)} onReset={() => setDraftFilters({})}
       onApply={() => update({ flow: draftFilters.flow, warehouse: draftFilters.warehouseId })}>
-      <div className="flex flex-col gap-1">
+      {supplier && <div className="flex flex-col gap-1">
         <label htmlFor="return-inspection-flow">Luồng trả hàng</label>
         <Select id="return-inspection-flow" allowClear placeholder="Tất cả luồng" value={draftFilters.flow}
-          options={flowOptions} onChange={value => setDraftFilters(current => ({ ...current, flow: value }))} />
-      </div>
-      <div className="flex flex-col gap-1">
+          options={permittedFlows} onChange={value => setDraftFilters(current => ({ ...current, flow: value }))} />
+      </div>}
+      {permissions.includes('warehouse_location:read') && <div className="flex flex-col gap-1">
         <label htmlFor="return-inspection-warehouse">Kho</label>
         <Select id="return-inspection-warehouse" allowClear placeholder="Tất cả kho" value={draftFilters.warehouseId} loading={options.isFetching}
           options={warehouses.map(item => ({ value: item._id, label: [item.code, item.name].filter(Boolean).join(' · ') }))}
           onChange={value => setDraftFilters(current => ({ ...current, warehouseId: value }))} />
         {options.isError && <Alert type="error" message="Không tải được danh sách kho." action={<Button onClick={() => void options.refetch()}>Thử lại</Button>} />}
-      </div>
+      </div>}
     </AdvancedSearchDrawer>
   </PageContainer>;
 }

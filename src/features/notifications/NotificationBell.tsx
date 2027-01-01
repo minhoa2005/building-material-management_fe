@@ -1,3 +1,4 @@
+import { useAccessibleHref } from '@app/useAccessibleHref';
 import { warehouseTransfersVisible } from '@config/salesVisibility';
 import { BellOutlined, EllipsisOutlined } from '@ant-design/icons';
 import clsx from 'clsx';
@@ -82,6 +83,7 @@ export function NotificationsPage() {
 
 function NotificationList({ page = false, onClose }: { page?: boolean; onClose?: () => void }) {
   const canMark = useHasPermission('notification:mark_read');
+  const accessibleHref = useAccessibleHref();
   const [unread, setUnread] = useState(false);
   const count = api.useInboxCountQuery();
   const list = api.useInboxInfiniteQuery({ unread, page });
@@ -130,25 +132,29 @@ function NotificationList({ page = false, onClose }: { page?: boolean; onClose?:
         <p className="m-0 text-(length:--font-size-md)">{unread ? 'Bạn đã đọc hết thông báo.' : 'Không có thông báo.'}</p>
       </div>}
       <ul className="m-0 list-none p-0">
-        {items.map(item => <li key={item.id} className={clsx('group relative flex items-start gap-2 border-b border-border-divider last:border-b-0 px-4 py-3 transition-colors hover:bg-dropdown-hover-bg',
-          !item.readAt && 'bg-brand-50')}>
-          <Link to={item.href} className="min-w-0 flex-1 text-inherit! no-underline!" onClick={() => {
-            if (canMark && !item.readAt) read(item.id);
-            onClose?.();
-          }}>
+        {items.map(item => {
+          const href = accessibleHref(item.href);
+          const content = <>
             <span className={clsx('block text-(length:--font-size-lg) leading-snug text-text-main', item.readAt ? 'font-semibold' : 'font-bold')}>{item.title}</span>
             {item.message && item.message !== item.title &&
               <span className="mt-1 line-clamp-2 text-(length:--font-size-md) leading-normal text-text-secondary">{item.message}</span>}
             <time dateTime={item.occurredAt} className={clsx('mt-1 block text-(length:--font-size-sm) tabular-nums', item.readAt ? 'text-text-secondary' : 'font-semibold text-text-brand')}>
               {formatDateTimeVi(item.occurredAt)}
             </time>
-          </Link>
-          {!item.readAt && (canMark
-            ? <Button type="text" aria-label="Đánh dấu đã đọc" title="Đánh dấu đã đọc" disabled={markAllState.isLoading}
-              onClick={() => read(item.id)} className="h-8! w-8! shrink-0 rounded-full! p-0!"
-              icon={<span className="block h-2.5 w-2.5 rounded-full bg-brand" />} />
-            : <span role="img" aria-label="Chưa đọc" className="mt-2 h-2.5 w-2.5 shrink-0 rounded-full bg-brand" />)}
-        </li>)}
+          </>;
+          return <li key={item.id} className={clsx('group relative flex items-start gap-2 border-b border-border-divider last:border-b-0 px-4 py-3 transition-colors hover:bg-dropdown-hover-bg',
+            !item.readAt && 'bg-brand-50')}>
+            {href ? <Link to={href} className="min-w-0 flex-1 text-inherit! no-underline!" onClick={() => {
+              if (canMark && !item.readAt) read(item.id);
+              onClose?.();
+            }}>{content}</Link> : <div className="min-w-0 flex-1">{content}</div>}
+            {!item.readAt && (canMark
+              ? <Button type="text" aria-label="Đánh dấu đã đọc" title="Đánh dấu đã đọc" disabled={markAllState.isLoading}
+                onClick={() => read(item.id)} className="h-8! w-8! shrink-0 rounded-full! p-0!"
+                icon={<span className="block h-2.5 w-2.5 rounded-full bg-brand" />} />
+              : <span role="img" aria-label="Chưa đọc" className="mt-2 h-2.5 w-2.5 shrink-0 rounded-full bg-brand" />)}
+          </li>;
+        })}
       </ul>
       {list.isError && currentData && <p role="alert" className="text-center text-text-secondary">Không tải được thông báo trước đó.</p>}
       {hasNextPage && <div className="p-2">
