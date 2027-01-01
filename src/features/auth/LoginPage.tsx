@@ -97,9 +97,6 @@ export const LoginPage: React.FC = () => {
   const [failedAttempts, setFailedAttempts] = useState<number>(0);
   const [lockedUntil, setLockedUntil] = useState<number | null>(null);
 
-  const selectedDemoAccount =
-    DEMO_ACCOUNTS.find((account) => account.id === selectedDemoId) ?? null;
-
   const handleSelectDemoAccount = (account: DemoAccountPreset) => {
     setSelectedDemoId(account.id);
     setUsername(account.username);
